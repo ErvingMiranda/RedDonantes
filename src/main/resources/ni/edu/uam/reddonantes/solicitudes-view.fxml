@@ -3,6 +3,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ProgressIndicator?>
 <?import javafx.scene.control.TableColumn?>
@@ -45,6 +46,7 @@
       <TableView fx:id="tblSolicitudes" minHeight="110.0" prefHeight="150.0">
          <columns>
             <TableColumn fx:id="colCodigo" prefWidth="80.0" text="Solicitud" />
+            <TableColumn fx:id="colFecha" prefWidth="85.0" text="Fecha" />
             <TableColumn fx:id="colHospital" prefWidth="190.0" text="Hospital" />
             <TableColumn fx:id="colComponente" prefWidth="120.0" text="Componente" />
             <TableColumn fx:id="colGrupo" prefWidth="60.0" text="Grupo" />
@@ -88,6 +90,7 @@
                               <Insets bottom="6.0" left="8.0" right="8.0" top="6.0" />
                            </padding>
                         </HBox>
+                        <Label fx:id="lblObservacionesDetalle" managed="false" styleClass="texto-secundario" text="Observaciones de la solicitud." visible="false" wrapText="true" />
                         <Label styleClass="texto-secundario" text="Revisar fecha y estado antes de confirmar." wrapText="true" />
                         <VBox spacing="3.0">
                            <children>
@@ -166,6 +169,7 @@
                <rowConstraints>
                   <RowConstraints valignment="TOP" vgrow="NEVER" />
                   <RowConstraints valignment="TOP" vgrow="NEVER" />
+                  <RowConstraints valignment="TOP" vgrow="NEVER" />
                </rowConstraints>
                <children>
                   <VBox spacing="3.0">
@@ -200,6 +204,19 @@
                      <children>
                         <Label styleClass="etiqueta-campo" text="Prioridad" />
                         <ComboBox fx:id="cmbPrioridad" maxWidth="1.7976931348623157E308" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0" GridPane.columnIndex="2" GridPane.rowIndex="1">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Fecha de la solicitud" />
+                        <DatePicker fx:id="dpFechaSolicitud" maxWidth="1.7976931348623157E308" />
+                        <Label fx:id="lblErrorFechaSolicitud" managed="false" styleClass="mensaje-error" text="Elija la fecha de la solicitud." visible="false" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0" GridPane.columnSpan="3" GridPane.rowIndex="2">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Observaciones" />
+                        <TextField fx:id="txtObservaciones" promptText="Opcional" />
                      </children>
                   </VBox>
                </children>

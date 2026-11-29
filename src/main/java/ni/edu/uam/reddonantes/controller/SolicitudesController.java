@@ -8,6 +8,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Control;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.SelectionMode;
@@ -40,6 +41,7 @@ public class SolicitudesController {
     @FXML private Label lblError;
     @FXML private TableView<Solicitud> tblSolicitudes;
     @FXML private TableColumn<Solicitud, String> colCodigo;
+    @FXML private TableColumn<Solicitud, LocalDate> colFecha;
     @FXML private TableColumn<Solicitud, String> colHospital;
     @FXML private TableColumn<Solicitud, String> colComponente;
     @FXML private TableColumn<Solicitud, String> colGrupo;
@@ -52,6 +54,7 @@ public class SolicitudesController {
     @FXML private Label lblHospitalDetalle;
     @FXML private Label lblPedidoDetalle;
     @FXML private Label lblSaldoDetalle;
+    @FXML private Label lblObservacionesDetalle;
     @FXML private Label lblUnidadesAsignadas;
     @FXML private TableView<UnidadSolicitud> tblPropuestas;
     @FXML private TableColumn<UnidadSolicitud, String> colPropuestaUnidad;
@@ -75,6 +78,9 @@ public class SolicitudesController {
     @FXML private TextField txtCantidad;
     @FXML private Label lblErrorCantidad;
     @FXML private ComboBox<String> cmbPrioridad;
+    @FXML private DatePicker dpFechaSolicitud;
+    @FXML private Label lblErrorFechaSolicitud;
+    @FXML private TextField txtObservaciones;
     @FXML private Button btnGuardarSolicitud;
 
     private Control campoConError;
@@ -82,6 +88,8 @@ public class SolicitudesController {
     @FXML
     private void initialize() {
         colCodigo.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().codigo()));
+        colFecha.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().fecha()));
+        colFecha.setCellFactory(columna -> new CeldaFecha<>());
         colHospital.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().hospital()));
         colComponente.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().componente()));
         colGrupo.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().grupo()));
@@ -109,6 +117,7 @@ public class SolicitudesController {
         cmbHospital.setButtonCell(new CeldaBotonCombo<>(cmbHospital));
         cmbComponente.setButtonCell(new CeldaBotonCombo<>(cmbComponente));
         cmbGrupoReceptor.setButtonCell(new CeldaBotonCombo<>(cmbGrupoReceptor));
+        FormatoFecha.aplicarA(dpFechaSolicitud);
         tblSolicitudes.getSelectionModel().selectedItemProperty()
                 .addListener((propiedad, antes, solicitud) -> mostrarDetalle(solicitud));
 
@@ -129,19 +138,23 @@ public class SolicitudesController {
         // La compatibilidad, las unidades propuestas, el saldo, el estado y los candidatos son de muestra:
         // los calculará el servicio (entrega E).
         tblSolicitudes.getItems().setAll(
-                new Solicitud("SOL-014", "Hospital de demostración A", "Glóbulos rojos", "O−", 3, URGENTE, 2, PARCIAL,
+                new Solicitud("SOL-014", LocalDate.of(2026, 11, 28), "Hospital de demostración A", "Glóbulos rojos",
+                        "O−", 3, URGENTE, "Observación de demostración.", 2, PARCIAL,
                         List.of(new UnidadSolicitud("U-029", "O−", LocalDate.of(2026, 12, 8))),
                         List.of(new UnidadSolicitud("U-031", "O−", LocalDate.of(2026, 11, 30))),
-                        List.of(new Candidato("Donante de demostración C", "O−", "Granada",
+                        List.of(new Candidato("Carla Demostración Tres", "O−", "Granada",
                                 new Etiqueta("Apto", VarianteEtiqueta.OK)))),
-                new Solicitud("SOL-015", "Hospital de demostración B", "Glóbulos rojos", "AB−", 1, URGENTE, 1, PENDIENTE,
+                new Solicitud("SOL-015", LocalDate.of(2026, 11, 28), "Hospital de demostración B", "Glóbulos rojos",
+                        "AB−", 1, URGENTE, "", 1, PENDIENTE,
                         List.of(), List.of(), List.of()),
-                new Solicitud("SOL-013", "Hospital de demostración C", "Plaquetas", "O+", 2, NORMAL, 2, PENDIENTE,
+                new Solicitud("SOL-013", LocalDate.of(2026, 11, 27), "Hospital de demostración C", "Plaquetas",
+                        "O+", 2, NORMAL, "", 2, PENDIENTE,
                         List.of(),
                         List.of(new UnidadSolicitud("U-024", "O+", LocalDate.of(2026, 11, 29))),
-                        List.of(new Candidato("Donante de demostración A", "O+", "Managua",
+                        List.of(new Candidato("Ana Demostración Uno", "O+", "Managua",
                                 new Etiqueta("Apto", VarianteEtiqueta.OK)))),
-                new Solicitud("SOL-012", "Hospital de demostración A", "Glóbulos rojos", "O+", 1, NORMAL, 0, COMPLETA,
+                new Solicitud("SOL-012", LocalDate.of(2026, 11, 20), "Hospital de demostración A", "Glóbulos rojos",
+                        "O+", 1, NORMAL, "", 0, COMPLETA,
                         List.of(new UnidadSolicitud("U-022", "O+", LocalDate.of(2026, 12, 20))),
                         List.of(), List.of()));
     }
@@ -155,6 +168,8 @@ public class SolicitudesController {
         cmbGrupoReceptor.setValue(null);
         txtCantidad.clear();
         cmbPrioridad.setValue(NORMAL);
+        dpFechaSolicitud.setValue(LocalDate.now());
+        txtObservaciones.clear();
         mostrarNodo(boxNuevaSolicitud, true);
         cmbHospital.requestFocus();
     }
@@ -179,6 +194,12 @@ public class SolicitudesController {
         }
         if (!esCantidadValida(txtCantidad.getText())) {
             marcarError(txtCantidad, lblErrorCantidad, "Escriba una cantidad entera mayor que cero.");
+        }
+        LocalDate fecha = dpFechaSolicitud.getValue();
+        if (fecha == null) {
+            marcarError(dpFechaSolicitud, lblErrorFechaSolicitud, "Elija la fecha de la solicitud.");
+        } else if (fecha.isAfter(LocalDate.now())) {
+            marcarError(dpFechaSolicitud, lblErrorFechaSolicitud, "La fecha no puede ser posterior a hoy.");
         }
         if (campoConError != null) {
             return;
@@ -224,7 +245,10 @@ public class SolicitudesController {
         lblTituloDetalle.setText(solicitud.codigo() + " · " + solicitud.prioridad());
         lblHospitalDetalle.setText(solicitud.hospital());
         lblPedidoDetalle.setText(solicitud.componente() + " " + solicitud.grupo() + " · " + solicitud.cantidad()
-                + (solicitud.cantidad() == 1 ? " solicitada" : " solicitadas"));
+                + (solicitud.cantidad() == 1 ? " solicitada" : " solicitadas") + " el "
+                + FormatoFecha.formatear(solicitud.fecha()));
+        lblObservacionesDetalle.setText("Observaciones: " + solicitud.observaciones());
+        mostrarNodo(lblObservacionesDetalle, !solicitud.observaciones().isBlank());
         etiquetaSaldo(solicitud).aplicarA(lblSaldoDetalle);
         lblUnidadesAsignadas.setText(solicitud.asignadas().isEmpty() ? "Ninguna todavía."
                 : solicitud.asignadas().stream()
@@ -283,10 +307,11 @@ public class SolicitudesController {
 
     private void limpiarErrores() {
         campoConError = null;
-        for (Control campo : List.of(cmbHospital, cmbComponente, cmbGrupoReceptor, txtCantidad)) {
+        for (Control campo : List.of(cmbHospital, cmbComponente, cmbGrupoReceptor, txtCantidad, dpFechaSolicitud)) {
             campo.getStyleClass().remove("campo-error");
         }
-        for (Label mensaje : List.of(lblErrorHospital, lblErrorComponente, lblErrorGrupoReceptor, lblErrorCantidad)) {
+        for (Label mensaje : List.of(lblErrorHospital, lblErrorComponente, lblErrorGrupoReceptor, lblErrorCantidad,
+                lblErrorFechaSolicitud)) {
             mostrarNodo(mensaje, false);
         }
     }
@@ -319,9 +344,10 @@ public class SolicitudesController {
         nodo.setManaged(visible);
     }
 
-    private record Solicitud(String codigo, String hospital, String componente, String grupo, int cantidad,
-                             String prioridad, int saldo, String estado, List<UnidadSolicitud> asignadas,
-                             List<UnidadSolicitud> propuestas, List<Candidato> candidatos) {
+    private record Solicitud(String codigo, LocalDate fecha, String hospital, String componente, String grupo,
+                             int cantidad, String prioridad, String observaciones, int saldo, String estado,
+                             List<UnidadSolicitud> asignadas, List<UnidadSolicitud> propuestas,
+                             List<Candidato> candidatos) {
     }
 
     private record UnidadSolicitud(String codigo, String grupo, LocalDate vence) {
