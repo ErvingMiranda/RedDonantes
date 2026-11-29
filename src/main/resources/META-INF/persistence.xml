@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence https://jakarta.ee/xml/ns/persistence/persistence_3_1.xsd"
+             version="3.1">
+
+    <persistence-unit name="RedDonantesPU" transaction-type="RESOURCE_LOCAL">
+        <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+
+        <!--
+            Cada entrega añade aquí su entidad al crearla (C1, C2, E, F2):
+            Donante, Campania, Hospital, Donacion, UnidadSanguinea, Solicitud.
+        -->
+        <class>ni.edu.uam.reddonantes.model.Departamento</class>
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
+
+        <properties>
+            <!--
+                Sin URL, usuario ni contraseña: JPAUtil los toma de BD_URL, BD_USER y BD_PASSWORD
+                y los pasa a Persistence.createEntityManagerFactory. Nunca escribirlos aquí.
+            -->
+            <property name="jakarta.persistence.jdbc.driver" value="org.postgresql.Driver"/>
+
+            <!-- El esquema lo crean las migraciones SQL; Hibernate solo valida. -->
+            <property name="hibernate.hbm2ddl.auto" value="validate"/>
+            <property name="jakarta.persistence.schema-generation.database.action" value="none"/>
+            <property name="hibernate.default_schema" value="banco_sangre"/>
+
+            <!-- SUPUESTO: pool interno pequeño; el Session pooler de Supabase limita conexiones por proyecto. -->
+            <property name="hibernate.connection.pool_size" value="3"/>
+            <property name="hibernate.connection.autocommit" value="false"/>
+
+            <property name="hibernate.show_sql" value="false"/>
+            <property name="hibernate.format_sql" value="true"/>
+            <property name="hibernate.jdbc.time_zone" value="UTC"/>
+        </properties>
+    </persistence-unit>
+</persistence>
