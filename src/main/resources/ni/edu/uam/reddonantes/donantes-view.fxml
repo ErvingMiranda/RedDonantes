@@ -88,14 +88,21 @@
       </TableView>
       <VBox fx:id="boxFicha" spacing="10.0" styleClass="tarjeta">
          <children>
-            <Label fx:id="lblTituloFicha" styleClass="titulo-seccion" text="Nuevo donante" />
+            <HBox alignment="BASELINE_LEFT" spacing="10.0">
+               <children>
+                  <Label fx:id="lblTituloFicha" styleClass="titulo-seccion" text="Nuevo donante" />
+                  <Label fx:id="lblInfoBaja" managed="false" maxWidth="1.7976931348623157E308" styleClass="texto-secundario" text="Inactivo desde la fecha de baja." visible="false" HBox.hgrow="ALWAYS" />
+               </children>
+            </HBox>
             <GridPane hgap="12.0" vgap="8.0">
                <columnConstraints>
-                  <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="33.3" />
-                  <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="33.3" />
-                  <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="33.3" />
+                  <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="25.0" />
+                  <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="25.0" />
+                  <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="25.0" />
+                  <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="25.0" />
                </columnConstraints>
                <rowConstraints>
+                  <RowConstraints valignment="TOP" vgrow="NEVER" />
                   <RowConstraints valignment="TOP" vgrow="NEVER" />
                   <RowConstraints valignment="TOP" vgrow="NEVER" />
                </rowConstraints>
@@ -109,33 +116,87 @@
                   </VBox>
                   <VBox spacing="3.0" GridPane.columnIndex="1">
                      <children>
-                        <Label styleClass="etiqueta-campo" text="Nombre completo" />
-                        <TextField fx:id="txtNombre" />
-                        <Label fx:id="lblErrorNombre" managed="false" styleClass="mensaje-error" text="Escriba el nombre." visible="false" wrapText="true" />
+                        <Label styleClass="etiqueta-campo" text="Nombres" />
+                        <TextField fx:id="txtNombres" />
+                        <Label fx:id="lblErrorNombres" managed="false" styleClass="mensaje-error" text="Escriba los nombres." visible="false" wrapText="true" />
                      </children>
                   </VBox>
                   <VBox spacing="3.0" GridPane.columnIndex="2">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Apellidos" />
+                        <TextField fx:id="txtApellidos" />
+                        <Label fx:id="lblErrorApellidos" managed="false" styleClass="mensaje-error" text="Escriba los apellidos." visible="false" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0" GridPane.columnIndex="3">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Fecha de nacimiento" />
+                        <DatePicker fx:id="dpFechaNacimiento" maxWidth="1.7976931348623157E308" promptText="dd/mm/aaaa" />
+                        <Label fx:id="lblErrorFechaNacimiento" managed="false" styleClass="mensaje-error" text="Elija la fecha de nacimiento." visible="false" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0" GridPane.rowIndex="1">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Sexo" />
+                        <ComboBox fx:id="cmbSexo" maxWidth="1.7976931348623157E308" promptText="Elegir" />
+                        <Label fx:id="lblErrorSexo" managed="false" styleClass="mensaje-error" text="Elija el sexo." visible="false" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
                      <children>
                         <Label styleClass="etiqueta-campo" text="Grupo ABO/Rh" />
                         <ComboBox fx:id="cmbGrupo" maxWidth="1.7976931348623157E308" promptText="Elegir grupo" />
                         <Label fx:id="lblErrorGrupo" managed="false" styleClass="mensaje-error" text="Elija el grupo ABO/Rh." visible="false" wrapText="true" />
                      </children>
                   </VBox>
-                  <VBox spacing="3.0" GridPane.rowIndex="1">
+                  <VBox spacing="3.0" GridPane.columnIndex="2" GridPane.rowIndex="1">
                      <children>
                         <Label styleClass="etiqueta-campo" text="Departamento" />
                         <ComboBox fx:id="cmbDepartamento" maxWidth="1.7976931348623157E308" promptText="Elegir departamento" />
                         <Label fx:id="lblErrorDepartamento" managed="false" styleClass="mensaje-error" text="Elija el departamento." visible="false" wrapText="true" />
                      </children>
                   </VBox>
-                  <VBox spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                  <VBox spacing="3.0" GridPane.columnIndex="3" GridPane.rowIndex="1">
                      <children>
-                        <Label styleClass="etiqueta-campo" text="Fin del impedimento temporal" />
+                        <Label styleClass="etiqueta-campo" text="Teléfono" />
+                        <TextField fx:id="txtTelefono" promptText="Opcional" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0" GridPane.columnSpan="2" GridPane.rowIndex="2">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Correo" />
+                        <TextField fx:id="txtCorreo" promptText="Opcional" />
+                        <Label fx:id="lblErrorCorreo" managed="false" styleClass="mensaje-error" text="Escriba un correo válido o déjelo vacío." visible="false" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0" GridPane.columnIndex="2" GridPane.rowIndex="2">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Fin del impedimento" />
                         <DatePicker fx:id="dpFinImpedimento" maxWidth="1.7976931348623157E308" promptText="Sin impedimento" />
+                        <Label fx:id="lblErrorFinImpedimento" managed="false" styleClass="mensaje-error" text="Indique hasta cuándo rige el impedimento." visible="false" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0" GridPane.columnIndex="3" GridPane.rowIndex="2">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Motivo del impedimento" />
+                        <TextField fx:id="txtMotivoImpedimento" promptText="Opcional" />
                      </children>
                   </VBox>
                </children>
             </GridPane>
+            <VBox fx:id="boxBaja" managed="false" spacing="3.0" visible="false">
+               <children>
+                  <Label styleClass="etiqueta-campo" text="Motivo de la baja" />
+                  <HBox spacing="8.0">
+                     <children>
+                        <TextField fx:id="txtMotivoBaja" onAction="#confirmarBaja" promptText="Obligatorio" HBox.hgrow="ALWAYS" />
+                        <Button fx:id="btnCancelarBaja" mnemonicParsing="false" onAction="#cancelarBaja" styleClass="boton-secundario" text="Cancelar" />
+                        <Button fx:id="btnConfirmarBaja" mnemonicParsing="false" onAction="#confirmarBaja" styleClass="boton-primario" text="Confirmar baja" />
+                     </children>
+                  </HBox>
+                  <Label fx:id="lblErrorMotivoBaja" managed="false" styleClass="mensaje-error" text="Escriba el motivo de la baja." visible="false" wrapText="true" />
+               </children>
+            </VBox>
             <HBox alignment="CENTER_LEFT" spacing="8.0">
                <children>
                   <Button fx:id="btnCarnetPdf" disable="true" mnemonicParsing="false" onAction="#generarCarnetPdf" styleClass="boton-secundario" text="Carnet PDF" />

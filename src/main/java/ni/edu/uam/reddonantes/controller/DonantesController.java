@@ -30,7 +30,9 @@ import java.util.List;
 
 public class DonantesController {
     private static final String TODOS = "Todos";
+    // Mismos formatos que las restricciones CHECK de la tabla donante.
     private static final String FORMATO_CEDULA = "\\d{3}-\\d{6}-\\d{4}[A-Z]";
+    private static final String FORMATO_CORREO = "[^@\\s]+@[^@\\s]+\\.[^@\\s]+";
 
     @FXML private ProgressIndicator pgrCarga;
     @FXML private HBox boxDesconexion;
@@ -48,15 +50,30 @@ public class DonantesController {
     @FXML private TableColumn<Donante, Etiqueta> colAptitud;
     @FXML private VBox boxFicha;
     @FXML private Label lblTituloFicha;
+    @FXML private Label lblInfoBaja;
     @FXML private TextField txtCedula;
     @FXML private Label lblErrorCedula;
-    @FXML private TextField txtNombre;
-    @FXML private Label lblErrorNombre;
+    @FXML private TextField txtNombres;
+    @FXML private Label lblErrorNombres;
+    @FXML private TextField txtApellidos;
+    @FXML private Label lblErrorApellidos;
+    @FXML private DatePicker dpFechaNacimiento;
+    @FXML private Label lblErrorFechaNacimiento;
+    @FXML private ComboBox<String> cmbSexo;
+    @FXML private Label lblErrorSexo;
     @FXML private ComboBox<String> cmbGrupo;
     @FXML private Label lblErrorGrupo;
     @FXML private ComboBox<String> cmbDepartamento;
     @FXML private Label lblErrorDepartamento;
+    @FXML private TextField txtTelefono;
+    @FXML private TextField txtCorreo;
+    @FXML private Label lblErrorCorreo;
     @FXML private DatePicker dpFinImpedimento;
+    @FXML private Label lblErrorFinImpedimento;
+    @FXML private TextField txtMotivoImpedimento;
+    @FXML private VBox boxBaja;
+    @FXML private TextField txtMotivoBaja;
+    @FXML private Label lblErrorMotivoBaja;
     @FXML private Button btnDarBaja;
     @FXML private Button btnGuardar;
 
@@ -67,7 +84,7 @@ public class DonantesController {
     @FXML
     private void initialize() {
         colCedula.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().cedula()));
-        colNombre.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().nombre()));
+        colNombre.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().nombreCompleto()));
         colGrupo.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().grupo()));
         colDepartamento.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().departamento()));
         colEstado.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().activo()
@@ -76,8 +93,10 @@ public class DonantesController {
         colEstado.setCellFactory(columna -> new CeldaEtiqueta<>());
         colAptitud.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().aptitud()));
         colAptitud.setCellFactory(columna -> new CeldaEtiqueta<>());
+        cmbSexo.setButtonCell(new CeldaBotonCombo<>(cmbSexo));
         cmbGrupo.setButtonCell(new CeldaBotonCombo<>(cmbGrupo));
         cmbDepartamento.setButtonCell(new CeldaBotonCombo<>(cmbDepartamento));
+        FormatoFecha.aplicarA(dpFechaNacimiento);
         FormatoFecha.aplicarA(dpFinImpedimento);
 
         SortedList<Donante> donantesOrdenados = new SortedList<>(donantesFiltrados);
@@ -96,9 +115,11 @@ public class DonantesController {
 
     private void cargarMuestras() {
         List<String> grupos = List.of("O−", "O+", "A−", "A+", "B−", "B+", "AB−", "AB+");
-        List<String> departamentos = List.of("Boaco", "Carazo", "Chinandega", "Chontales", "Costa Caribe Norte",
-                "Costa Caribe Sur", "Estelí", "Granada", "Jinotega", "León", "Madriz", "Managua", "Masaya",
-                "Matagalpa", "Nueva Segovia", "Río San Juan", "Rivas");
+        // Catálogo de V003: los 15 departamentos y las 2 regiones autónomas.
+        List<String> departamentos = List.of("Boaco", "Carazo", "Chinandega", "Chontales", "Estelí", "Granada",
+                "Jinotega", "León", "Madriz", "Managua", "Masaya", "Matagalpa", "Nueva Segovia", "Río San Juan",
+                "Rivas", "Costa Caribe Norte", "Costa Caribe Sur");
+        cmbSexo.getItems().setAll("Femenino", "Masculino");
         cmbGrupo.getItems().setAll(grupos);
         cmbDepartamento.getItems().setAll(departamentos);
         llenarFiltro(cmbFiltroGrupo, grupos);
@@ -106,18 +127,26 @@ public class DonantesController {
 
         // La aptitud es de muestra: la calculará el servicio (entrega E).
         donantes.setAll(
-                new Donante("000-000000-0001A", "Donante de demostración A", "O+", "Managua", true,
-                        new Etiqueta("Apto", VarianteEtiqueta.OK), null),
-                new Donante("000-000000-0002B", "Donante de demostración B", "A−", "León", true,
-                        new Etiqueta("Impedimento temporal", VarianteEtiqueta.AVISO), LocalDate.of(2026, 12, 15)),
-                new Donante("000-000000-0003C", "Donante de demostración C", "O−", "Granada", true,
-                        new Etiqueta("Apto", VarianteEtiqueta.OK), null),
-                new Donante("000-000000-0004D", "Donante de demostración D", "B+", "Masaya", false,
-                        new Etiqueta("Sin evaluar", VarianteEtiqueta.NEUTRA), null),
-                new Donante("000-000000-0005E", "Donante de demostración E", "AB+", "Estelí", true,
-                        new Etiqueta("No apto", VarianteEtiqueta.ERROR), null),
-                new Donante("000-000000-0006F", "Donante de demostración F", "A+", "Managua", true,
-                        new Etiqueta("Apto", VarianteEtiqueta.OK), null));
+                new Donante("000-000000-0001A", "Ana", "Demostración Uno", LocalDate.of(1990, 3, 15), "Femenino",
+                        "O+", "Managua", "8800-0001", "ana.demo@example.org", true,
+                        new Etiqueta("Apto", VarianteEtiqueta.OK), null, "", null, ""),
+                new Donante("000-000000-0002B", "Bruno", "Demostración Dos", LocalDate.of(1985, 8, 22), "Masculino",
+                        "A−", "León", "8800-0002", "", true,
+                        new Etiqueta("Impedimento temporal", VarianteEtiqueta.AVISO),
+                        LocalDate.of(2026, 12, 15), "Impedimento temporal de demostración.", null, ""),
+                new Donante("000-000000-0003C", "Carla", "Demostración Tres", LocalDate.of(1995, 1, 1), "Femenino",
+                        "O−", "Granada", "8800-0003", "", true,
+                        new Etiqueta("Apto", VarianteEtiqueta.OK), null, "", null, ""),
+                new Donante("000-000000-0004D", "Diego", "Demostración Cuatro", LocalDate.of(1970, 9, 9), "Masculino",
+                        "B+", "Masaya", "", "", false,
+                        new Etiqueta("Sin evaluar", VarianteEtiqueta.NEUTRA), null, "",
+                        LocalDate.of(2026, 10, 30), "Baja de demostración a petición del donante."),
+                new Donante("000-000000-0005E", "Elena", "Demostración Cinco", LocalDate.of(1988, 6, 12), "Femenino",
+                        "AB+", "Estelí", "8800-0005", "elena.demo@example.org", true,
+                        new Etiqueta("No apto", VarianteEtiqueta.ERROR), null, "", null, ""),
+                new Donante("000-000000-0006F", "Félix", "Demostración Seis", LocalDate.of(2001, 3, 14), "Masculino",
+                        "A+", "Managua", "", "", true,
+                        new Etiqueta("Apto", VarianteEtiqueta.OK), null, "", null, ""));
     }
 
     @FXML
@@ -125,7 +154,7 @@ public class DonantesController {
         String nombre = txtFiltroNombre.getText().trim().toLowerCase();
         String grupo = cmbFiltroGrupo.getValue();
         String departamento = cmbFiltroDepartamento.getValue();
-        donantesFiltrados.setPredicate(donante -> donante.nombre().toLowerCase().contains(nombre)
+        donantesFiltrados.setPredicate(donante -> donante.nombreCompleto().toLowerCase().contains(nombre)
                 && (grupo == null || grupo.equals(TODOS) || grupo.equals(donante.grupo()))
                 && (departamento == null || departamento.equals(TODOS) || departamento.equals(donante.departamento())));
     }
@@ -153,14 +182,33 @@ public class DonantesController {
         } else if (!cedula.matches(FORMATO_CEDULA)) {
             marcarError(txtCedula, lblErrorCedula, "Use el formato 000-000000-0000A.");
         }
-        if (txtNombre.getText().isBlank()) {
-            marcarError(txtNombre, lblErrorNombre, "Escriba el nombre.");
+        if (txtNombres.getText().isBlank()) {
+            marcarError(txtNombres, lblErrorNombres, "Escriba los nombres.");
+        }
+        if (txtApellidos.getText().isBlank()) {
+            marcarError(txtApellidos, lblErrorApellidos, "Escriba los apellidos.");
+        }
+        LocalDate nacimiento = dpFechaNacimiento.getValue();
+        if (nacimiento == null) {
+            marcarError(dpFechaNacimiento, lblErrorFechaNacimiento, "Elija la fecha de nacimiento.");
+        } else if (nacimiento.isAfter(LocalDate.now())) {
+            marcarError(dpFechaNacimiento, lblErrorFechaNacimiento, "La fecha no puede ser posterior a hoy.");
+        }
+        if (cmbSexo.getValue() == null) {
+            marcarError(cmbSexo, lblErrorSexo, "Elija el sexo.");
         }
         if (cmbGrupo.getValue() == null) {
             marcarError(cmbGrupo, lblErrorGrupo, "Elija el grupo ABO/Rh.");
         }
         if (cmbDepartamento.getValue() == null) {
             marcarError(cmbDepartamento, lblErrorDepartamento, "Elija el departamento.");
+        }
+        String correo = txtCorreo.getText().trim();
+        if (!correo.isEmpty() && !correo.matches(FORMATO_CORREO)) {
+            marcarError(txtCorreo, lblErrorCorreo, "Escriba un correo válido o déjelo vacío.");
+        }
+        if (!txtMotivoImpedimento.getText().isBlank() && dpFinImpedimento.getValue() == null) {
+            marcarError(dpFinImpedimento, lblErrorFinImpedimento, "Indique hasta cuándo rige el impedimento.");
         }
         if (campoConError != null) {
             return;
@@ -170,7 +218,28 @@ public class DonantesController {
 
     @FXML
     private void darDeBaja() {
-        // Baja lógica: el servicio marcará al donante como inactivo sin borrar su historial.
+        txtMotivoBaja.clear();
+        ocultarErrorMotivoBaja();
+        mostrarNodo(boxBaja, true);
+        txtMotivoBaja.requestFocus();
+    }
+
+    @FXML
+    private void confirmarBaja() {
+        ocultarErrorMotivoBaja();
+        if (txtMotivoBaja.getText().isBlank()) {
+            txtMotivoBaja.getStyleClass().add("campo-error");
+            mostrarNodo(lblErrorMotivoBaja, true);
+            txtMotivoBaja.requestFocus();
+            return;
+        }
+        // Baja lógica: el servicio marcará al donante como inactivo, con la fecha y el motivo de la baja,
+        // sin borrar su historial.
+    }
+
+    @FXML
+    private void cancelarBaja() {
+        mostrarNodo(boxBaja, false);
     }
 
     @FXML
@@ -186,23 +255,39 @@ public class DonantesController {
 
     private void mostrarEnFicha(Donante donante) {
         limpiarErrores();
+        mostrarNodo(boxBaja, false);
+        mostrarNodo(lblInfoBaja, donante != null && !donante.activo());
         if (donante == null) {
             lblTituloFicha.setText("Nuevo donante");
-            txtCedula.clear();
-            txtNombre.clear();
-            cmbGrupo.setValue(null);
-            cmbDepartamento.setValue(null);
+            for (TextField campo : List.of(txtCedula, txtNombres, txtApellidos, txtTelefono, txtCorreo,
+                    txtMotivoImpedimento)) {
+                campo.clear();
+            }
+            for (ComboBox<String> combo : List.of(cmbSexo, cmbGrupo, cmbDepartamento)) {
+                combo.setValue(null);
+            }
+            dpFechaNacimiento.setValue(null);
             dpFinImpedimento.setValue(null);
             btnDarBaja.setDisable(true);
-        } else {
-            lblTituloFicha.setText("Editar donante");
-            txtCedula.setText(donante.cedula());
-            txtNombre.setText(donante.nombre());
-            cmbGrupo.setValue(donante.grupo());
-            cmbDepartamento.setValue(donante.departamento());
-            dpFinImpedimento.setValue(donante.finImpedimento());
-            btnDarBaja.setDisable(!donante.activo());
+            return;
         }
+        lblTituloFicha.setText("Editar donante");
+        if (!donante.activo()) {
+            lblInfoBaja.setText("Inactivo desde el " + FormatoFecha.formatear(donante.fechaBaja()) + ": "
+                    + donante.motivoBaja());
+        }
+        txtCedula.setText(donante.cedula());
+        txtNombres.setText(donante.nombres());
+        txtApellidos.setText(donante.apellidos());
+        dpFechaNacimiento.setValue(donante.fechaNacimiento());
+        cmbSexo.setValue(donante.sexo());
+        cmbGrupo.setValue(donante.grupo());
+        cmbDepartamento.setValue(donante.departamento());
+        txtTelefono.setText(donante.telefono());
+        txtCorreo.setText(donante.correo());
+        dpFinImpedimento.setValue(donante.finImpedimento());
+        txtMotivoImpedimento.setText(donante.motivoImpedimento());
+        btnDarBaja.setDisable(!donante.activo());
     }
 
     private static void llenarFiltro(ComboBox<String> filtro, List<String> opciones) {
@@ -223,12 +308,20 @@ public class DonantesController {
 
     private void limpiarErrores() {
         campoConError = null;
-        for (Control campo : List.of(txtCedula, txtNombre, cmbGrupo, cmbDepartamento)) {
+        for (Control campo : List.of(txtCedula, txtNombres, txtApellidos, dpFechaNacimiento, cmbSexo, cmbGrupo,
+                cmbDepartamento, txtCorreo, dpFinImpedimento)) {
             campo.getStyleClass().remove("campo-error");
         }
-        for (Label mensaje : List.of(lblErrorCedula, lblErrorNombre, lblErrorGrupo, lblErrorDepartamento)) {
+        for (Label mensaje : List.of(lblErrorCedula, lblErrorNombres, lblErrorApellidos, lblErrorFechaNacimiento,
+                lblErrorSexo, lblErrorGrupo, lblErrorDepartamento, lblErrorCorreo, lblErrorFinImpedimento)) {
             mostrarNodo(mensaje, false);
         }
+        ocultarErrorMotivoBaja();
+    }
+
+    private void ocultarErrorMotivoBaja() {
+        txtMotivoBaja.getStyleClass().remove("campo-error");
+        mostrarNodo(lblErrorMotivoBaja, false);
     }
 
     private void mostrarCarga(boolean cargando) {
@@ -259,7 +352,13 @@ public class DonantesController {
         nodo.setManaged(visible);
     }
 
-    private record Donante(String cedula, String nombre, String grupo, String departamento, boolean activo,
-                           Etiqueta aptitud, LocalDate finImpedimento) {
+    private record Donante(String cedula, String nombres, String apellidos, LocalDate fechaNacimiento, String sexo,
+                           String grupo, String departamento, String telefono, String correo, boolean activo,
+                           Etiqueta aptitud, LocalDate finImpedimento, String motivoImpedimento,
+                           LocalDate fechaBaja, String motivoBaja) {
+
+        String nombreCompleto() {
+            return nombres + " " + apellidos;
+        }
     }
 }
