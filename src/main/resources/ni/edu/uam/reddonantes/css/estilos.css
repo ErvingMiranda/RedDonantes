@@ -295,6 +295,20 @@
     -fx-body-color: -rd-fondo;
 }
 
+/* Campos deshabilitados: fondo gris y texto legible, como los botones deshabilitados. */
+.text-field:disabled,
+.combo-box-base:disabled {
+    -fx-opacity: 1;
+    -fx-control-inner-background: -rd-deshabilitado-fondo;
+    -fx-body-color: -rd-deshabilitado-fondo;
+    -fx-inner-border: -rd-deshabilitado-fondo;
+    -fx-text-fill: -rd-texto-secundario;
+}
+
+.combo-box-base:disabled .list-cell {
+    -fx-text-fill: -rd-texto-secundario;
+}
+
 /* El campo con error cambia los colores de borde de Modena para no perder su foco. */
 .campo-error {
     -fx-text-box-border: -rd-error;
@@ -343,6 +357,14 @@
 
 .tabla-en-tarjeta {
     -fx-box-border: transparent;
+}
+
+/* ScrollPane sin borde ni fondo, para una ficha larga que se desplaza dentro de la vista. */
+.panel-desplazable,
+.panel-desplazable > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
 }
 
 .elemento-lista {
