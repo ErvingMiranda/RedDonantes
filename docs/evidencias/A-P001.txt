@@ -1,6 +1,6 @@
 Evidencia A-P001 · Restricciones y permisos de banco_sangre
-============================================================
-Fecha y hora : 2026-11-29 13:29:29 -06:00 (duración 5.1 s)
+===========================================================
+Fecha y hora : 2026-11-29 16:31:43 -06:00 (duración 5.1 s)
 Script       : sql/pruebas/P001__restricciones_y_permisos.sql (commit 607e387, sha256 5e89020b17f627f6d489d9bda4942499e148b27ba6f99a665693d5fd34978772)
 Cliente      : psql (PostgreSQL) 18.4, Windows 11
 Destino      : Supabase, Session pooler (puerto 5432), base postgres
@@ -23,7 +23,7 @@ Ocultado     : host, referencia del proyecto y contraseña
  Protocol Version     | 3.0
  Password Used        | true
  GSSAPI Authenticated | false
- Backend PID          | 1760751
+ Backend PID          | 2604317
  SSL Connection       | true
  SSL Library          | OpenSSL
  SSL Protocol         | TLSv1.3
@@ -89,7 +89,7 @@ psql:sql/pruebas/P001__restricciones_y_permisos.sql:48: NOTICE:  OK   Donación 
  
 (1 row)
 
-psql:sql/pruebas/P001__restricciones_y_permisos.sql:55: NOTICE:  OK   Donación sin unidades al confirmar  (23514: La donación 17 no tiene unidades.)
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:55: NOTICE:  OK   Donación sin unidades al confirmar  (23514: La donación 20 no tiene unidades.)
  esperar_error 
 ---------------
  
@@ -131,7 +131,7 @@ psql:sql/pruebas/P001__restricciones_y_permisos.sql:79: NOTICE:  OK   Unidad des
  
 (1 row)
 
-psql:sql/pruebas/P001__restricciones_y_permisos.sql:84: NOTICE:  OK   Sobreasignación de una solicitud de 1  (23514: La solicitud 2 recibiría 9 unidades y solo pidió 1.)
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:84: NOTICE:  OK   Sobreasignación de una solicitud de 1  (23514: La solicitud 2 recibiría 2 unidades y solo pidió 1.)
  esperar_error 
 ---------------
  
