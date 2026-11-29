@@ -113,13 +113,13 @@
     -fx-font-weight: bold;
 }
 
-.subtitulo {
+.subtitulo, .texto-secundario {
     -fx-text-fill: -rd-texto-secundario;
     -fx-font-size: 12px;
 }
 
-.texto-secundario {
-    -fx-text-fill: -rd-texto-secundario;
+.codigo {
+    -fx-font-weight: bold;
 }
 
 .titulo-seccion {
@@ -303,6 +303,10 @@
     -fx-border-color: transparent;
 }
 
+.table-view .table-row-cell:empty {
+    -fx-background-color: transparent;
+}
+
 .table-view .column-header-background {
     -fx-background-color: -rd-encabezado-tabla;
 }
@@ -321,4 +325,35 @@
 
 .table-view .placeholder .label {
     -fx-text-fill: -rd-texto-secundario;
+}
+
+.tabla-en-tarjeta {
+    -fx-box-border: transparent;
+}
+
+.elemento-lista {
+    -fx-border-color: -rd-borde;
+    -fx-border-radius: 6;
+}
+
+/* Inicio */
+.grupo {
+    -fx-background-radius: 6;
+    -fx-border-color: -rd-borde;
+    -fx-border-radius: 6;
+}
+
+.grupo-cantidad {
+    -fx-text-fill: -rd-texto;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.grupo-bajo {
+    -fx-background-color: -rd-error-fondo;
+    -fx-border-color: -rd-error-borde;
+}
+
+.grupo-bajo .grupo-cantidad {
+    -fx-text-fill: -rd-error;
 }
