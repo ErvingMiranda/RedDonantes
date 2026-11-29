@@ -1,0 +1,184 @@
+Evidencia A-P001 · Restricciones y permisos de banco_sangre
+============================================================
+Fecha y hora : 2026-11-29 13:29:29 -06:00 (duración 5.1 s)
+Script       : sql/pruebas/P001__restricciones_y_permisos.sql (commit 607e387, sha256 5e89020b17f627f6d489d9bda4942499e148b27ba6f99a665693d5fd34978772)
+Cliente      : psql (PostgreSQL) 18.4, Windows 11
+Destino      : Supabase, Session pooler (puerto 5432), base postgres
+TLS          : sslmode=verify-full, sslrootcert=prod-ca-2021.crt (Supabase Root 2021 CA)
+Cuenta       : rol de aplicación rd_victor (miembro de reddonantes_app)
+Comando      : psql -X -q -v ON_ERROR_STOP=1 -f sql/pruebas/P001__restricciones_y_permisos.sql
+               (conexión por variables PG*; la contraseña no va en la línea de comandos ni aquí)
+Ocultado     : host, referencia del proyecto y contraseña
+
+--- Conexión (\conninfo y consulta previa, código de salida 0) ---
+                   Connection Information
+      Parameter       |                Value                
+----------------------+-------------------------------------
+ Database             | postgres
+ Client User          | rd_victor.<ref>
+ Host                 | <host-pooler>
+ Host Address         | <ip-pooler>
+ Server Port          | 5432
+ Options              | 
+ Protocol Version     | 3.0
+ Password Used        | true
+ GSSAPI Authenticated | false
+ Backend PID          | 1760751
+ SSL Connection       | true
+ SSL Library          | OpenSSL
+ SSL Protocol         | TLSv1.3
+ SSL Key Bits         | 256
+ SSL Cipher           | TLS_AES_256_GCM_SHA384
+ SSL Compression      | false
+ ALPN                 | none
+ Superuser            | off
+ Hot Standby          | off
+(19 rows)
+
+ current_user |     servidor     | donantes_semilla 
+--------------+------------------+------------------
+ rd_victor    | PostgreSQL 17.12 |               13
+(1 row)
+
+--- Salida de P001 ---
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:29: NOTICE:  OK   Cédula duplicada  (23505: duplicate key value violates unique constraint "uq_donante_cedula")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:32: NOTICE:  OK   Cédula con formato inválido  (23514: new row for relation "donante" violates check constraint "ck_donante_cedula")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:35: NOTICE:  OK   Grupo ABO inexistente  (23514: new row for relation "donante" violates check constraint "ck_donante_grupo_abo")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:37: NOTICE:  OK   Baja lógica sin motivo  (23514: new row for relation "donante" violates check constraint "ck_donante_baja")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:40: NOTICE:  OK   Campaña con fechas invertidas  (23514: new row for relation "campania" violates check constraint "ck_campania_fechas")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:43: NOTICE:  OK   Campaña con meta cero  (23514: new row for relation "campania" violates check constraint "ck_campania_meta")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:46: NOTICE:  OK   Solicitud con cantidad cero  (23514: new row for relation "solicitud" violates check constraint "ck_solicitud_cantidad")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:48: NOTICE:  OK   Donación de donante inexistente  (23503: insert or update on table "donacion" violates foreign key constraint "fk_donacion_donante")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:55: NOTICE:  OK   Donación sin unidades al confirmar  (23514: La donación 17 no tiene unidades.)
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:61: NOTICE:  OK   Asignada sin solicitud  (23514: new row for relation "unidad_sanguinea" violates check constraint "ck_unidad_destino_coherente")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:64: NOTICE:  OK   Descarte sin motivo  (23514: new row for relation "unidad_sanguinea" violates check constraint "ck_unidad_destino_coherente")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:68: NOTICE:  OK   Asignada y descartada a la vez  (23514: new row for relation "unidad_sanguinea" violates check constraint "ck_unidad_destino_coherente")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:72: NOTICE:  OK   Componente distinto al de la solicitud  (23503: insert or update on table "unidad_sanguinea" violates foreign key constraint "fk_unidad_solicitud")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:75: NOTICE:  OK   Unidad asignada vuelve a disponible  (23514: La unidad 20 ya tiene destino terminal ASIGNADA.)
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:79: NOTICE:  OK   Unidad descartada pasa a asignada  (23514: La unidad 8 ya tiene destino terminal DESCARTADA.)
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:84: NOTICE:  OK   Sobreasignación de una solicitud de 1  (23514: La solicitud 2 recibiría 9 unidades y solo pidió 1.)
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:88: NOTICE:  OK   Sin DELETE de donantes  (42501: permission denied for table donante)
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:90: NOTICE:  OK   Sin DELETE de unidades  (42501: permission denied for table unidad_sanguinea)
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:92: NOTICE:  OK   Sin cambiar fecha de una donación  (42501: permission denied for table donacion)
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:94: NOTICE:  OK   Sin cambiar vencimiento de una unidad  (42501: permission denied for table unidad_sanguinea)
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:96: NOTICE:  OK   Sin escribir en el catálogo  (42501: permission denied for table departamento)
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:98: NOTICE:  OK   Sin crear tablas en el esquema  (42501: permission denied for schema banco_sangre)
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:100: NOTICE:  OK   Sin alterar tablas  (42501: must be owner of table donante)
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P001__restricciones_y_permisos.sql:114: NOTICE:  Todas las pruebas pasaron; se revierte la transacción.
+
+--- Código de salida de psql: 0 ---
