@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox prefHeight="700.0" prefWidth="1000.0" spacing="14.0" styleClass="vista" stylesheets="@css/estilos.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="ni.edu.uam.reddonantes.controller.DonacionesController">
+   <children>
+      <HBox alignment="CENTER_LEFT" spacing="12.0">
+         <children>
+            <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+               <children>
+                  <Label styleClass="titulo" text="Donaciones" />
+                  <Label styleClass="subtitulo" text="Registro de donaciones con aptitud simulada" />
+               </children>
+            </VBox>
+            <ProgressIndicator fx:id="pgrCarga" managed="false" prefHeight="24.0" prefWidth="24.0" visible="false" />
+         </children>
+      </HBox>
+      <HBox fx:id="boxDesconexion" alignment="CENTER_LEFT" managed="false" spacing="12.0" styleClass="aviso" visible="false">
+         <children>
+            <Label fx:id="lblDesconexion" maxWidth="1.7976931348623157E308" text="No hay conexión con la base de datos. Los datos pueden estar desactualizados." wrapText="true" HBox.hgrow="ALWAYS" />
+            <Button fx:id="btnReintentar" mnemonicParsing="false" onAction="#reintentar" styleClass="boton-secundario" text="Reintentar" />
+         </children>
+         <padding>
+            <Insets bottom="8.0" left="12.0" right="8.0" top="8.0" />
+         </padding>
+      </HBox>
+      <Label fx:id="lblError" managed="false" maxWidth="1.7976931348623157E308" styleClass="aviso-error" text="No se pudo registrar la donación." visible="false" wrapText="true">
+         <padding>
+            <Insets bottom="8.0" left="12.0" right="12.0" top="8.0" />
+         </padding>
+      </Label>
+      <GridPane hgap="12.0" VBox.vgrow="ALWAYS">
+         <columnConstraints>
+            <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="45.0" />
+            <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="55.0" />
+         </columnConstraints>
+         <rowConstraints>
+            <RowConstraints vgrow="ALWAYS" />
+         </rowConstraints>
+         <children>
+            <VBox fx:id="boxRegistro" spacing="10.0" styleClass="tarjeta">
+               <children>
+                  <Label styleClass="titulo-seccion" text="Registrar donación" />
+                  <VBox spacing="3.0">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Cédula del donante" />
+                        <HBox spacing="8.0">
+                           <children>
+                              <TextField fx:id="txtCedula" onAction="#buscarDonante" promptText="000-000000-0000A" HBox.hgrow="ALWAYS" />
+                              <Button fx:id="btnBuscar" mnemonicParsing="false" onAction="#buscarDonante" styleClass="boton-secundario" text="Buscar" />
+                           </children>
+                        </HBox>
+                        <Label fx:id="lblErrorCedula" managed="false" styleClass="mensaje-error" text="Escriba la cédula del donante." visible="false" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <Label fx:id="lblSinDonante" styleClass="texto-secundario" text="Busque un donante por su cédula para ver si puede donar." wrapText="true" />
+                  <VBox fx:id="boxDonante" managed="false" spacing="6.0" styleClass="elemento-lista" visible="false">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" spacing="8.0">
+                           <children>
+                              <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                                 <children>
+                                    <Label fx:id="lblNombreDonante" styleClass="codigo" text="Nombre del donante" />
+                                    <Label fx:id="lblDatosDonante" styleClass="texto-secundario" text="Cédula · grupo · departamento" />
+                                 </children>
+                              </VBox>
+                              <Label fx:id="lblAptitud" styleClass="etiqueta, etiqueta-neutra" text="Sin evaluar" />
+                           </children>
+                        </HBox>
+                        <Label fx:id="lblMotivo" text="Motivo por el que no puede donar." wrapText="true" />
+                     </children>
+                     <padding>
+                        <Insets bottom="8.0" left="10.0" right="10.0" top="8.0" />
+                     </padding>
+                  </VBox>
+                  <VBox spacing="3.0">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Fecha de la donación" />
+                        <DatePicker fx:id="dpFecha" prefWidth="160.0" />
+                        <Label fx:id="lblErrorFecha" managed="false" styleClass="mensaje-error" text="Elija la fecha de la donación." visible="false" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Campaña (opcional)" />
+                        <ComboBox fx:id="cmbCampania" maxWidth="1.7976931348623157E308" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Unidades obtenidas" />
+                        <HBox spacing="16.0">
+                           <children>
+                              <CheckBox fx:id="chkGlobulosRojos" mnemonicParsing="false" text="Glóbulos rojos" />
+                              <CheckBox fx:id="chkPlasma" mnemonicParsing="false" text="Plasma" />
+                              <CheckBox fx:id="chkPlaquetas" mnemonicParsing="false" text="Plaquetas" />
+                           </children>
+                           <padding>
+                              <Insets bottom="2.0" top="2.0" />
+                           </padding>
+                        </HBox>
+                        <Label fx:id="lblErrorUnidades" managed="false" styleClass="mensaje-error" text="Marque al menos una unidad." visible="false" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <HBox alignment="CENTER_RIGHT" spacing="8.0">
+                     <children>
+                        <Button fx:id="btnConstanciaPdf" disable="true" mnemonicParsing="false" onAction="#generarConstanciaPdf" styleClass="boton-secundario" text="Constancia PDF" />
+                        <Button fx:id="btnRegistrar" defaultButton="true" disable="true" mnemonicParsing="false" onAction="#registrarDonacion" styleClass="boton-primario" text="Registrar donación" />
+                     </children>
+                     <VBox.margin>
+                        <Insets top="4.0" />
+                     </VBox.margin>
+                  </HBox>
+               </children>
+               <padding>
+                  <Insets bottom="12.0" left="14.0" right="14.0" top="12.0" />
+               </padding>
+            </VBox>
+            <VBox spacing="8.0" styleClass="tarjeta" GridPane.columnIndex="1">
+               <children>
+                  <Label styleClass="titulo-seccion" text="Historial del donante" />
+                  <TableView fx:id="tblHistorial" prefHeight="200.0" styleClass="tabla-en-tarjeta" VBox.vgrow="ALWAYS">
+                     <columns>
+                        <TableColumn fx:id="colFecha" prefWidth="90.0" text="Fecha" />
+                        <TableColumn fx:id="colCampania" prefWidth="170.0" text="Campaña" />
+                        <TableColumn fx:id="colUnidades" prefWidth="150.0" text="Unidades" />
+                     </columns>
+                     <columnResizePolicy>
+                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS" />
+                     </columnResizePolicy>
+                     <placeholder>
+                        <Label text="No hay donaciones para mostrar." />
+                     </placeholder>
+                  </TableView>
+               </children>
+               <padding>
+                  <Insets bottom="12.0" left="14.0" right="14.0" top="12.0" />
+               </padding>
+            </VBox>
+         </children>
+      </GridPane>
+   </children>
+   <padding>
+      <Insets bottom="18.0" left="24.0" right="24.0" top="18.0" />
+   </padding>
+</VBox>
