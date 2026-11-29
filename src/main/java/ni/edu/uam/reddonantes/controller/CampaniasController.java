@@ -88,7 +88,8 @@ public class CampaniasController {
     @FXML
     private void initialize() {
         colNombre.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().nombre()));
-        colLugar.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().lugar()));
+        colLugar.setCellValueFactory(fila -> new SimpleStringProperty(
+                fila.getValue().lugar() + " · " + fila.getValue().departamento()));
         colInicio.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().inicio()));
         colInicio.setCellFactory(columna -> new CeldaFecha<>());
         colEstado.setCellValueFactory(fila -> new SimpleObjectProperty<>(etiquetaEstado(fila.getValue().estado())));
