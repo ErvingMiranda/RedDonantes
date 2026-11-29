@@ -106,7 +106,7 @@
                                  <children>
                                     <TextField fx:id="txtBuscarLocalidad" onAction="#buscarLocalidad" promptText="Municipio o departamento" HBox.hgrow="ALWAYS" />
                                     <ProgressIndicator fx:id="pgrLocalidad" managed="false" prefHeight="18.0" prefWidth="18.0" visible="false" />
-                                    <Button fx:id="btnBuscarLocalidad" mnemonicParsing="false" onAction="#buscarLocalidad" styleClass="boton-secundario" text="Buscar" />
+                                    <Button fx:id="btnBuscarLocalidad" minWidth="-Infinity" mnemonicParsing="false" onAction="#buscarLocalidad" styleClass="boton-secundario" text="Buscar" />
                                  </children>
                               </HBox>
                               <ListView fx:id="lstLocalidades" managed="false" prefHeight="76.0" visible="false" />
