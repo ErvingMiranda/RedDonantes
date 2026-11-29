@@ -21,9 +21,12 @@
             -->
             <property name="jakarta.persistence.jdbc.driver" value="org.postgresql.Driver"/>
 
-            <!-- El esquema lo crean las migraciones SQL; Hibernate solo valida. -->
+            <!--
+                El esquema lo crean las migraciones SQL; Hibernate solo valida.
+                No añadir jakarta.persistence.schema-generation.database.action: tiene prioridad
+                sobre hbm2ddl.auto y con "none" desactiva la validación.
+            -->
             <property name="hibernate.hbm2ddl.auto" value="validate"/>
-            <property name="jakarta.persistence.schema-generation.database.action" value="none"/>
             <property name="hibernate.default_schema" value="banco_sangre"/>
 
             <!-- SUPUESTO: pool interno pequeño; el Session pooler de Supabase limita conexiones por proyecto. -->
