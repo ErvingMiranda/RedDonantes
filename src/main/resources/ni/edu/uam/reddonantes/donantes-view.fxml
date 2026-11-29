@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox prefHeight="700.0" prefWidth="1000.0" spacing="14.0" styleClass="vista" stylesheets="@css/estilos.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="ni.edu.uam.reddonantes.controller.DonantesController">
+   <children>
+      <HBox alignment="CENTER_LEFT" spacing="12.0">
+         <children>
+            <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+               <children>
+                  <Label styleClass="titulo" text="Donantes" />
+                  <Label styleClass="subtitulo" text="Registro de donantes y aptitud simulada" />
+               </children>
+            </VBox>
+            <ProgressIndicator fx:id="pgrCarga" managed="false" prefHeight="24.0" prefWidth="24.0" visible="false" />
+            <Button fx:id="btnNuevo" mnemonicParsing="false" onAction="#nuevoDonante" styleClass="boton-primario" text="+ Nuevo donante" />
+         </children>
+      </HBox>
+      <HBox fx:id="boxDesconexion" alignment="CENTER_LEFT" managed="false" spacing="12.0" styleClass="aviso" visible="false">
+         <children>
+            <Label fx:id="lblDesconexion" maxWidth="1.7976931348623157E308" text="No hay conexión con la base de datos. Los datos pueden estar desactualizados." wrapText="true" HBox.hgrow="ALWAYS" />
+            <Button fx:id="btnReintentar" mnemonicParsing="false" onAction="#reintentar" styleClass="boton-secundario" text="Reintentar" />
+         </children>
+         <padding>
+            <Insets bottom="8.0" left="12.0" right="8.0" top="8.0" />
+         </padding>
+      </HBox>
+      <Label fx:id="lblError" managed="false" maxWidth="1.7976931348623157E308" styleClass="aviso-error" text="No se pudieron cargar los donantes." visible="false" wrapText="true">
+         <padding>
+            <Insets bottom="8.0" left="12.0" right="12.0" top="8.0" />
+         </padding>
+      </Label>
+      <HBox alignment="BOTTOM_LEFT" spacing="10.0" styleClass="tarjeta">
+         <children>
+            <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+               <children>
+                  <Label styleClass="etiqueta-campo" text="Nombre" />
+                  <TextField fx:id="txtFiltroNombre" promptText="Buscar por nombre" />
+               </children>
+            </VBox>
+            <VBox spacing="3.0">
+               <children>
+                  <Label styleClass="etiqueta-campo" text="Grupo ABO/Rh" />
+                  <ComboBox fx:id="cmbFiltroGrupo" onAction="#aplicarFiltros" prefWidth="120.0" />
+               </children>
+            </VBox>
+            <VBox spacing="3.0">
+               <children>
+                  <Label styleClass="etiqueta-campo" text="Departamento" />
+                  <ComboBox fx:id="cmbFiltroDepartamento" onAction="#aplicarFiltros" prefWidth="180.0" />
+               </children>
+            </VBox>
+            <Button fx:id="btnLimpiarFiltros" mnemonicParsing="false" onAction="#limpiarFiltros" styleClass="boton-secundario" text="Limpiar filtros" />
+         </children>
+         <padding>
+            <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+         </padding>
+      </HBox>
+      <TableView fx:id="tblDonantes" prefHeight="200.0" VBox.vgrow="ALWAYS">
+         <columns>
+            <TableColumn fx:id="colCedula" prefWidth="130.0" text="Cédula" />
+            <TableColumn fx:id="colNombre" prefWidth="190.0" text="Nombre" />
+            <TableColumn fx:id="colGrupo" prefWidth="60.0" text="Grupo" />
+            <TableColumn fx:id="colDepartamento" prefWidth="130.0" text="Departamento" />
+            <TableColumn fx:id="colEstado" prefWidth="90.0" text="Estado" />
+            <TableColumn fx:id="colAptitud" prefWidth="150.0" text="Aptitud" />
+         </columns>
+         <columnResizePolicy>
+            <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS" />
+         </columnResizePolicy>
+         <placeholder>
+            <Label text="No hay donantes para mostrar." />
+         </placeholder>
+      </TableView>
+      <VBox fx:id="boxFicha" spacing="10.0" styleClass="tarjeta">
+         <children>
+            <Label fx:id="lblTituloFicha" styleClass="titulo-seccion" text="Nuevo donante" />
+            <GridPane hgap="12.0" vgap="8.0">
+               <columnConstraints>
+                  <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="33.3" />
+                  <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="33.3" />
+                  <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="33.3" />
+               </columnConstraints>
+               <rowConstraints>
+                  <RowConstraints valignment="TOP" vgrow="NEVER" />
+                  <RowConstraints valignment="TOP" vgrow="NEVER" />
+               </rowConstraints>
+               <children>
+                  <VBox spacing="3.0">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Cédula" />
+                        <TextField fx:id="txtCedula" promptText="000-000000-0000A" />
+                        <Label fx:id="lblErrorCedula" managed="false" styleClass="mensaje-error" text="Escriba la cédula." visible="false" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0" GridPane.columnIndex="1">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Nombre completo" />
+                        <TextField fx:id="txtNombre" />
+                        <Label fx:id="lblErrorNombre" managed="false" styleClass="mensaje-error" text="Escriba el nombre." visible="false" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0" GridPane.columnIndex="2">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Grupo ABO/Rh" />
+                        <ComboBox fx:id="cmbGrupo" maxWidth="1.7976931348623157E308" promptText="Elegir grupo" />
+                        <Label fx:id="lblErrorGrupo" managed="false" styleClass="mensaje-error" text="Elija el grupo ABO/Rh." visible="false" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0" GridPane.rowIndex="1">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Departamento" />
+                        <ComboBox fx:id="cmbDepartamento" maxWidth="1.7976931348623157E308" promptText="Elegir departamento" />
+                        <Label fx:id="lblErrorDepartamento" managed="false" styleClass="mensaje-error" text="Elija el departamento." visible="false" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Fin del impedimento temporal" />
+                        <DatePicker fx:id="dpFinImpedimento" maxWidth="1.7976931348623157E308" promptText="Sin impedimento" />
+                     </children>
+                  </VBox>
+               </children>
+            </GridPane>
+            <HBox alignment="CENTER_LEFT" spacing="8.0">
+               <children>
+                  <Button fx:id="btnCarnetPdf" disable="true" mnemonicParsing="false" onAction="#generarCarnetPdf" styleClass="boton-secundario" text="Carnet PDF" />
+                  <Button fx:id="btnDarBaja" mnemonicParsing="false" onAction="#darDeBaja" styleClass="boton-secundario" text="Dar de baja" />
+                  <Region HBox.hgrow="ALWAYS" />
+                  <Button fx:id="btnGuardar" defaultButton="true" mnemonicParsing="false" onAction="#guardarDonante" styleClass="boton-primario" text="Guardar" />
+               </children>
+            </HBox>
+         </children>
+         <padding>
+            <Insets bottom="12.0" left="14.0" right="14.0" top="12.0" />
+         </padding>
+      </VBox>
+   </children>
+   <padding>
+      <Insets bottom="18.0" left="24.0" right="24.0" top="18.0" />
+   </padding>
+</VBox>
