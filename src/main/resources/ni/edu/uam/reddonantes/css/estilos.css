@@ -269,15 +269,24 @@
     -fx-font-family: "Segoe UI Semibold";
 }
 
-.combo-box-base {
+.combo-box-base,
+.check-box {
     -fx-body-color: -rd-tarjeta;
     -fx-inner-border: -rd-tarjeta;
     -fx-outer-border: -rd-borde-campo;
     -fx-shadow-highlight-color: transparent;
+}
+
+.combo-box-base {
     -fx-mark-color: -rd-flecha;
 }
 
-.combo-box-base:hover {
+.check-box {
+    -fx-mark-color: -rd-texto;
+}
+
+.combo-box-base:hover,
+.check-box:hover {
     -fx-body-color: -rd-fondo;
 }
 
