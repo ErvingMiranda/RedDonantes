@@ -76,18 +76,22 @@ public class DonacionesController {
     }
 
     private void cargarMuestras() {
-        cmbCampania.getItems().setAll(SIN_CAMPANIA, "Campaña de demostración A", "Campaña de demostración B");
+        // Las mismas campañas de muestra que en Campañas, sin las planificadas, que aún no empiezan.
+        String managua = nombrarCampania("Managua", LocalDate.of(2026, 11, 27));
+        String leon = nombrarCampania("León", LocalDate.of(2026, 10, 20));
+        String esteli = nombrarCampania("Estelí", LocalDate.of(2026, 8, 14));
+        cmbCampania.getItems().setAll(SIN_CAMPANIA, managua, leon, esteli);
 
         // La aptitud y el motivo son de muestra: los calculará el servicio (entrega E).
         donantes.clear();
         donantes.add(new Donante("000-000000-0001A", "Donante de demostración A", "O+", "Managua", true,
                 new Etiqueta("Apto", VarianteEtiqueta.OK), "",
-                List.of(new Donacion(LocalDate.of(2026, 8, 14), "Campaña de demostración A", "Glóbulos rojos, plasma"),
+                List.of(new Donacion(LocalDate.of(2026, 8, 14), esteli, "Glóbulos rojos, plasma"),
                         new Donacion(LocalDate.of(2026, 4, 2), SIN_CAMPANIA, "Glóbulos rojos"))));
         donantes.add(new Donante("000-000000-0002B", "Donante de demostración B", "A−", "León", false,
                 new Etiqueta("Impedimento temporal", VarianteEtiqueta.AVISO),
                 "No puede donar: impedimento temporal hasta el 15/12/2026.",
-                List.of(new Donacion(LocalDate.of(2026, 10, 20), "Campaña de demostración B", "Plaquetas"))));
+                List.of(new Donacion(LocalDate.of(2026, 10, 20), leon, "Plaquetas"))));
         donantes.add(new Donante("000-000000-0003C", "Donante de demostración C", "O−", "Granada", true,
                 new Etiqueta("Apto", VarianteEtiqueta.OK), "", List.of()));
         donantes.add(new Donante("000-000000-0005E", "Donante de demostración E", "AB+", "Estelí", false,
@@ -173,6 +177,11 @@ public class DonacionesController {
         chkGlobulosRojos.setSelected(false);
         chkPlasma.setSelected(false);
         chkPlaquetas.setSelected(false);
+    }
+
+    /** Las campañas no tienen nombre: se identifican por su lugar y su fecha de inicio. */
+    private static String nombrarCampania(String lugar, LocalDate inicio) {
+        return lugar + " · " + FormatoFecha.formatear(inicio);
     }
 
     private void marcarError(Control campo, Label mensaje, String texto) {

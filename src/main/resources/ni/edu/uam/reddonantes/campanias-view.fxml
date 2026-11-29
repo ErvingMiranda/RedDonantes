@@ -55,8 +55,8 @@
                      <children>
                         <VBox spacing="3.0" HBox.hgrow="ALWAYS">
                            <children>
-                              <Label styleClass="etiqueta-campo" text="Lugar" />
-                              <TextField fx:id="txtFiltroLugar" promptText="Buscar por lugar o departamento" />
+                              <Label styleClass="etiqueta-campo" text="Buscar" />
+                              <TextField fx:id="txtFiltroLugar" promptText="Lugar o departamento" />
                            </children>
                         </VBox>
                         <VBox spacing="3.0">
