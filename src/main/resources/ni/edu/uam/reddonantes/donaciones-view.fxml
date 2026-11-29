@@ -116,6 +116,12 @@
                         <Label fx:id="lblErrorUnidades" managed="false" styleClass="mensaje-error" text="Marque al menos una unidad." visible="false" wrapText="true" />
                      </children>
                   </VBox>
+                  <VBox spacing="3.0">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Observaciones" />
+                        <TextField fx:id="txtObservaciones" promptText="Opcional" />
+                     </children>
+                  </VBox>
                   <HBox alignment="CENTER_RIGHT" spacing="8.0">
                      <children>
                         <Button fx:id="btnConstanciaPdf" disable="true" mnemonicParsing="false" onAction="#generarConstanciaPdf" styleClass="boton-secundario" text="Constancia PDF" />
