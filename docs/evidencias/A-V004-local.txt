@@ -1,0 +1,112 @@
+Evidencia A-V004-local · V004 en un clúster PostgreSQL desechable
+=================================================================
+Fecha y hora : 2026-11-29 16:23:27 -0600
+Servidor     : PostgreSQL 18.4, Windows 11, initdb --no-locale, puerto 55432, solo localhost
+Roles        : anon, authenticated y service_role simulados; cuenta rd_prueba creada con sql/admin/crear_cuenta_app.sql
+Scripts      : 1bdf4c5 + V004 y P002 de esta rama
+Por qué local: aquí se pueden confirmar transacciones; en Supabase no hay DELETE y los destinos son terminales.
+
+=== Carga: V001, V002, V003 y S001 con el rol postgres ===
+OK   sql/migraciones/V001__esquema_inicial.sql
+OK   sql/migraciones/V002__roles_y_permisos.sql
+OK   sql/migraciones/V003__catalogo_departamentos.sql
+OK   sql/semillas/S001__datos_demostracion.sql
+OK   cuenta rd_prueba
+
+=== Sin V004: P001 ===
+NOTICE:  Todas las pruebas pasaron; se revierte la transacción.
+Código de salida: 0
+
+=== Sin V004: P002 (se espera que falle) ===
+NOTICE:  OK   Precondición: ninguna solicitud con saldo negativo
+NOTICE:  OK   Precondición: A con saldo 2, B con saldo 1 y C con saldo 2
+NOTICE:  OK   Asignación por UPDATE hasta completar B  (aceptada)
+NOTICE:  OK   B queda COMPLETA con saldo 0
+NOTICE:  OK   Asignación por UPDATE a B ya completa  (23514: La solicitud 2 recibiría 2 unidades y solo pidió 1.)
+ERROR:  FALLA INSERT de una unidad ya ASIGNADA en B completa: la sentencia se ejecutó sin error
+Código de salida: 3
+
+=== Sin V004: sondas de los otros dos huecos (transacción revertida) ===
+Bajar cantidad: solicitud A queda con cantidad=1 asignadas=2 saldo=-1
+Una coordenada: campaña aceptada con latitud=12.136389 y longitud NULL
+
+=== Sin V004: dos asignaciones a la misma solicitud con el orden de bloqueos de la FK ===
+ERROR:  deadlock detected
+s1 16:23:29.072 toma FOR KEY SHARE (como la FK)
+s1 16:23:31.083 asigna su unidad
+s1 16:23:31.100 termina
+s2 16:23:30.084 asigna su unidad
+
+=== Se aplica V004 con el rol postgres ===
+OK   sql/migraciones/V004__saldo_y_coordenadas.sql
+
+=== Con V004: P001 (regresión) ===
+Casos OK: 23 de 23
+NOTICE:  Todas las pruebas pasaron; se revierte la transacción.
+Código de salida: 0
+
+=== Con V004: P002 ===
+NOTICE:  OK   Precondición: ninguna solicitud con saldo negativo
+NOTICE:  OK   Precondición: A con saldo 2, B con saldo 1 y C con saldo 2
+NOTICE:  OK   Asignación por UPDATE hasta completar B  (aceptada)
+NOTICE:  OK   B queda COMPLETA con saldo 0
+NOTICE:  OK   Asignación por UPDATE a B ya completa  (23514: La solicitud 2 recibiría 2 unidades y solo pidió 1.)
+NOTICE:  OK   INSERT de una unidad ya ASIGNADA en B completa  (23514: La solicitud 2 recibiría 2 unidades y solo pidió 1.)
+NOTICE:  OK   INSERT de una unidad ASIGNADA en C con saldo  (aceptada)
+NOTICE:  OK   C queda PARCIAL con saldo 1
+NOTICE:  OK   INSERT ASIGNADA en una solicitud de otro componente  (23503: insert or update on table "unidad_sanguinea" violates foreign key constraint "fk_unidad_solicitud")
+NOTICE:  OK   Segunda asignación a A  (aceptada)
+NOTICE:  OK   Bajar la cantidad de A por debajo de sus 2 asignadas  (23514: La solicitud 3 ya tiene 2 unidades asignadas; la cantidad no puede bajar a 1.)
+NOTICE:  OK   Bajar la cantidad de A hasta sus 2 asignadas  (aceptada)
+NOTICE:  OK   A queda COMPLETA con saldo 0
+NOTICE:  OK   Subir la cantidad de A  (aceptada)
+NOTICE:  OK   Ninguna solicitud queda con saldo negativo
+NOTICE:  OK   Campaña solo con latitud  (23514: new row for relation "campania" violates check constraint "ck_campania_coordenadas")
+NOTICE:  OK   Campaña solo con longitud  (23514: new row for relation "campania" violates check constraint "ck_campania_coordenadas")
+NOTICE:  OK   Latitud fuera de rango  (23514: new row for relation "campania" violates check constraint "ck_campania_coordenadas")
+NOTICE:  OK   Longitud fuera de rango  (23514: new row for relation "campania" violates check constraint "ck_campania_coordenadas")
+NOTICE:  OK   Campaña con ambas coordenadas válidas  (aceptada)
+NOTICE:  OK   Campaña sin coordenadas  (aceptada)
+NOTICE:  OK   UPDATE que deja una sola coordenada  (23514: new row for relation "campania" violates check constraint "ck_campania_coordenadas")
+NOTICE:  Todas las pruebas pasaron; se revierte la transacción.
+Código de salida: 0
+
+=== Con V004: misma prueba de interbloqueo ===
+s1 16:23:31.783 toma FOR KEY SHARE (como la FK)
+s1 16:23:33.795 asigna su unidad
+s1 16:23:33.803 termina
+s2 16:23:32.797 asigna su unidad
+s2 16:23:33.806 termina
+
+=== Con V004: carreras con COMMIT real entre dos sesiones ===
+(la sesión 1 cambia y confirma a los 2 s; la sesión 2 empieza al segundo y debe esperar)
+=== 1-ultimo-cupo-B ===
+ERROR:  La solicitud 2 recibiría 2 unidades y solo pidió 1.
+s1 16:23:34.098 cambia
+s1 16:23:36.122 confirma
+s2 16:23:35.136 cambia (debe esperar)
+s2 16:23:36.128 termina
+estado final B: cantidad=1 asignadas=1 saldo=0 COMPLETA
+
+estado inicial C: cantidad=2 asignadas=1 saldo=1 PARCIAL
+=== 2-bajar-cantidad-mientras-se-asigna ===
+ERROR:  La solicitud 4 ya tiene 2 unidades asignadas; la cantidad no puede bajar a 1.
+s1 16:23:36.818 cambia
+s1 16:23:38.836 confirma
+s2 16:23:37.841 cambia (debe esperar)
+s2 16:23:38.847 termina
+estado final C: cantidad=2 asignadas=2 saldo=0 COMPLETA
+
+=== 3-asignar-mientras-se-baja-cantidad ===
+ERROR:  La solicitud 3 recibiría 2 unidades y solo pidió 1.
+s1 16:23:39.247 cambia
+s1 16:23:41.262 confirma
+s2 16:23:40.274 cambia (debe esperar)
+s2 16:23:41.267 termina
+estado final A: cantidad=1 asignadas=1 saldo=0 COMPLETA
+
+=== Estado final ===
+estado final A: cantidad=1 asignadas=1 saldo=0 COMPLETA
+estado final B: cantidad=1 asignadas=1 saldo=0 COMPLETA
+estado final C: cantidad=2 asignadas=2 saldo=0 COMPLETA
+Solicitudes con saldo negativo: 0

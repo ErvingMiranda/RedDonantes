@@ -1,0 +1,178 @@
+Evidencia A-P002 · Saldo de solicitudes y coordenadas de campaña (V004)
+=======================================================================
+Fecha y hora : 2026-11-29 16:31:50 -06:00 (duración 5.1 s)
+Script       : sql/pruebas/P002__saldo_y_coordenadas.sql (commit e63d4e8, sha256 18d456c12df54cfbfb721fae701f533230b2a0d8d9554ba344108df23f316f8e)
+Cliente      : psql (PostgreSQL) 18.4, Windows 11
+Destino      : Supabase, Session pooler (puerto 5432), base postgres
+TLS          : sslmode=verify-full, sslrootcert=prod-ca-2021.crt (Supabase Root 2021 CA)
+Cuenta       : rol de aplicación rd_victor (miembro de reddonantes_app)
+Comando      : psql -X -q -v ON_ERROR_STOP=1 -f sql/pruebas/P002__saldo_y_coordenadas.sql
+               (conexión por variables PG*; la contraseña no va en la línea de comandos ni aquí)
+Ocultado     : host, referencia del proyecto y contraseña
+
+--- Conexión (\conninfo y consulta previa, código de salida 0) ---
+                   Connection Information
+      Parameter       |                Value                
+----------------------+-------------------------------------
+ Database             | postgres
+ Client User          | rd_victor.<ref>
+ Host                 | <host-pooler>
+ Host Address         | <ip-pooler>
+ Server Port          | 5432
+ Options              | 
+ Protocol Version     | 3.0
+ Password Used        | true
+ GSSAPI Authenticated | false
+ Backend PID          | 2604399
+ SSL Connection       | true
+ SSL Library          | OpenSSL
+ SSL Protocol         | TLSv1.3
+ SSL Key Bits         | 256
+ SSL Cipher           | TLS_AES_256_GCM_SHA384
+ SSL Compression      | false
+ ALPN                 | none
+ Superuser            | off
+ Hot Standby          | off
+(19 rows)
+
+ current_user |     servidor     | donantes_semilla 
+--------------+------------------+------------------
+ rd_victor    | PostgreSQL 17.12 |               13
+(1 row)
+
+--- Salida de P001 ---
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:63: NOTICE:  OK   Precondición: ninguna solicitud con saldo negativo
+ comprobar 
+-----------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:66: NOTICE:  OK   Precondición: A con saldo 2, B con saldo 1 y C con saldo 2
+ comprobar 
+-----------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:71: NOTICE:  OK   Asignación por UPDATE hasta completar B  (aceptada)
+ esperar_exito 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:72: NOTICE:  OK   B queda COMPLETA con saldo 0
+ comprobar 
+-----------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:76: NOTICE:  OK   Asignación por UPDATE a B ya completa  (23514: La solicitud 2 recibiría 2 unidades y solo pidió 1.)
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:87: NOTICE:  OK   INSERT de una unidad ya ASIGNADA en B completa  (23514: La solicitud 2 recibiría 2 unidades y solo pidió 1.)
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:92: NOTICE:  OK   INSERT de una unidad ASIGNADA en C con saldo  (aceptada)
+ esperar_exito 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:93: NOTICE:  OK   C queda PARCIAL con saldo 1
+ comprobar 
+-----------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:99: NOTICE:  OK   INSERT ASIGNADA en una solicitud de otro componente  (23503: insert or update on table "unidad_sanguinea" violates foreign key constraint "fk_unidad_solicitud")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:104: NOTICE:  OK   Segunda asignación a A  (aceptada)
+ esperar_exito 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:107: NOTICE:  OK   Bajar la cantidad de A por debajo de sus 2 asignadas  (23514: La solicitud 1 ya tiene 2 unidades asignadas; la cantidad no puede bajar a 1.)
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:109: NOTICE:  OK   Bajar la cantidad de A hasta sus 2 asignadas  (aceptada)
+ esperar_exito 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:110: NOTICE:  OK   A queda COMPLETA con saldo 0
+ comprobar 
+-----------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:112: NOTICE:  OK   Subir la cantidad de A  (aceptada)
+ esperar_exito 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:114: NOTICE:  OK   Ninguna solicitud queda con saldo negativo
+ comprobar 
+-----------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:121: NOTICE:  OK   Campaña solo con latitud  (23514: new row for relation "campania" violates check constraint "ck_campania_coordenadas")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:126: NOTICE:  OK   Campaña solo con longitud  (23514: new row for relation "campania" violates check constraint "ck_campania_coordenadas")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:131: NOTICE:  OK   Latitud fuera de rango  (23514: new row for relation "campania" violates check constraint "ck_campania_coordenadas")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:136: NOTICE:  OK   Longitud fuera de rango  (23514: new row for relation "campania" violates check constraint "ck_campania_coordenadas")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:140: NOTICE:  OK   Campaña con ambas coordenadas válidas  (aceptada)
+ esperar_exito 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:144: NOTICE:  OK   Campaña sin coordenadas  (aceptada)
+ esperar_exito 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:147: NOTICE:  OK   UPDATE que deja una sola coordenada  (23514: new row for relation "campania" violates check constraint "ck_campania_coordenadas")
+ esperar_error 
+---------------
+ 
+(1 row)
+
+psql:sql/pruebas/P002__saldo_y_coordenadas.sql:149: NOTICE:  Todas las pruebas pasaron; se revierte la transacción.
+
+--- Código de salida de psql: 0 ---
