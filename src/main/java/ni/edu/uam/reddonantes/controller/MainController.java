@@ -33,11 +33,11 @@ public class MainController {
     @FXML private Label lblContadorSolicitudes;
 
     private Button botonActivo;
+    private boolean vistaConError;
     private String tituloVentana = NOMBRE_APLICACION;
 
     @FXML
     private void initialize() {
-        // En initialize() la escena todavía es null: el título se aplica cuando la vista entra en una ventana.
         panelContenido.sceneProperty()
                 .flatMap(Scene::windowProperty)
                 .addListener((observable, anterior, ventana) -> {
@@ -90,21 +90,22 @@ public class MainController {
     }
 
     private void cargarVista(String archivo, String titulo, Button boton) {
+        if (boton == botonActivo && !vistaConError) {
+            return;
+        }
+        vistaConError = false;
         URL vista = RedDonantesApplication.class.getResource(archivo);
-
         if (vista == null) {
-            mostrarAviso(titulo, "Este módulo todavía no está disponible.", "aviso");
         } else {
-            // Una vista con errores se avisa en el área de contenido sin cerrar la ventana principal.
             try {
                 Parent raiz = FXMLLoader.load(vista);
                 panelContenido.getChildren().setAll(raiz);
             } catch (IOException | RuntimeException e) {
+                vistaConError = true;
                 REGISTRO.log(System.Logger.Level.ERROR, "No se pudo cargar " + archivo, e);
                 mostrarAviso(titulo, "No se pudo abrir este módulo. Intente de nuevo; si el problema sigue, avise al equipo.", "aviso-error");
             }
         }
-
         marcarActivo(boton);
         actualizarTitulo(titulo);
     }
