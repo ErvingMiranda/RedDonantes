@@ -1,0 +1,196 @@
+Evidencia A-TLS · Conexión con sslmode=verify-full
+==================================================
+Fecha y hora : 2026-11-29 13:36:07 -06:00
+Destino      : Supabase, Session pooler (puerto 5432), base postgres
+Cuenta       : rd_victor (BD_USER rd_victor.<ref>)
+Clientes     : psql (PostgreSQL) 18.4; pgjdbc 42.7.15 con Hibernate 6.6.59 y openjdk version 21.0.10 2026-01-20 LTS; OpenSSL 3.2.4 11 Feb 2025 (Library: OpenSSL 3.2.4 11 Feb 2025)
+CA esperada  : prod-ca-2021.crt (Supabase Root 2021 CA, vence 2031-04-26)
+Ocultado     : host, IP, referencia del proyecto y contraseña
+Nota         : el host falso usa el dominio reservado .invalid, que nunca resuelve; hostaddr
+               lleva la conexión al servidor real para que solo cambie el nombre verificado.
+
+=== Certificado que presenta el servidor (openssl s_client -starttls postgres) ===
+subject=C=US, ST=Delware, L=New Castle, O=Supabase Inc, CN=*.pooler.supabase.com
+issuer=C=US, ST=Delware, L=New Castle, O=Supabase Inc, CN=Supabase Intermediate 2021 CA
+X509v3 Subject Alternative Name: 
+    DNS:*.pooler.supabase.com, DNS:*.pooler.supabase.co
+notBefore=Mar 12 15:56:33 2025 GMT
+notAfter=Mar 11 15:56:33 2030 GMT
+Peer signature type: RSA-PSS
+Verify return code: 0 (ok)
+
+=== T1 · psql · verify-full con el host correcto ===
+Parámetros : host=<host-pooler>, sslmode=verify-full, sslrootcert=prod-ca-2021.crt
+Esperado   : conecta con TLS
+Obtenido   : conecta (código 0)
+Resultado  : PASA
+--- salida ---
+                   Connection Information
+      Parameter       |                Value                
+----------------------+-------------------------------------
+ Database             | postgres
+ Client User          | rd_victor.<ref>
+ Host                 | <host-pooler>
+ Host Address         | <ip-pooler>
+ Server Port          | 5432
+ Options              | 
+ Protocol Version     | 3.0
+ Password Used        | true
+ GSSAPI Authenticated | false
+ Backend PID          | 1997984
+ SSL Connection       | true
+ SSL Library          | OpenSSL
+ SSL Protocol         | TLSv1.3
+ SSL Key Bits         | 256
+ SSL Cipher           | TLS_AES_256_GCM_SHA384
+ SSL Compression      | false
+ ALPN                 | none
+ Superuser            | off
+ Hot Standby          | off
+(19 rows)
+
+=== T2 · psql · verify-full con la IP en lugar del nombre ===
+Parámetros : host=<ip-pooler>, sslmode=verify-full, sslrootcert=prod-ca-2021.crt
+Esperado   : rechaza: el certificado no corresponde a esa dirección
+Obtenido   : rechaza la conexión (código 2)
+Resultado  : PASA
+--- salida ---
+psql: error: connection to server at "<ip-pooler>", port 5432 failed: server certificate for "*.pooler.supabase.com" (and 2 other names) does not match host name "<ip-pooler>"
+
+=== T3 · psql · verify-full con host falso que llega al servidor real ===
+Parámetros : host=servidor-falso.invalid, hostaddr=<ip-pooler>, sslmode=verify-full
+Esperado   : rechaza: el nombre pedido no coincide con el certificado (simula DNS suplantado)
+Obtenido   : rechaza la conexión (código 2)
+Resultado  : PASA
+--- salida ---
+psql: error: connection to server at "<ip-pooler>", port 5432 failed: server certificate for "*.pooler.supabase.com" (and 1 other name) does not match host name "servidor-falso.invalid"
+
+=== T4 · psql · verify-full con una CA ajena ===
+Parámetros : host=<host-pooler>, sslmode=verify-full, sslrootcert=ca-ficticia.crt
+Esperado   : rechaza: la cadena no termina en una CA de confianza
+Obtenido   : rechaza la conexión (código 2)
+Resultado  : PASA
+--- salida ---
+psql: error: connection to server at "<host-pooler>" (<ip-pooler>), port 5432 failed: SSL error: certificate verify failed
+
+=== T5 · psql · control: require con la IP ===
+Parámetros : host=<ip-pooler>, sslmode=require (cifra pero no verifica)
+Esperado   : conecta: confirma que T2 falla por la verificación y no por la red
+Obtenido   : conecta (código 0)
+Resultado  : PASA
+--- salida ---
+                Connection Information
+      Parameter       |             Value              
+----------------------+--------------------------------
+ Database             | postgres
+ Client User          | rd_victor.<ref>
+ Host                 | <ip-pooler>
+ Server Port          | 5432
+ Options              | 
+ Protocol Version     | 3.0
+ Password Used        | true
+ GSSAPI Authenticated | false
+ Backend PID          | 1998015
+ SSL Connection       | true
+ SSL Library          | OpenSSL
+ SSL Protocol         | TLSv1.3
+ SSL Key Bits         | 256
+ SSL Cipher           | TLS_AES_256_GCM_SHA384
+ SSL Compression      | false
+ ALPN                 | none
+ Superuser            | off
+ Hot Standby          | off
+(18 rows)
+
+=== T6 · psql · control: require con el host falso ===
+Parámetros : host=servidor-falso.invalid, hostaddr=<ip-pooler>, sslmode=require
+Esperado   : conecta: sin verify-full un servidor suplantado pasaría desapercibido
+Obtenido   : conecta (código 0)
+Resultado  : PASA
+--- salida ---
+                Connection Information
+      Parameter       |             Value              
+----------------------+--------------------------------
+ Database             | postgres
+ Client User          | rd_victor.<ref>
+ Host                 | servidor-falso.invalid
+ Host Address         | <ip-pooler>
+ Server Port          | 5432
+ Options              | 
+ Protocol Version     | 3.0
+ Password Used        | true
+ GSSAPI Authenticated | false
+ Backend PID          | 1998037
+ SSL Connection       | true
+ SSL Library          | OpenSSL
+ SSL Protocol         | TLSv1.3
+ SSL Key Bits         | 256
+ SSL Cipher           | TLS_AES_256_GCM_SHA384
+ SSL Compression      | false
+ ALPN                 | none
+ Superuser            | off
+ Hot Standby          | off
+(19 rows)
+
+=== J1 · JDBC (JPAUtil) · verify-full con el host correcto ===
+Parámetros : BD_URL con host=<host-pooler>, sslmode=verify-full, sslrootcert=prod-ca-2021.crt
+Esperado   : conecta y pasan las 2 pruebas
+Obtenido   : conecta (código 0)
+Resultado  : PASA
+--- salida ---
+Conectado como rd_victor a PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.300 s -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+=== J2 · JDBC (JPAUtil) · verify-full con la IP en lugar del nombre ===
+Parámetros : BD_URL con host=<ip-pooler>, sslmode=verify-full
+Esperado   : rechaza: el verificador de nombres de pgjdbc no acepta la dirección
+Obtenido   : rechaza la conexión (código 1)
+Resultado  : PASA
+--- salida ---
+[ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0, Time elapsed: 1.911 s <<< FAILURE! -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
+[ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0
+[INFO] BUILD FAILURE
+org.hibernate.service.spi.ServiceException: Unable to create requested service [org.hibernate.engine.jdbc.env.spi.JdbcEnvironment] due to: Error calling Driver.connect() [The hostname <ip-pooler> could not be verified by hostnameverifier PgjdbcHostnameVerifier.]
+Caused by: org.hibernate.exception.JDBCConnectionException: Error calling Driver.connect() [The hostname <ip-pooler> could not be verified by hostnameverifier PgjdbcHostnameVerifier.]
+Caused by: org.postgresql.util.PSQLException: The hostname <ip-pooler> could not be verified by hostnameverifier PgjdbcHostnameVerifier.
+
+=== J3 · JDBC (JPAUtil) · verify-full con una CA ajena ===
+Parámetros : BD_URL con host=<host-pooler>, sslmode=verify-full, sslrootcert=ca-ficticia.crt
+Esperado   : rechaza: la cadena no termina en una CA de confianza
+Obtenido   : rechaza la conexión (código 1)
+Resultado  : PASA
+--- salida ---
+[ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0, Time elapsed: 1.988 s <<< FAILURE! -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
+[ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0
+[INFO] BUILD FAILURE
+org.hibernate.service.spi.ServiceException: Unable to create requested service [org.hibernate.engine.jdbc.env.spi.JdbcEnvironment] due to: Error calling Driver.connect() [SSL error: (certificate_unknown) PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+Caused by: org.hibernate.exception.JDBCConnectionException: Error calling Driver.connect() [SSL error: (certificate_unknown) PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
+Caused by: org.postgresql.util.PSQLException: SSL error: (certificate_unknown) PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
+Caused by: javax.net.ssl.SSLHandshakeException: (certificate_unknown) PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
+Caused by: sun.security.validator.ValidatorException: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
+Caused by: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
+
+=== J4 · JDBC (JPAUtil) · URL con sslmode=require ===
+Parámetros : BD_URL con host=<host-pooler>, sslmode=require
+Esperado   : rechaza antes de conectar: JPAUtil exige verify-full
+Obtenido   : rechaza la conexión (código 1)
+Resultado  : PASA
+--- salida ---
+[ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0, Time elapsed: 0.098 s <<< FAILURE! -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
+[ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0
+[INFO] BUILD FAILURE
+java.lang.IllegalStateException: BD_URL debe incluir sslmode=verify-full y sslrootcert con el certificado de Supabase.
+
+=== Resumen ===
+T1   PASA   psql · verify-full con el host correcto
+T2   PASA   psql · verify-full con la IP en lugar del nombre
+T3   PASA   psql · verify-full con host falso que llega al servidor real
+T4   PASA   psql · verify-full con una CA ajena
+T5   PASA   psql · control: require con la IP
+T6   PASA   psql · control: require con el host falso
+J1   PASA   JDBC (JPAUtil) · verify-full con el host correcto
+J2   PASA   JDBC (JPAUtil) · verify-full con la IP en lugar del nombre
+J3   PASA   JDBC (JPAUtil) · verify-full con una CA ajena
+J4   PASA   JDBC (JPAUtil) · URL con sslmode=require
