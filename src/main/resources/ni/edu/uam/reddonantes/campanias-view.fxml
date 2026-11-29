@@ -56,7 +56,7 @@
                         <VBox spacing="3.0" HBox.hgrow="ALWAYS">
                            <children>
                               <Label styleClass="etiqueta-campo" text="Buscar" />
-                              <TextField fx:id="txtFiltroLugar" promptText="Lugar o departamento" />
+                              <TextField fx:id="txtFiltroCampania" promptText="Nombre o lugar" />
                            </children>
                         </VBox>
                         <VBox spacing="3.0">
@@ -73,10 +73,9 @@
                   </HBox>
                   <TableView fx:id="tblCampanias" prefHeight="200.0" VBox.vgrow="ALWAYS">
                      <columns>
-                        <TableColumn fx:id="colLugar" prefWidth="90.0" text="Lugar" />
-                        <TableColumn fx:id="colDepartamento" prefWidth="100.0" text="Departamento" />
-                        <TableColumn fx:id="colInicio" prefWidth="85.0" text="Inicio" />
-                        <TableColumn fx:id="colFin" prefWidth="85.0" text="Fin" />
+                        <TableColumn fx:id="colNombre" prefWidth="175.0" text="Nombre" />
+                        <TableColumn fx:id="colLugar" prefWidth="80.0" text="Lugar" />
+                        <TableColumn fx:id="colInicio" prefWidth="80.0" text="Inicio" />
                         <TableColumn fx:id="colEstado" prefWidth="90.0" text="Estado" />
                      </columns>
                      <columnResizePolicy>
@@ -90,9 +89,16 @@
             </VBox>
             <ScrollPane fitToHeight="true" fitToWidth="true" focusTraversable="false" hbarPolicy="NEVER" minWidth="300.0" prefWidth="330.0" styleClass="panel-desplazable">
                <content>
-                  <VBox fx:id="boxFicha" spacing="10.0" styleClass="tarjeta">
+                  <VBox fx:id="boxFicha" minHeight="-Infinity" spacing="10.0" styleClass="tarjeta">
                      <children>
                         <Label fx:id="lblTituloFicha" styleClass="titulo-seccion" text="Nueva campaña" />
+                        <VBox spacing="3.0">
+                           <children>
+                              <Label styleClass="etiqueta-campo" text="Nombre" />
+                              <TextField fx:id="txtNombre" />
+                              <Label fx:id="lblErrorNombre" managed="false" styleClass="mensaje-error" text="Escriba el nombre de la campaña." visible="false" wrapText="true" />
+                           </children>
+                        </VBox>
                         <VBox spacing="3.0">
                            <children>
                               <Label styleClass="etiqueta-campo" text="Buscar localidad" />
