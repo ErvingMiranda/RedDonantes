@@ -235,6 +235,11 @@
     -fx-text-fill: -rd-neutra;
 }
 
+/* En una fila seleccionada, la etiqueta neutra pasa a blanco para no confundirse con el fondo de la selección. */
+.table-row-cell:selected .etiqueta-neutra {
+    -fx-background-color: -rd-tarjeta;
+}
+
 /* Avisos dentro de una vista: el amarillo para advertencias y desconexión, el rojo para errores. */
 .aviso {
     -fx-background-color: -rd-aviso-fondo;
