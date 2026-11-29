@@ -1,0 +1,82 @@
+# Entrega A · Base de datos y persistencia (primera versión)
+
+Borrador para `feature/base-datos`. Los archivos siguen la estructura del repositorio (`sql/`, `src/main/...`) para copiarlos tal cual. No se ha hecho commit ni push (regla de AGENTS.md).
+
+Todos los datos son ficticios y las reglas son simulaciones académicas.
+
+## Archivos
+
+| Archivo | Qué hace |
+|---|---|
+| `sql/migraciones/V001__esquema_inicial.sql` | Esquema `banco_sangre`: 7 tablas, UNIQUE, CHECK, FK, destinos terminales, triggers de última barrera, 2 vistas y `COMMENT ON` en todo. |
+| `sql/migraciones/V002__roles_y_permisos.sql` | Rol de grupo `reddonantes_app` (sin DDL, sin DELETE, UPDATE por columnas) y revocación a `PUBLIC`, `anon`, `authenticated` y `service_role`. |
+| `sql/migraciones/V003__catalogo_departamentos.sql` | Los 15 departamentos y 2 regiones autónomas. |
+| `sql/semillas/S001__datos_demostracion.sql` | 13 donantes, 4 hospitales, 3 campañas, 12 donaciones, 22 unidades y 4 solicitudes, con fechas relativas al día de carga. |
+| `sql/admin/crear_cuenta_app.sql` | Crea una cuenta LOGIN por integrante (`rd_victor`, …) dentro de `reddonantes_app`, con `search_path` y tiempos de espera. La contraseña se pasa por variable y no se guarda. |
+| `sql/pruebas/P001__restricciones_y_permisos.sql` | 23 casos que deben fallar con un código concreto, más un caso válido. Se ejecuta con la cuenta de aplicación y todo se revierte. |
+| `sql/diccionario/diccionario_datos.sql` | Versión completa de la consulta del diccionario: tablas, vistas, columnas, tipo, nulos, predeterminado, identidad, restricciones, índices y descripción faltante. |
+| `sql/diccionario/diccionario_generado.csv` | El diccionario generado en la prueba local (86 filas, 0 descripciones faltantes). |
+| `src/main/resources/META-INF/persistence.xml` | Unidad `RedDonantesPU`, `hbm2ddl.auto=validate`, esquema por defecto, sin credenciales. |
+| `src/main/java/ni/edu/uam/reddonantes/dao/JPAUtil.java` | Lee `BD_URL`, `BD_USER` y `BD_PASSWORD` del entorno y exige `sslmode=verify-full`. |
+
+## Orden de ejecución en Supabase
+
+1. Con el rol de migración (`postgres`), en el SQL Editor o con psql: V001, V002, V003.
+2. Solo en la base de demostración: `S001__datos_demostracion.sql`.
+3. Una cuenta por integrante con `crear_cuenta_app.sql`. Con el Session pooler el usuario queda como `rd_victor.<referencia_del_proyecto>`.
+4. Ejecutar `P001` con una cuenta `rd_*` y guardar la salida en `docs/evidencias/`.
+5. Comprobar en *Settings → API → Exposed schemas* que `banco_sangre` **no** aparece.
+
+Ejemplo de variables (valores ficticios):
+
+```
+BD_URL=jdbc:postgresql://aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=C:/Users/<usuario>/.reddonantes/prod-ca-2021.crt
+BD_USER=rd_victor.<referencia_del_proyecto>
+BD_PASSWORD=<se escribe en IntelliJ, nunca en el repositorio>
+```
+
+El certificado raíz se descarga del panel de Supabase (*Database → SSL Configuration*). Falta ensayarlo desde dos equipos.
+
+## Qué se verificó y qué no
+
+Probado en PostgreSQL 16 local, con roles `anon`, `authenticated` y `service_role` simulados:
+
+- V001 a V003 y la semilla se aplican sin errores sobre una base limpia, y V002 se puede repetir.
+- Las 23 pruebas de `P001` pasan con una cuenta de aplicación.
+- S4 con dos sesiones reales: la segunda asignación al último cupo esperó unos 2 segundos el bloqueo de la solicitud y fue rechazada. La solicitud quedó con saldo 0.
+- `anon` recibe *permission denied* sobre el esquema.
+- El diccionario no marca descripciones faltantes.
+
+**No verificado todavía:** la ejecución en Supabase real (allí corre PostgreSQL 15 o 17), TLS con `verify-full`, y la validación de Hibernate. Esta última necesita las entidades, que llegan con C1, C2, E y F2.
+
+## Avisos para quien escriba las entidades
+
+- **UPDATE por columnas.** La cuenta de aplicación no puede modificar `donacion.donante_id`, `donacion.fecha_donacion` ni los datos de origen de la unidad (donación, componente, grupo y vencimiento). Por defecto Hibernate actualiza todas las columnas, así que hay que marcar esas columnas con `@Column(updatable = false)` o usar `@DynamicUpdate`. Si no, la actualización falla con *permission denied*.
+- **Identificadores.** Los IDs son `GENERATED ALWAYS AS IDENTITY`, así que se mapean con `@GeneratedValue(strategy = GenerationType.IDENTITY)`.
+- **Tipos.** Los valores de dominio son texto (`'GLOBULOS_ROJOS'`, `'POSITIVO'`, `'URGENTE'`…) y se mapean a enums de Java con `@Enumerated(EnumType.STRING)`. Los textos con tildes se ponen en la UI. `latitud` y `longitud` se mapean a `BigDecimal(9,6)`.
+- **Saldo de la solicitud.** No se guarda. Se lee de `v_solicitud_saldo` o se calcula con `@Formula`.
+- **Módulos.** `module-info.java` necesitará `requires jakarta.persistence; requires org.hibernate.orm.core; requires java.sql;` y `opens ni.edu.uam.reddonantes.model to org.hibernate.orm.core;`.
+- **Errores esperables.** Un rechazo por regla llega como SQLSTATE `23514`, duplicado `23505`, FK `23503`, permiso `42501` y bloqueo agotado `55P03`. El servicio puede traducirlos a mensajes para el operador.
+
+## Supuestos (marcados `SUPUESTO` en el SQL)
+
+1. **Reglas de la propuesta sin validar:** 3 meses para hombres y 4 para mujeres, edad 18–65, glóbulos rojos 42 días, plasma 365 y plaquetas 5. Por eso el donante tiene `sexo` y `fecha_nacimiento`. La BD **no** aplica la aptitud ni la caducidad: las calcula el servicio y la BD guarda `fecha_vencimiento`. Así, cambiar una regla no exige migración.
+2. **Una unidad por componente en cada donación** (`UNIQUE (donacion_id, componente)`).
+3. **Destinos terminales estrictos:** una unidad asignada o descartada no puede volver a disponible, ni siquiera para corregir un error.
+4. **Prioridad** de solicitud: solo `NORMAL` y `URGENTE`, como en la maqueta.
+5. **Estados de campaña:** `PLANIFICADA`, `EN_CURSO`, `FINALIZADA` y `CANCELADA`.
+6. **Departamento como catálogo** (FK), no texto libre. El nombre que devuelva Open-Meteo se empareja con el catálogo en D.
+7. **Compatibilidad ABO/Rh** sin restricción en la BD (falta la matriz). La BD solo exige que el componente coincida con el de la solicitud.
+8. **Tiempos de espera** de las cuentas: `lock_timeout` 5 s, `statement_timeout` 30 s y 5 conexiones por cuenta.
+9. **Pool de Hibernate** interno con 3 conexiones; HikariCP se evalúa si hace falta.
+10. **Sin RLS** en `banco_sangre`, porque no se expone por la Data API y solo entran las cuentas `rd_*`.
+
+## Decisiones cerradas (Víctor aprobó, 29 nov 2026)
+
+1. Una unidad asignada o descartada **no** se corrige: el destino es terminal. Si en el futuro se necesita, se añade un estado `ANULADA` con historial.
+2. Una donación da como máximo una unidad de cada componente.
+3. La fecha de la donación **no** se obliga a caer dentro de las fechas de la campaña. Si se quiere, el servicio de E puede avisar.
+4. Las solicitudes **no** se cancelan: solo pueden estar pendientes, parciales o completas.
+5. Hay una cuenta LOGIN por integrante (`rd_victor`, `rd_erving`, `rd_andre`, `rd_moises`), todas dentro de `reddonantes_app`.
+
+Las reglas de aptitud y caducidad siguen pendientes de validar con el docente, pero no afectan al esquema.
