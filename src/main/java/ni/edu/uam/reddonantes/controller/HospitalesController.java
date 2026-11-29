@@ -1,9 +1,11 @@
 package ni.edu.uam.reddonantes.controller;
 
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Control;
 import javafx.scene.control.Label;
@@ -14,6 +16,9 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import ni.edu.uam.reddonantes.ui.CeldaBotonCombo;
+import ni.edu.uam.reddonantes.ui.CeldaEtiqueta;
+import ni.edu.uam.reddonantes.ui.Etiqueta;
+import ni.edu.uam.reddonantes.ui.VarianteEtiqueta;
 
 import java.util.List;
 
@@ -25,12 +30,16 @@ public class HospitalesController {
     @FXML private TableView<Hospital> tblHospitales;
     @FXML private TableColumn<Hospital, String> colNombre;
     @FXML private TableColumn<Hospital, String> colDepartamento;
+    @FXML private TableColumn<Hospital, String> colTelefono;
+    @FXML private TableColumn<Hospital, Etiqueta> colEstado;
     @FXML private VBox boxFicha;
     @FXML private Label lblTituloFicha;
     @FXML private TextField txtNombre;
     @FXML private Label lblErrorNombre;
     @FXML private ComboBox<String> cmbDepartamento;
     @FXML private Label lblErrorDepartamento;
+    @FXML private TextField txtTelefono;
+    @FXML private CheckBox chkActivo;
     @FXML private Button btnGuardar;
 
     private Control campoConError;
@@ -39,6 +48,11 @@ public class HospitalesController {
     private void initialize() {
         colNombre.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().nombre()));
         colDepartamento.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().departamento()));
+        colTelefono.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().telefono()));
+        colEstado.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().activo()
+                ? new Etiqueta("Activo", VarianteEtiqueta.OK)
+                : new Etiqueta("Inactivo", VarianteEtiqueta.NEUTRA)));
+        colEstado.setCellFactory(columna -> new CeldaEtiqueta<>());
         cmbDepartamento.setButtonCell(new CeldaBotonCombo<>(cmbDepartamento));
         tblHospitales.getSelectionModel().selectedItemProperty()
                 .addListener((propiedad, antes, hospital) -> mostrarEnFicha(hospital));
@@ -51,14 +65,15 @@ public class HospitalesController {
     }
 
     private void cargarMuestras() {
-        cmbDepartamento.getItems().setAll("Boaco", "Carazo", "Chinandega", "Chontales", "Costa Caribe Norte",
-                "Costa Caribe Sur", "Estelí", "Granada", "Jinotega", "León", "Madriz", "Managua", "Masaya",
-                "Matagalpa", "Nueva Segovia", "Río San Juan", "Rivas");
+        // Catálogo de V003: los 15 departamentos y las 2 regiones autónomas.
+        cmbDepartamento.getItems().setAll("Boaco", "Carazo", "Chinandega", "Chontales", "Estelí", "Granada",
+                "Jinotega", "León", "Madriz", "Managua", "Masaya", "Matagalpa", "Nueva Segovia", "Río San Juan",
+                "Rivas", "Costa Caribe Norte", "Costa Caribe Sur");
         tblHospitales.getItems().setAll(
-                new Hospital("Hospital de demostración A", "Managua"),
-                new Hospital("Hospital de demostración B", "León"),
-                new Hospital("Hospital de demostración C", "Granada"),
-                new Hospital("Hospital de demostración D", "Matagalpa"));
+                new Hospital("Hospital de demostración A", "Managua", "2200-0001", true),
+                new Hospital("Hospital de demostración B", "León", "2200-0002", true),
+                new Hospital("Hospital de demostración C", "Matagalpa", "2200-0003", true),
+                new Hospital("Hospital de demostración D", "Granada", "2200-0004", true));
     }
 
     @FXML
@@ -95,10 +110,14 @@ public class HospitalesController {
             lblTituloFicha.setText("Nuevo hospital");
             txtNombre.clear();
             cmbDepartamento.setValue(null);
+            txtTelefono.clear();
+            chkActivo.setSelected(true);
         } else {
             lblTituloFicha.setText("Editar hospital");
             txtNombre.setText(hospital.nombre());
             cmbDepartamento.setValue(hospital.departamento());
+            txtTelefono.setText(hospital.telefono());
+            chkActivo.setSelected(hospital.activo());
         }
     }
 
@@ -150,6 +169,6 @@ public class HospitalesController {
         nodo.setManaged(visible);
     }
 
-    private record Hospital(String nombre, String departamento) {
+    private record Hospital(String nombre, String departamento, String telefono, boolean activo) {
     }
 }
