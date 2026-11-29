@@ -1,6 +1,6 @@
 # Entrega A · Base de datos y persistencia (primera versión)
 
-Borrador para `feature/base-datos`. Los archivos siguen la estructura del repositorio (`sql/`, `src/main/...`) para copiarlos tal cual. No se ha hecho commit ni push (regla de AGENTS.md).
+Entrega A en `feature/base-datos`, con PR hacia `develop`. Los archivos siguen la estructura del repositorio (`sql/`, `src/main/...`, `src/test/...`).
 
 Todos los datos son ficticios y las reglas son simulaciones académicas.
 
@@ -15,9 +15,14 @@ Todos los datos son ficticios y las reglas son simulaciones académicas.
 | `sql/admin/crear_cuenta_app.sql` | Crea una cuenta LOGIN por integrante (`rd_victor`, …) dentro de `reddonantes_app`, con `search_path` y tiempos de espera. La contraseña se pasa por variable y no se guarda. |
 | `sql/pruebas/P001__restricciones_y_permisos.sql` | 23 casos que deben fallar con un código concreto, más un caso válido. Se ejecuta con la cuenta de aplicación y todo se revierte. |
 | `sql/diccionario/diccionario_datos.sql` | Versión completa de la consulta del diccionario: tablas, vistas, columnas, tipo, nulos, predeterminado, identidad, restricciones, índices y descripción faltante. |
-| `sql/diccionario/diccionario_generado.csv` | El diccionario generado en la prueba local (86 filas, 0 descripciones faltantes). |
+| `docs/datos/diccionario.csv` | El diccionario generado en la prueba local (86 filas, 0 descripciones faltantes). |
+| `pom.xml` y `src/main/java/module-info.java` | Hibernate 6.6.59 (Jakarta Persistence 3.1), driver PostgreSQL 42.7.15 y surefire 3.6.1; `requires` de JPA y Hibernate y `opens` del paquete `model`. |
 | `src/main/resources/META-INF/persistence.xml` | Unidad `RedDonantesPU`, `hbm2ddl.auto=validate`, esquema por defecto, sin credenciales. |
-| `src/main/java/ni/edu/uam/reddonantes/dao/JPAUtil.java` | Lee `BD_URL`, `BD_USER` y `BD_PASSWORD` del entorno y exige `sslmode=verify-full`. |
+| `src/main/java/ni/edu/uam/reddonantes/dao/JPAUtil.java` | Lee `BD_URL`, `BD_USER` y `BD_PASSWORD` del entorno y exige `sslmode=verify-full` y un `sslrootcert` que exista. |
+| `src/main/java/ni/edu/uam/reddonantes/model/Departamento.java` | Entidad de solo lectura del catálogo (`@Immutable`, sin setters). |
+| `src/test/java/ni/edu/uam/reddonantes/dao/ConexionSupabaseIT.java` | Prueba de integración: conecta con `JPAUtil`, exige una cuenta `rd_*` y lee los 17 departamentos. Se omite sin `BD_URL` y no corre en `clean verify`; se lanza con `-Dtest=ConexionSupabaseIT`. |
+| `src/test/java/ni/edu/uam/reddonantes/dao/JPAUtilTest.java` | Pruebas unitarias de las reglas de `BD_URL`. |
+| `docs/PRUEBAS.md` y `docs/evidencias/` | Registro de las pruebas A-P001 y A-TLS y sus salidas, sin secretos. |
 
 ## Orden de ejecución en Supabase
 
@@ -35,7 +40,7 @@ BD_USER=rd_victor.<referencia_del_proyecto>
 BD_PASSWORD=<se escribe en IntelliJ, nunca en el repositorio>
 ```
 
-El certificado raíz se descarga del panel de Supabase (*Database → SSL Configuration*). Falta ensayarlo desde dos equipos.
+El certificado raíz se descarga del panel de Supabase (*Database → SSL Configuration*). En la run configuration de IntelliJ, `sslrootcert` se escribe con `=` y sin barra invertida (`sslrootcert=C:/...`). `JPAUtil` rechaza la URL si falta `sslrootcert` o si el archivo no existe.
 
 ## Qué se verificó y qué no
 
@@ -47,15 +52,23 @@ Probado en PostgreSQL 16 local, con roles `anon`, `authenticated` y `service_rol
 - `anon` recibe *permission denied* sobre el esquema.
 - El diccionario no marca descripciones faltantes.
 
-**No verificado todavía:** la ejecución en Supabase real (allí corre PostgreSQL 15 o 17), TLS con `verify-full`, y la validación de Hibernate. Esta última necesita las entidades, que llegan con C1, C2, E y F2.
+Probado en Supabase (PostgreSQL 17.12, Session pooler) el 29 nov 2026 con la cuenta `rd_victor`; el detalle está en `docs/PRUEBAS.md`:
+
+- `P001`: los 23 casos fallan con su SQLSTATE y el caso válido se acepta (A-P001).
+- TLS con `verify-full`: conecta con el host correcto y la CA de Supabase, y rechaza la IP, un host falso y una CA ajena, con psql y con JDBC (A-TLS).
+- Hibernate valida `departamento` con `hbm2ddl=validate` y lee los 17 departamentos (`ConexionSupabaseIT`).
+
+**No verificado todavía en Supabase:** el ensayo TLS desde un segundo equipo, la prueba de concurrencia S4, el rechazo a `anon` y que `banco_sangre` no aparezca en *Exposed schemas* (paso 5). La validación de Hibernate del resto de tablas llega con las entidades de C1, C2, E y F2.
 
 ## Avisos para quien escriba las entidades
 
 - **UPDATE por columnas.** La cuenta de aplicación no puede modificar `donacion.donante_id`, `donacion.fecha_donacion` ni los datos de origen de la unidad (donación, componente, grupo y vencimiento). Por defecto Hibernate actualiza todas las columnas, así que hay que marcar esas columnas con `@Column(updatable = false)` o usar `@DynamicUpdate`. Si no, la actualización falla con *permission denied*.
-- **Identificadores.** Los IDs son `GENERATED ALWAYS AS IDENTITY`, así que se mapean con `@GeneratedValue(strategy = GenerationType.IDENTITY)`.
+- **Identificadores.** Los IDs son `GENERATED ALWAYS AS IDENTITY`, así que se mapean con `@GeneratedValue(strategy = GenerationType.IDENTITY)`. `departamento.id` es `integer` (`Integer` en Java) y el resto de IDs son `bigint` (`Long`); con el tipo cambiado, la validación de Hibernate falla.
+- **Departamento.** Ya existe como entidad de solo lectura; las demás entidades la referencian con `@ManyToOne` sobre `departamento_id`.
+- **Registro.** `persistence.xml` usa `exclude-unlisted-classes`: cada entidad nueva se añade con su `<class>`, o Hibernate no la ve.
 - **Tipos.** Los valores de dominio son texto (`'GLOBULOS_ROJOS'`, `'POSITIVO'`, `'URGENTE'`…) y se mapean a enums de Java con `@Enumerated(EnumType.STRING)`. Los textos con tildes se ponen en la UI. `latitud` y `longitud` se mapean a `BigDecimal(9,6)`.
 - **Saldo de la solicitud.** No se guarda. Se lee de `v_solicitud_saldo` o se calcula con `@Formula`.
-- **Módulos.** `module-info.java` necesitará `requires jakarta.persistence; requires org.hibernate.orm.core; requires java.sql;` y `opens ni.edu.uam.reddonantes.model to org.hibernate.orm.core;`.
+- **Módulos.** `module-info.java` ya tiene `requires jakarta.persistence`, `org.hibernate.orm.core` y `java.sql`, y `opens ni.edu.uam.reddonantes.model to org.hibernate.orm.core`. Un `opens` de un paquete sin clases compila, pero la JVM no arranca, así que no se abren paquetes vacíos.
 - **Errores esperables.** Un rechazo por regla llega como SQLSTATE `23514`, duplicado `23505`, FK `23503`, permiso `42501` y bloqueo agotado `55P03`. El servicio puede traducirlos a mensajes para el operador.
 
 ## Supuestos (marcados `SUPUESTO` en el SQL)
