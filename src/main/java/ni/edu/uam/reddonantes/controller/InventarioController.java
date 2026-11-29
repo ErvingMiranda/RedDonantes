@@ -106,6 +106,8 @@ public class InventarioController {
                 new Unidad("U-027", "Glóbulos rojos", "A+", LocalDate.of(2026, 12, 28),
                         new Etiqueta("30 días", VarianteEtiqueta.NEUTRA), VIGENTE, DESCARTADA,
                         "Bolsa dañada durante el traslado."),
+                new Unidad("U-029", "Glóbulos rojos", "O−", LocalDate.of(2026, 12, 8),
+                        new Etiqueta("10 días", VarianteEtiqueta.NEUTRA), VIGENTE, ASIGNADA, ""),
                 new Unidad("U-030", "Glóbulos rojos", "A−", LocalDate.of(2026, 11, 30),
                         new Etiqueta("2 días", VarianteEtiqueta.AVISO), POR_VENCER, DISPONIBLE, ""),
                 new Unidad("U-031", "Glóbulos rojos", "O−", LocalDate.of(2026, 11, 30),
