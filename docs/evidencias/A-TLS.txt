@@ -1,6 +1,6 @@
 Evidencia A-TLS · Conexión con sslmode=verify-full
 ==================================================
-Fecha y hora : 2026-11-29 13:36:07 -06:00
+Fecha y hora : 2026-11-29 13:40:35 -06:00
 Destino      : Supabase, Session pooler (puerto 5432), base postgres
 Cuenta       : rd_victor (BD_USER rd_victor.<ref>)
 Clientes     : psql (PostgreSQL) 18.4; pgjdbc 42.7.15 con Hibernate 6.6.59 y openjdk version 21.0.10 2026-01-20 LTS; OpenSSL 3.2.4 11 Feb 2025 (Library: OpenSSL 3.2.4 11 Feb 2025)
@@ -37,7 +37,7 @@ Resultado  : PASA
  Protocol Version     | 3.0
  Password Used        | true
  GSSAPI Authenticated | false
- Backend PID          | 1997984
+ Backend PID          | 2453693
  SSL Connection       | true
  SSL Library          | OpenSSL
  SSL Protocol         | TLSv1.3
@@ -90,7 +90,7 @@ Resultado  : PASA
  Protocol Version     | 3.0
  Password Used        | true
  GSSAPI Authenticated | false
- Backend PID          | 1998015
+ Backend PID          | 2453746
  SSL Connection       | true
  SSL Library          | OpenSSL
  SSL Protocol         | TLSv1.3
@@ -120,7 +120,7 @@ Resultado  : PASA
  Protocol Version     | 3.0
  Password Used        | true
  GSSAPI Authenticated | false
- Backend PID          | 1998037
+ Backend PID          | 2453752
  SSL Connection       | true
  SSL Library          | OpenSSL
  SSL Protocol         | TLSv1.3
@@ -139,7 +139,7 @@ Obtenido   : conecta (código 0)
 Resultado  : PASA
 --- salida ---
 Conectado como rd_victor a PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
-[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.300 s -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.400 s -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
 [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
 
@@ -149,7 +149,7 @@ Esperado   : rechaza: el verificador de nombres de pgjdbc no acepta la direcció
 Obtenido   : rechaza la conexión (código 1)
 Resultado  : PASA
 --- salida ---
-[ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0, Time elapsed: 1.911 s <<< FAILURE! -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
+[ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0, Time elapsed: 1.920 s <<< FAILURE! -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
 [ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0
 [INFO] BUILD FAILURE
 org.hibernate.service.spi.ServiceException: Unable to create requested service [org.hibernate.engine.jdbc.env.spi.JdbcEnvironment] due to: Error calling Driver.connect() [The hostname <ip-pooler> could not be verified by hostnameverifier PgjdbcHostnameVerifier.]
@@ -162,7 +162,7 @@ Esperado   : rechaza: la cadena no termina en una CA de confianza
 Obtenido   : rechaza la conexión (código 1)
 Resultado  : PASA
 --- salida ---
-[ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0, Time elapsed: 1.988 s <<< FAILURE! -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
+[ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0, Time elapsed: 2.102 s <<< FAILURE! -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
 [ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0
 [INFO] BUILD FAILURE
 org.hibernate.service.spi.ServiceException: Unable to create requested service [org.hibernate.engine.jdbc.env.spi.JdbcEnvironment] due to: Error calling Driver.connect() [SSL error: (certificate_unknown) PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target]
@@ -178,10 +178,10 @@ Esperado   : rechaza antes de conectar: JPAUtil exige verify-full
 Obtenido   : rechaza la conexión (código 1)
 Resultado  : PASA
 --- salida ---
-[ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0, Time elapsed: 0.098 s <<< FAILURE! -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
+[ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0, Time elapsed: 0.093 s <<< FAILURE! -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
 [ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0
 [INFO] BUILD FAILURE
-java.lang.IllegalStateException: BD_URL debe incluir sslmode=verify-full y sslrootcert con el certificado de Supabase.
+java.lang.IllegalStateException: BD_URL debe usar sslmode=verify-full para verificar el certificado y el nombre del servidor.
 
 === Resumen ===
 T1   PASA   psql · verify-full con el host correcto
