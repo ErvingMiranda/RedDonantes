@@ -24,7 +24,7 @@ public final class JPAUtil {
         return obtenerFabrica().createEntityManager();
     }
 
-    public static void cerrar() {
+    public static synchronized void cerrar() {
         EntityManagerFactory actual = fabrica;
         if (actual != null && actual.isOpen()) {
             actual.close();

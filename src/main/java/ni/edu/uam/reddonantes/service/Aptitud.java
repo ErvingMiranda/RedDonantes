@@ -8,6 +8,6 @@ public record Aptitud(Estado estado, String detalle) {
     }
 
     public static Aptitud pendiente() {
-        return new Aptitud(Estado.PENDIENTE, "Se calcula al integrar Donaciones (E)");
+        return new Aptitud(Estado.PENDIENTE, "se calcula al integrar Donaciones (E)");
     }
 }

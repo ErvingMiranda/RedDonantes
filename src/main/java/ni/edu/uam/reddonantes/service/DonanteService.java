@@ -4,6 +4,7 @@ import ni.edu.uam.reddonantes.dao.ConfiguracionBDException;
 import ni.edu.uam.reddonantes.dao.DepartamentoDAO;
 import ni.edu.uam.reddonantes.dao.DonanteDAO;
 import ni.edu.uam.reddonantes.dao.FiltroDonantes;
+import ni.edu.uam.reddonantes.dao.JPAUtil;
 import ni.edu.uam.reddonantes.model.Departamento;
 import ni.edu.uam.reddonantes.model.Donante;
 import ni.edu.uam.reddonantes.model.ResumenDonaciones;
@@ -98,8 +99,8 @@ public class DonanteService {
         return conTraduccion(() -> donanteDAO.actualizar(cargado.getId(), actual -> {
             // Con la fila ya bloqueada: si otro operador la cambió después de abrir la ficha, no se pisan sus cambios.
             if (!DatosDonante.de(actual).equals(DatosDonante.de(cargado))) {
-                throw new ServicioException("Otro operador modificó este donante después de que usted abrió la ficha. "
-                        + "Sus cambios no se guardaron: vuelva a seleccionarlo para ver los datos actuales.");
+                throw new ConflictoException("Otro operador modificó este donante después de que usted abrió la ficha; "
+                        + "sus cambios no se guardaron.");
             }
             datos.aplicarA(actual);
         }).orElseThrow(DonanteService::donanteInexistente));
@@ -112,7 +113,7 @@ public class DonanteService {
         return conTraduccion(() -> donanteDAO.actualizar(id, actual -> {
             // Con la fila ya bloqueada: otro operador pudo darlo de baja mientras tanto.
             if (!actual.isActivo()) {
-                throw new ServicioException("El donante ya estaba dado de baja desde el "
+                throw new ConflictoException("El donante ya estaba dado de baja desde el "
                         + FORMATO_FECHA.format(actual.getFechaBaja()) + ".");
             }
             if (fecha.isBefore(actual.getFechaNacimiento())) {
@@ -127,7 +128,7 @@ public class DonanteService {
     public Donante reactivar(Long id) {
         return conTraduccion(() -> donanteDAO.actualizar(id, actual -> {
             if (actual.isActivo()) {
-                throw new ServicioException("El donante ya está activo.");
+                throw new ConflictoException("El donante ya está activo.");
             }
             actual.reactivar();
         }).orElseThrow(DonanteService::donanteInexistente));
@@ -139,7 +140,7 @@ public class DonanteService {
         return Aptitud.pendiente();
     }
 
-    static Map<CampoDonante, String> validar(DatosDonante datos, LocalDate hoy) {
+    public static Map<CampoDonante, String> validar(DatosDonante datos, LocalDate hoy) {
         Map<CampoDonante, String> errores = new EnumMap<>(CampoDonante.class);
         if (datos.cedula() == null) {
             errores.put(CEDULA, "Escriba la cédula.");
@@ -191,7 +192,7 @@ public class DonanteService {
         return errores;
     }
 
-    static Map<CampoDonante, String> validarBaja(LocalDate fecha, String motivo, LocalDate hoy) {
+    public static Map<CampoDonante, String> validarBaja(LocalDate fecha, String motivo, LocalDate hoy) {
         Map<CampoDonante, String> errores = new EnumMap<>(CampoDonante.class);
         if (fecha == null) {
             errores.put(FECHA_BAJA, "Indique la fecha de la baja.");
@@ -254,6 +255,9 @@ public class DonanteService {
         }
         if ((estado != null && (estado.startsWith("08") || estado.startsWith("53") || estado.startsWith("57P")))
                 || ErrorBaseDatos.esDeRed(error)) {
+            // El pool interno de Hibernate no comprueba las conexiones que presta: tras una caída se cierra la
+            // fábrica para que el siguiente intento («Reintentar») abra conexiones nuevas.
+            JPAUtil.cerrar();
             return new ServicioException("No hay conexión con la base de datos. Revise la red e intente de nuevo.",
                     true, error);
         }
@@ -284,8 +288,8 @@ public class DonanteService {
         }
     }
 
-    private static ServicioException donanteInexistente() {
-        return new ServicioException("El donante ya no existe. Actualice la lista.");
+    private static ConflictoException donanteInexistente() {
+        return new ConflictoException("El donante ya no existe.");
     }
 
     private record ReglaEsquema(CampoDonante campo, String mensaje) {
