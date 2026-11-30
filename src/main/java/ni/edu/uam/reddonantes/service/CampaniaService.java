@@ -1,7 +1,9 @@
 package ni.edu.uam.reddonantes.service;
 
 import ni.edu.uam.reddonantes.dao.CampaniaDAO;
+import ni.edu.uam.reddonantes.dao.DepartamentoDAO;
 import ni.edu.uam.reddonantes.model.Campania;
+import ni.edu.uam.reddonantes.model.Departamento;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -16,9 +18,15 @@ public class CampaniaService {
     private static final BigDecimal LONGITUD_MAXIMA = BigDecimal.valueOf(180);
 
     private final CampaniaDAO campaniaDAO = new CampaniaDAO();
+    private final DepartamentoDAO departamentoDAO = new DepartamentoDAO();
 
     public List<Campania> listar() {
         return conTraduccion(campaniaDAO::listar);
+    }
+
+    // Por el servicio y no directo del DAO, para que una caída al abrir la vista también se traduzca.
+    public List<Departamento> listarDepartamentos() {
+        return conTraduccion(departamentoDAO::listar);
     }
 
     // Guarda una campaña nueva (sin id) o editada (con id) y devuelve la versión guardada.

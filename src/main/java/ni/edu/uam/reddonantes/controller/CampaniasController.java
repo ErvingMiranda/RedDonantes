@@ -21,7 +21,6 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
-import ni.edu.uam.reddonantes.dao.DepartamentoDAO;
 import ni.edu.uam.reddonantes.model.Campania;
 import ni.edu.uam.reddonantes.model.Departamento;
 import ni.edu.uam.reddonantes.model.EstadoCampania;
@@ -85,7 +84,6 @@ public class CampaniasController {
     @FXML private Button btnGuardar;
 
     private final CampaniaService campaniaService = new CampaniaService();
-    private final DepartamentoDAO departamentoDAO = new DepartamentoDAO();
     private final ObservableList<Campania> campanias = FXCollections.observableArrayList();
     private final FilteredList<Campania> campaniasFiltradas = new FilteredList<>(campanias);
     private Control campoConError;
@@ -144,7 +142,7 @@ public class CampaniasController {
         boolean cargarCatalogo = cmbDepartamento.getItems().isEmpty();
         mostrarCarga(true);
         TareaSegundoPlano.ejecutar(
-                () -> new DatosVista(cargarCatalogo ? departamentoDAO.listar() : List.of(), campaniaService.listar()),
+                () -> new DatosVista(cargarCatalogo ? campaniaService.listarDepartamentos() : List.of(), campaniaService.listar()),
                 datos -> {
                     mostrarCarga(false);
                     if (cargarCatalogo) {

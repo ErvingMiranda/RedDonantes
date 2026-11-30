@@ -15,7 +15,6 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
-import ni.edu.uam.reddonantes.dao.DepartamentoDAO;
 import ni.edu.uam.reddonantes.model.Departamento;
 import ni.edu.uam.reddonantes.model.Hospital;
 import ni.edu.uam.reddonantes.service.ConflictoException;
@@ -55,7 +54,6 @@ public class HospitalesController {
     @FXML private Button btnGuardar;
 
     private final HospitalService hospitalService = new HospitalService();
-    private final DepartamentoDAO departamentoDAO = new DepartamentoDAO();
     private Control campoConError;
     // Id del hospital que está en la ficha; null mientras es uno nuevo.
     private Long idEnEdicion;
@@ -93,7 +91,7 @@ public class HospitalesController {
         boolean cargarCatalogo = cmbDepartamento.getItems().isEmpty();
         mostrarCarga(true);
         TareaSegundoPlano.ejecutar(
-                () -> new DatosVista(cargarCatalogo ? departamentoDAO.listar() : List.of(), hospitalService.listar()),
+                () -> new DatosVista(cargarCatalogo ? hospitalService.listarDepartamentos() : List.of(), hospitalService.listar()),
                 datos -> {
                     mostrarCarga(false);
                     if (cargarCatalogo) {

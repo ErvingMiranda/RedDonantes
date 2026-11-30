@@ -1,6 +1,8 @@
 package ni.edu.uam.reddonantes.service;
 
+import ni.edu.uam.reddonantes.dao.DepartamentoDAO;
 import ni.edu.uam.reddonantes.dao.HospitalDAO;
+import ni.edu.uam.reddonantes.model.Departamento;
 import ni.edu.uam.reddonantes.model.Hospital;
 
 import java.util.List;
@@ -12,9 +14,15 @@ public class HospitalService {
     private static final String MENSAJE_DUPLICADO = "Ya existe un hospital con ese nombre.";
 
     private final HospitalDAO hospitalDAO = new HospitalDAO();
+    private final DepartamentoDAO departamentoDAO = new DepartamentoDAO();
 
     public List<Hospital> listar() {
         return conTraduccion(hospitalDAO::listar);
+    }
+
+    // Por el servicio y no directo del DAO, para que una caída al abrir la vista también se traduzca.
+    public List<Departamento> listarDepartamentos() {
+        return conTraduccion(departamentoDAO::listar);
     }
 
     // Guarda un hospital nuevo (sin id) o editado (con id). Desactivarlo es guardarlo con activo = false:
