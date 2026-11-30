@@ -265,3 +265,84 @@ Observaciones:
 | Autor | André Guido |
 | Evidencia | — (comprobación manual) |
 | Observaciones | Antes de mover la política de columnas a los controladores, el Scene Builder integrado no abría las vistas con tabla, porque no reconoce las constantes de JavaFX 20 en el FXML. |
+
+## C2-UNITARIAS · Reglas de campañas y hospitales
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar las reglas de T02 que no necesitan base: fechas invertidas, metas inválidas, textos, coordenadas, teléfono y reconocimiento del nombre duplicado. |
+| Datos | Objetos en memoria; ninguna conexión. |
+| Pasos | `.\mvnw.cmd clean verify` sin `BD_URL`. |
+| Esperado | BUILD SUCCESS; `CampaniaServiceTest` (13) y `HospitalServiceTest` (8) en verde, junto con las 7 de `JPAUtilTest`. |
+| Obtenido | BUILD SUCCESS. 28 pruebas, 0 fallos, 0 errores, 0 omitidas. |
+| Resultado | Pasa |
+| Fecha | 2026-11-29 (UTC−6) |
+| Entorno | Windows 11, Java 21.0.13.1 (Microsoft), Maven Wrapper. |
+| Autor | Erving Miranda |
+| Evidencia | Salida de Maven (no se guardó archivo). |
+| Observaciones | Las dos pruebas `guardarValidaAntesDeTocarLaBase` demuestran que una campaña u hospital inválido se rechaza antes de abrir la conexión. |
+
+## C2-VISTAS · Carga, desconexión y validación de Campañas y Hospitales
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar que las vistas cargan con los controladores conectados, que la base no bloquea el hilo de JavaFX y que la falta de conexión se avisa sin cerrar la aplicación. |
+| Datos | Sin base: `BD_URL` apunta a un host privado que no responde (`connectTimeout=4`), con `sslmode=verify-full` y un certificado ficticio para pasar el chequeo de `JPAUtil`. |
+| Pasos | Programa temporal fuera del repositorio, en el módulo compilado con la misma división de *module path* y *classpath* que IntelliJ. Carga cada vista en una ventana de 1008 × 601 y acciona sus controles. |
+| Esperado | Ver tabla. |
+| Obtenido | 24/24 comprobaciones como se esperaba. |
+| Resultado | Pasa |
+| Fecha | 2026-11-29 23:30 (UTC−6) |
+| Entorno | Windows 11, Java 21.0.13.1 (Microsoft), JavaFX 21.0.6, Hibernate 6.6.59. |
+| Autor | Erving Miranda |
+| Evidencia | `evidencias/C2-campanias-desconexion.png`, `C2-campanias-errores.png`, `C2-hospitales-desconexion.png` |
+
+| Caso | Vista | Acción | Esperado | Obtenido |
+|---|---|---|---|---|
+| V1 | Ambas | Abrir la vista | `pgrCarga` visible; el hilo de JavaFX responde en menos de 500 ms | Igual (0–7 ms) |
+| V2 | Ambas | Esperar el fallo de conexión | `pgrCarga` oculto y aviso «No se pudieron cargar…» con «Reintentar» | Igual |
+| V3 | Ambas | Guardar con la ficha vacía | Mensajes de nombre y departamento | Igual |
+| V4 | Campañas | Pulsar «Buscar» localidad | Aviso de servicio no disponible, edición manual activada y ninguna localidad simulada | Igual |
+| V5 | Campañas | Fin anterior al inicio y meta 0 | «El fin no puede ser anterior al inicio.» y mensaje de meta | Igual |
+| V6 | Campañas | Revisar combos y feriados | Los cuatro estados del esquema; «Todos» + estados en el filtro; sin aviso de feriado simulado | Igual |
+| V7 | Ambas | «Reintentar» sin conexión | Oculta el aviso, muestra la carga y vuelve a avisar | Igual |
+
+## C2-BD · Persistencia de campañas y hospitales en PostgreSQL desechable
+
+| Campo | Valor |
+|---|---|
+| Objetivo | T02 con PostgreSQL real: validación de las entidades contra el esquema, alta, edición con el mismo id, filtros, duplicados, desactivación que conserva las solicitudes, restricciones referenciales y persistencia al volver a abrir las vistas. |
+| Datos | Contenedor Docker `postgres:17` (PostgreSQL 17.12, la versión de Supabase) solo en `127.0.0.1:55433`, con V001–V004, `crear_cuenta_app.sql` (cuenta `rd_prueba`) y S001 aplicados en ese orden. Nunca se escribió en Supabase. |
+| Conexión | TLS con una CA local de pruebas y certificado `CN=localhost`: `BD_URL` con `sslmode=verify-full` y `sslrootcert` apuntando a esa CA. `JPAUtil` no se modificó. CA, claves y contraseñas quedaron fuera del repositorio. |
+| Pasos | 1) `.\mvnw.cmd test -Dtest=CampaniasHospitalesIT,ConexionSupabaseIT` con `BD_DESECHABLE=si`. 2) Contraprueba de `validate`, renombrando un momento `campania.meta_unidades`. 3) Script psql de restricciones en una transacción revertida, con `SET ROLE rd_prueba` para los permisos. 4) Programa temporal que llama a `Launcher.main()` y recorre Campañas y Hospitales desde la barra lateral. |
+| Esperado | Ver tabla. |
+| Obtenido | Integración 9/9; `validate` rechaza el esquema alterado; restricciones 14/14; aplicación desde `Launcher` 21/21 tras corregir un error encontrado en este paso (ver observaciones). |
+| Resultado | Pasa |
+| Fecha | 2026-11-29 (UTC−6) |
+| Entorno | Windows 11, Docker 29.9.3, Java 21.0.13.1 (Microsoft), Hibernate 6.6.59, pgjdbc 42.7.15, JavaFX 21.0.6. |
+| Autor | Erving Miranda |
+| Evidencia | [`evidencias/C2-BD.txt`](evidencias/C2-BD.txt), `C2-campanias-datos.png`, `C2-campanias-guardada.png`, `C2-hospitales-duplicado.png`, `C2-hospitales-datos.png` |
+
+| Caso | Cómo | Esperado | Obtenido |
+|---|---|---|---|
+| D1 | `ConexionSupabaseIT` | Conecta como `rd_*` y lee los 17 departamentos | 2/2; «Conectado como rd_prueba a PostgreSQL 17.12» |
+| D2 | IT · `listaCampaniasYHospitalesConSuDepartamento` | Se crea la fábrica (validación de `Campania` y `Hospital`) y se leen las campañas y hospitales de S001 con su departamento | Igual |
+| D3 | IT · `creaYEditaUnaCampaniaConservandoSuId` | Alta, edición con el mismo id y valores nuevos al releer | Igual |
+| D4 | IT · `rechazaUnaCampaniaConFechasInvertidasSinGuardarla` | `ValidacionException` y el mismo número de campañas | Igual |
+| D5 | IT · `guardaLasCoordenadasDeUnaLocalidadElegida` | Latitud y longitud guardadas y releídas | Igual |
+| D6 | IT · `rechazaUnDepartamentoQueNoExiste` | «El departamento elegido no existe en el catálogo.» para campaña y hospital, sin guardar | Igual |
+| D7 | IT · `rechazaNombresDeHospitalDuplicados` | `NombreDuplicadoException` con el nombre exacto y en mayúsculas | Igual |
+| D8 | IT · `desactivarUnHospitalConservaSuIdYSusSolicitudes` | Hospital A inactivo con el mismo id y las mismas solicitudes; se reactiva al final | Igual |
+| D9 | Columna `meta_unidades` renombrada | La fábrica no se crea | `Schema-validation: missing column [meta_unidades] in table [campania]` |
+| D10 | psql R1–R3 como `rd_prueba` | Borrar hospital o campaña y modificar departamentos: `42501` | 3/3 |
+| D11 | psql R4–R5 como `rd_prueba` | Departamento inexistente en campaña u hospital: `23503` | 2/2 |
+| D12 | psql R6–R10 como `rd_prueba` | Nombre repetido `23505`; fechas invertidas, meta 0, estado desconocido y una sola coordenada `23514` | 5/5 |
+| D13 | psql R11 como `rd_prueba` | Desactivar un hospital con solicitudes se acepta | Aceptado |
+| D14 | psql R12–R14 como dueño | Borrar hospital con solicitudes, campaña con donaciones o departamento en uso: `23503` | 3/3 |
+| D15 | `Launcher` · Campañas | Carga de la base, 17 departamentos, filtro «matagalpa» (1 fila) y estado Finalizada (2), alta escrita a mano, «Reintentar» sin perder la ficha, edición y, al reabrir, meta 50, En curso, Estelí y sin coordenadas | 14/14 |
+| D16 | `Launcher` · Hospitales | Alta, edición inmediata, duplicado en mayúsculas con mensaje junto al nombre y la ficha intacta, desactivación y, al reabrir, mismo id, inactivo, teléfono editado y León | 7/7 |
+
+Observaciones:
+
+- **Error encontrado y corregido.** En las dos primeras ejecuciones de D15 la edición no se guardaba. Tras guardar, la recarga volvía a llenar `cmbDepartamento` y JavaFX borraba el departamento elegido, así que el siguiente «Guardar» decía «Elija el departamento.». Por la misma causa podía pasar al pulsar «Reintentar» y en Hospitales; ambos casos se añadieron a D15 y D16. Ahora el catálogo se carga una sola vez por vista, porque es de solo lectura. Las campañas 16–17 y los hospitales 10–11 de la base desechable son de esas ejecuciones.
+- D15 y D16 accionan los controles desde código, no con ratón y teclado. Tab, foco y Scene Builder ya se comprobaron en B y no cambiaron.
