@@ -24,7 +24,7 @@ public final class JPAUtil {
         return obtenerFabrica().createEntityManager();
     }
 
-    public static void cerrar() {
+    public static synchronized void cerrar() {
         EntityManagerFactory actual = fabrica;
         if (actual != null && actual.isOpen()) {
             actual.close();
@@ -61,16 +61,16 @@ public final class JPAUtil {
     static void validarUrl(String url) {
         Map<String, String> parametros = parametrosUrl(url);
         if (!"verify-full".equals(parametros.get("sslmode"))) {
-            throw new IllegalStateException(
+            throw new ConfiguracionBDException(
                     "BD_URL debe usar sslmode=verify-full para verificar el certificado y el nombre del servidor.");
         }
         String certificado = parametros.get("sslrootcert");
         if (certificado == null || certificado.isBlank()) {
-            throw new IllegalStateException(
+            throw new ConfiguracionBDException(
                     "BD_URL debe incluir sslrootcert=<ruta> con el certificado raíz de Supabase.");
         }
         if (!existeArchivo(certificado)) {
-            throw new IllegalStateException("No se encuentra el certificado indicado en sslrootcert: " + certificado);
+            throw new ConfiguracionBDException("No se encuentra el certificado indicado en sslrootcert: " + certificado);
         }
     }
 
@@ -103,7 +103,7 @@ public final class JPAUtil {
     private static String variable(String nombre) {
         String valor = System.getenv(nombre);
         if (valor == null || valor.isBlank()) {
-            throw new IllegalStateException("Falta la variable de entorno " + nombre + ".");
+            throw new ConfiguracionBDException("Falta la variable de entorno " + nombre + ".");
         }
         return valor;
     }

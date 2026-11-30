@@ -11,9 +11,9 @@ import java.sql.SQLException;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // Reglas puras: no necesitan base de datos.
 class HospitalServiceTest {
@@ -68,15 +68,24 @@ class HospitalServiceTest {
 
     @Test
     void reconoceElNombreDuplicadoAunqueLlegueEnvuelto() {
-        ConstraintViolationException violacion = violacion("uq_hospital_nombre");
-        assertTrue(HospitalService.esNombreDuplicado(violacion));
-        assertTrue(HospitalService.esNombreDuplicado(new RollbackException("Error al confirmar", violacion)));
+        ConstraintViolationException violacion = violacion("23505", "uq_hospital_nombre");
+        assertInstanceOf(NombreDuplicadoException.class, HospitalService.traducir(violacion));
+        RuntimeException traducido = HospitalService.traducir(new RollbackException("Error al confirmar", violacion));
+        assertInstanceOf(NombreDuplicadoException.class, traducido);
+        assertEquals("Ya existe un hospital con ese nombre.", traducido.getMessage());
+    }
+
+    @Test
+    void traduceElDepartamentoInexistente() {
+        RuntimeException traducido = HospitalService.traducir(violacion("23503", "fk_hospital_departamento"));
+        assertInstanceOf(ValidacionException.class, traducido);
+        assertEquals("El departamento elegido no existe en el catálogo.", traducido.getMessage());
     }
 
     @Test
     void noConfundeOtrosErroresConUnDuplicado() {
-        assertFalse(HospitalService.esNombreDuplicado(violacion("ck_hospital_nombre")));
-        assertFalse(HospitalService.esNombreDuplicado(new IllegalStateException("Sin conexión")));
+        assertFalse(HospitalService.traducir(violacion("23514", "ck_hospital_nombre"))
+                instanceof NombreDuplicadoException);
     }
 
     @Test
@@ -86,9 +95,9 @@ class HospitalServiceTest {
         assertThrows(ValidacionException.class, () -> new HospitalService().guardar(hospital));
     }
 
-    private static ConstraintViolationException violacion(String restriccion) {
+    private static ConstraintViolationException violacion(String sqlState, String restriccion) {
         return new ConstraintViolationException("Violación de " + restriccion,
-                new SQLException("Violación simulada", "23505"), restriccion);
+                new SQLException("Violación simulada", sqlState), restriccion);
     }
 
     private static Hospital hospitalValido() {

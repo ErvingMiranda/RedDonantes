@@ -1,31 +1,36 @@
 package ni.edu.uam.reddonantes.dao;
 
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.EntityTransaction;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.TypedQuery;
 import ni.edu.uam.reddonantes.model.Hospital;
+import org.hibernate.Hibernate;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
 
-public class HospitalDAO {
+// Sin borrado: un hospital se desactiva (activo = false) y sus solicitudes conservan la referencia.
+public class HospitalDAO extends DAOBase {
+
+    public HospitalDAO() {
+    }
+
+    public HospitalDAO(EntityManager emExterno) {
+        super(emExterno);
+    }
 
     // Incluye los inactivos: siguen en el catálogo para editarlos o volver a activarlos.
     public List<Hospital> listar() {
-        EntityManager em = JPAUtil.crearEntityManager();
-        try {
-            return em.createQuery("SELECT h FROM Hospital h JOIN FETCH h.departamento ORDER BY h.nombre",
-                            Hospital.class)
-                    .getResultList();
-        } finally {
-            em.close();
-        }
+        return ejecutar(em -> em.createQuery("SELECT h FROM Hospital h JOIN FETCH h.departamento ORDER BY h.nombre",
+                        Hospital.class)
+                .getResultList());
     }
 
     // uq_hospital_nombre distingue mayúsculas; esta consulta no, para que «Hospital A» y «hospital a»
     // cuenten como el mismo. Al editar se excluye el propio hospital.
     public boolean existeNombre(String nombre, Long idExcluido) {
-        EntityManager em = JPAUtil.crearEntityManager();
-        try {
+        return ejecutar(em -> {
             // El filtro por id se añade solo si hace falta: PostgreSQL no admite un parámetro nulo sin tipo.
             String jpql = "SELECT COUNT(h) FROM Hospital h WHERE LOWER(TRIM(h.nombre)) = LOWER(:nombre)";
             if (idExcluido != null) {
@@ -37,40 +42,30 @@ public class HospitalDAO {
                 consulta.setParameter("idExcluido", idExcluido);
             }
             return consulta.getSingleResult() > 0;
-        } finally {
-            em.close();
-        }
+        });
     }
 
-    // Inserta el hospital si no tiene id; si lo tiene, lo actualiza conservando ese id.
+    // flush() envía el INSERT dentro de la operación, para que un rechazo de la base (23505, 23503…) salga aquí.
     public Hospital guardar(Hospital hospital) {
-        EntityManager em = JPAUtil.crearEntityManager();
-        EntityTransaction tx = em.getTransaction();
-        try {
-            tx.begin();
-            hospital.setDepartamento(DepartamentoDAO.obtener(em, hospital.getDepartamento()));
+        return ejecutar(em -> {
+            em.persist(hospital);
+            em.flush();
+            return hospital;
+        });
+    }
 
-            Hospital guardado;
-            if (hospital.getId() == null) {
-                em.persist(hospital);
-                guardado = hospital;
-            } else {
-                // merge con un id que no existe insertaría otra fila con id nuevo; por eso se comprueba antes.
-                if (em.find(Hospital.class, hospital.getId()) == null) {
-                    throw new IllegalStateException("El hospital " + hospital.getId() + " no existe en la base.");
-                }
-                guardado = em.merge(hospital);
+    // Bloquea la fila (FOR UPDATE) y aplica los cambios sobre el hospital gestionado, así el id no cambia y
+    // otra edición simultánea espera a que esta termine. Vacío si el hospital no existe.
+    public Optional<Hospital> actualizar(Long id, Consumer<Hospital> cambios) {
+        return ejecutar(em -> {
+            Hospital hospital = em.find(Hospital.class, id, LockModeType.PESSIMISTIC_WRITE);
+            if (hospital == null) {
+                return Optional.empty();
             }
-
-            tx.commit();
-            return guardado;
-        } catch (RuntimeException e) {
-            if (tx.isActive()) {
-                tx.rollback();
-            }
-            throw e;
-        } finally {
-            em.close();
-        }
+            cambios.accept(hospital);
+            em.flush();
+            Hibernate.initialize(hospital.getDepartamento());
+            return Optional.of(hospital);
+        });
     }
 }

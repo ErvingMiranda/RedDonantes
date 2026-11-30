@@ -5,6 +5,7 @@ import ni.edu.uam.reddonantes.model.Campania;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.function.Supplier;
 
 // Reglas de campaña. Repite las de los CHECK de V001 y V004 para dar un mensaje claro;
 // el esquema sigue siendo la última barrera si algo llegara sin validar.
@@ -16,7 +17,7 @@ public class CampaniaService {
     private final CampaniaDAO campaniaDAO = new CampaniaDAO();
 
     public List<Campania> listar() {
-        return campaniaDAO.listar();
+        return conTraduccion(campaniaDAO::listar);
     }
 
     // Guarda una campaña nueva (sin id) o editada (con id) y devuelve la versión guardada.
@@ -24,7 +25,11 @@ public class CampaniaService {
     public Campania guardar(Campania campania) {
         normalizar(campania);
         validar(campania);
-        return campaniaDAO.guardar(campania);
+        if (campania.getId() == null) {
+            return conTraduccion(() -> campaniaDAO.guardar(campania));
+        }
+        return conTraduccion(() -> campaniaDAO.actualizar(campania.getId(), actual -> copiarDatos(campania, actual)))
+                .orElseThrow(() -> new ConflictoException("La campaña ya no existe."));
     }
 
     static void normalizar(Campania campania) {
@@ -50,6 +55,18 @@ public class CampaniaService {
         validarCoordenadas(campania.getLatitud(), campania.getLongitud());
     }
 
+    // Un departamento que ya no existe lo rechaza fk_campania_departamento; lo demás lo traduce ErrorBaseDatos.
+    static RuntimeException traducir(RuntimeException error) {
+        if (error instanceof ValidacionException || error instanceof ServicioException) {
+            return error;
+        }
+        if ("23503".equals(ErrorBaseDatos.sqlState(error))
+                && "fk_campania_departamento".equals(ErrorBaseDatos.restriccion(error))) {
+            return new ValidacionException("El departamento elegido no existe en el catálogo.");
+        }
+        return error;
+    }
+
     // Una campaña de un solo día es válida: fin igual al inicio (ck_campania_fechas).
     private static void validarFechas(Campania campania) {
         if (campania.getFechaInicio() == null) {
@@ -73,6 +90,26 @@ public class CampaniaService {
         }
         if (latitud.abs().compareTo(LATITUD_MAXIMA) > 0 || longitud.abs().compareTo(LONGITUD_MAXIMA) > 0) {
             throw new ValidacionException("Las coordenadas de la ubicación están fuera de rango.");
+        }
+    }
+
+    private static void copiarDatos(Campania origen, Campania destino) {
+        destino.setNombre(origen.getNombre());
+        destino.setLugar(origen.getLugar());
+        destino.setDepartamento(origen.getDepartamento());
+        destino.setFechaInicio(origen.getFechaInicio());
+        destino.setFechaFin(origen.getFechaFin());
+        destino.setMetaUnidades(origen.getMetaUnidades());
+        destino.setEstado(origen.getEstado());
+        destino.setLatitud(origen.getLatitud());
+        destino.setLongitud(origen.getLongitud());
+    }
+
+    private static <T> T conTraduccion(Supplier<T> operacion) {
+        try {
+            return operacion.get();
+        } catch (RuntimeException e) {
+            throw traducir(e);
         }
     }
 }

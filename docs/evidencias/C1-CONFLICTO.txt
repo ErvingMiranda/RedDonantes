@@ -1,0 +1,29 @@
+Evidencia C1-CONFLICTO · Dos operadores editan el mismo donante
+================================================================
+Fecha y hora : 2026-11-30 11:04 -06:00 (duración 2.0 s)
+Prueba       : src/test/java/ni/edu/uam/reddonantes/service/DonantesConflictoIT.java (commit a14b9c8)
+Cliente      : Java 21.0.13.1 (Microsoft), Hibernate 6.6.59.Final, pgjdbc 42.7.15, JUnit 5.12.1, Maven Wrapper (Maven 3.8.5), Windows 11
+Destino      : PostgreSQL 18.7 local, clúster desechable creado con initdb (puerto 55432, solo localhost), base reddonantes_prueba
+Esquema      : V001, V002, V003 y V004 aplicadas con el rol postgres; sin semilla
+Cuenta       : rd_prueba, creada con sql/admin/crear_cuenta_app.sql (miembro de reddonantes_app, sin DELETE)
+Comando      : .\mvnw.cmd test "-Dtest=DonantesConflictoIT"
+               (BD_PRUEBA_URL, BD_PRUEBA_USER y BD_PRUEBA_PASSWORD definidas solo en la terminal)
+Supabase     : no se usó
+
+--- Salida de Maven (filtrada) ---
+[INFO] Building RedDonantes 1.0-SNAPSHOT
+INFO: HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://localhost:55432/reddonantes_prueba]
+	Database version: 18.7
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.994 s -- in ni.edu.uam.reddonantes.service.DonantesConflictoIT
+[INFO] BUILD SUCCESS
+
+--- Casos (target/surefire-reports, en orden) ---
+1 guardarDesdeUnaFichaAntiguaDaConflictoSinPisarElPrimerCambio   0.131 s  OK   A y B abren la ficha en sesiones distintas; B guarda el teléfono
+                                                                               8888-0001; A guarda otros apellidos desde su ficha antigua →
+                                                                               ConflictoException «Otro operador modificó este donante…»; en una
+                                                                               sesión nueva quedan el teléfono de B y los apellidos originales
+2 fichaRecargadaYGuardadosSeguidosNoDanConflicto                  0.019 s  OK   ficha recargada → guardado aceptado; segundo guardado, en otra sesión,
+                                                                               desde lo que devolvió el primero → aceptado; la base tiene los dos cambios
+
+Código de salida de Maven: 0
