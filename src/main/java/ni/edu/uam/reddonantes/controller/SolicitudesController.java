@@ -87,6 +87,7 @@ public class SolicitudesController {
 
     @FXML
     private void initialize() {
+        tblSolicitudes.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         colCodigo.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().codigo()));
         colFecha.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().fecha()));
         colFecha.setCellFactory(columna -> new CeldaFecha<>());
@@ -100,6 +101,7 @@ public class SolicitudesController {
         colEstado.setCellValueFactory(fila -> new SimpleObjectProperty<>(etiquetaEstado(fila.getValue().estado())));
         colEstado.setCellFactory(columna -> new CeldaEtiqueta<>());
 
+        tblPropuestas.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         colPropuestaUnidad.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().codigo()));
         colPropuestaGrupo.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().grupo()));
         colPropuestaVence.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().vence()));
@@ -108,6 +110,7 @@ public class SolicitudesController {
         tblPropuestas.getSelectionModel().getSelectedItems()
                 .addListener((ListChangeListener<UnidadSolicitud>) cambio -> actualizarBotonConfirmar());
 
+        tblCandidatos.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         colCandidatoNombre.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().nombre()));
         colCandidatoGrupo.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().grupo()));
         colCandidatoDepartamento.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().departamento()));

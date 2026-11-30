@@ -57,6 +57,7 @@ public class InicioController {
     @FXML
     private void initialize() {
         lblSubtitulo.setText("Resumen de la jornada · " + LocalDate.now().format(FORMATO_FECHA));
+        tblProximasVencer.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         colUnidad.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().unidad()));
         colComponente.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().componente()));
         colGrupo.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().grupo()));

@@ -61,6 +61,7 @@ public class DonacionesController {
 
     @FXML
     private void initialize() {
+        tblHistorial.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         colFecha.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().fecha()));
         colFecha.setCellFactory(columna -> new CeldaFecha<>());
         colCampania.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().campania()));

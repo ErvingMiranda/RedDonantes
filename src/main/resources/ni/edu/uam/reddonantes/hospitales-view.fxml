@@ -50,9 +50,6 @@
                   <TableColumn fx:id="colTelefono" prefWidth="80.0" text="Teléfono" />
                   <TableColumn fx:id="colEstado" prefWidth="70.0" text="Estado" />
                </columns>
-               <columnResizePolicy>
-                  <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS" />
-               </columnResizePolicy>
                <placeholder>
                   <Label text="No hay hospitales para mostrar." />
                </placeholder>

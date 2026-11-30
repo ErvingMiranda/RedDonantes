@@ -83,6 +83,7 @@ public class DonantesController {
 
     @FXML
     private void initialize() {
+        tblDonantes.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         colCedula.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().cedula()));
         colNombre.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().nombreCompleto()));
         colGrupo.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().grupo()));

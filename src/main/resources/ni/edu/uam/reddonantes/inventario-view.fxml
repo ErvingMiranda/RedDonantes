@@ -80,9 +80,6 @@
             <TableColumn fx:id="colDias" prefWidth="110.0" sortable="false" text="Días restantes" />
             <TableColumn fx:id="colDestino" prefWidth="110.0" text="Destino" />
          </columns>
-         <columnResizePolicy>
-            <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS" />
-         </columnResizePolicy>
          <placeholder>
             <Label text="No hay unidades para mostrar." />
          </placeholder>

@@ -46,6 +46,7 @@ public class HospitalesController {
 
     @FXML
     private void initialize() {
+        tblHospitales.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         colNombre.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().nombre()));
         colDepartamento.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().departamento()));
         colTelefono.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().telefono()));

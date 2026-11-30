@@ -60,6 +60,7 @@ public class InventarioController {
 
     @FXML
     private void initialize() {
+        tblUnidades.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         colUnidad.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().codigo()));
         colComponente.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().componente()));
         colGrupo.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().grupo()));

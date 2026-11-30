@@ -87,6 +87,7 @@ public class CampaniasController {
 
     @FXML
     private void initialize() {
+        tblCampanias.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         colNombre.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().nombre()));
         colLugar.setCellValueFactory(fila -> new SimpleStringProperty(
                 fila.getValue().lugar() + " · " + fila.getValue().departamento()));
