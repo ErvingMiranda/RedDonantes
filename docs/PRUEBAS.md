@@ -265,3 +265,65 @@ Observaciones:
 | Autor | André Guido |
 | Evidencia | — (comprobación manual) |
 | Observaciones | Antes de mover la política de columnas a los controladores, el Scene Builder integrado no abría las vistas con tabla, porque no reconoce las constantes de JavaFX 20 en el FXML. |
+
+## T01 · Gestión de donantes (R1)
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar contra la base real el alta, la edición, los filtros, el rechazo de la cédula duplicada y la baja lógica que conserva el historial, pasando por `DonanteService`. |
+| Prueba | `src/test/java/ni/edu/uam/reddonantes/service/DonantesT01IT.java` (commit `8f2dda1`) |
+| Datos | Semilla S001 en Supabase. Donante nuevo ficticio `999-150300-0001Z` («Prueba T01», B−, Rivas). Para la baja y el duplicado, Ana Lucía Prueba Uno (`001-150390-0001A`, O−, Managua, activa, 1 donación). Todos los pasos comparten una transacción que termina en `rollback()`, porque la cuenta de aplicación no puede borrar. |
+| Pasos | `.\mvnw.cmd test "-Dtest=DonantesT01IT"` con `BD_URL`, `BD_USER` y `BD_PASSWORD` de la run configuration `Launcher` (cuenta `rd_victor`). 1 alta · 2 edición · 3 filtros · 4 baja lógica · 5 cédula duplicada. La duplicada va al final: tras un error, PostgreSQL ya no acepta más sentencias en la transacción. |
+| Esperado | 1: la cédula escrita en minúscula se guarda en mayúscula, con los nombres sin espacios sobrantes. 2: apellidos, teléfono y correo cambian en la tabla. 3: el filtro por nombre (sin distinguir mayúsculas) devuelve solo al nuevo; B− + Rivas lo incluye y todos cumplen el filtro; B+ + Rivas no lo incluye. 4: Ana queda inactiva con fecha y motivo, con el mismo número de donaciones y la misma fila en `v_donante_ultima_donacion`, y una segunda baja se rechaza con la fila bloqueada. 5: el UNIQUE rechaza la cédula (`23505`) y el servicio devuelve «Ya existe un donante con esta cédula.» para el campo Cédula. Tras el rollback, el alta no existe y Ana sigue activa. |
+| Obtenido | 5/5 pasos `OK` en 7,4 s y la comprobación posterior al rollback pasa. Salida sin la contraseña y 0 archivos de `target/` con ella. |
+| Resultado | Pasa |
+| Fecha | 2026-11-30 00:01 (UTC−6). La primera ejecución, a las 23:59 del 29 nov junto con `DonanteDAOIT` y `ConexionSupabaseIT`, también pasó (14/14). |
+| Entorno | Supabase, PostgreSQL 17.12, Session pooler (puerto 5432), TLS con `verify-full`; Java 21.0.10 (Temurin), Hibernate 6.6.59, pgjdbc 42.7.15, JUnit 5.12.1, en Windows 11. |
+| Autor | Víctor Alcocer |
+| Evidencia | [`evidencias/C1-T01.txt`](evidencias/C1-T01.txt) |
+| Observaciones | Como las demás `*IT`, no corre en `clean verify`. La secuencia identity de `donante` avanza aunque la transacción se revierta. Hibernate escribe en la consola un aviso con la fila rechazada en el paso 5; es esperado. La aptitud no se prueba aquí: queda pendiente hasta integrar Donaciones (E). |
+
+## C1-UNITARIAS · Reglas del servicio de donantes
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar sin base de datos las validaciones de la ficha y de la baja, y la traducción de los errores de la base a mensajes para el operador. |
+| Prueba | `src/test/java/ni/edu/uam/reddonantes/service/DonanteServiceTest.java` (commit `5128694`) |
+| Datos | Datos ficticios en memoria y excepciones simuladas con el mismo anidamiento que produce Hibernate (`PersistenceException` → `ConstraintViolationException` → `SQLException`). |
+| Pasos | `.\mvnw.cmd clean verify` sin variables de conexión. |
+| Esperado | BUILD SUCCESS. Ficha (11 casos): obligatorios en el orden del formulario, formatos de cédula y correo iguales a sus CHECK, normalización de espacios y mayúsculas, largos máximos, nacimiento y teléfono. Baja (4). Traducción (9): `23505`, `23514`, `23503`, `55P03`, conexión (`08*`, `53*`, `57P*`, red), `28P01`, falta de `BD_URL`, rechazos propios y errores desconocidos. |
+| Obtenido | BUILD SUCCESS con 31 pruebas: 24 de `DonanteServiceTest` y 7 de `JPAUtilTest`. |
+| Resultado | Pasa |
+| Fecha | 2026-11-30 (UTC−6) |
+| Entorno | Windows 11, Java 21.0.10 (Temurin), Maven Wrapper, JUnit 5.12.1. |
+| Autor | Víctor Alcocer |
+| Evidencia | — (salida de Maven) |
+| Observaciones | Las líneas «ADVERTENCIA: Error de base de datos en Donantes» de la salida son esperadas: el servicio registra cada error que traduce. |
+
+## C1-VISTA · Vista de Donantes con datos reales
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar que `donantes-view.fxml` carga con su controlador y que los flujos funcionan contra Supabase, fuera del hilo de JavaFX. |
+| Datos | Semilla S001. Las ediciones, la baja y la reactivación se hicieron sobre Ana y se revirtieron al terminar; se comprobó con el DAO que sus datos quedaron iguales que al empezar. No se dio de alta ningún donante, porque la cuenta no puede borrar. |
+| Pasos | Un programa de prueba temporal, fuera del repositorio, carga la vista en una ventana real de 1200 × 700 y `main-view.fxml` a 1008 × 601, pulsa los controles y guarda las capturas. |
+| Esperado | Ver tabla. |
+| Obtenido | 9/9 casos como se esperaba. |
+| Resultado | Pasa, con lo pendiente que se indica abajo |
+| Fecha | 2026-11-29 23:53 (UTC−6) |
+| Entorno | Windows 11, Java 21.0.10 (Temurin), JavaFX 21.0.6; Supabase, PostgreSQL 17.12. |
+| Autor | Víctor Alcocer |
+| Evidencia | `evidencias/C1-donantes-*.png` |
+| Observaciones | Al filtrar, la ficha conserva al donante abierto aunque el filtro lo saque de la lista. A 1008 × 601, con la baja abierta, la tabla baja a unas 2 filas con barra de desplazamiento. **No verificado todavía:** la reconexión tras una caída real de la red (el servicio cierra la fábrica ante un error de conexión para que «Reintentar» abra conexiones nuevas, pero no se provocó una caída), la vista en el Scene Builder integrado de IntelliJ y la ventana real abierta desde `Launcher` a mano. |
+
+| Caso | Acción | Esperado | Obtenido |
+|---|---|---|---|
+| V1 | Abrir la vista | 13 donantes de la semilla; 17 departamentos en la ficha y 18 opciones en el filtro, con «Todos» | Igual |
+| V2 | Seleccionar a Ana | Última donación, total y «Aptitud: se calcula al integrar Donaciones (E)»; «Dar de baja» visible y «Reactivar» oculto | 20/10/2026, 1 donación; igual |
+| V3 | Filtro «prueba uno»; O− + Managua; más «Inactivos»; solo «Inactivos» | Ana; Ana, Valeria y Ricardo; tabla vacía con su mensaje; Manuel | Igual |
+| V4 | «+ Nuevo donante» y Guardar vacío | 7 mensajes junto a sus campos y el foco en la cédula | Igual |
+| V5 | Alta con la cédula de Ana en minúscula | «Ya existe un donante con esta cédula.» junto a la cédula y lo escrito se conserva | Igual |
+| V6 | Cambiar el teléfono de Ana, guardar y deshacerlo | «Cambios guardados.» y el teléfono cambia en la base; después vuelve al original | Igual |
+| V7 | «Dar de baja»: confirmar sin motivo, con motivo y luego «Reactivar» | Fecha de hoy por defecto; mensaje en el motivo; «Inactivo desde el…» y «Reactivar» en lugar de «Dar de baja»; «Donante reactivado.» | Igual |
+| V8 | Tab desde el filtro de nombre | Filtros → tabla → campos de la ficha en orden de lectura → acciones | Igual |
+| V9 | Abrir Donantes desde la ventana principal a 1008 × 601 | Carga desde la barra lateral; con todos los errores visibles, «Guardar» queda dentro de la ventana | Igual |
