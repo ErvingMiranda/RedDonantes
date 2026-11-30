@@ -265,3 +265,110 @@ Observaciones:
 | Autor | André Guido |
 | Evidencia | — (comprobación manual) |
 | Observaciones | Antes de mover la política de columnas a los controladores, el Scene Builder integrado no abría las vistas con tabla, porque no reconoce las constantes de JavaFX 20 en el FXML. |
+
+## T01 · Gestión de donantes (R1)
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar contra la base real el alta, la edición, los filtros, el rechazo de la cédula duplicada y la baja lógica que conserva el historial, pasando por `DonanteService`. |
+| Prueba | `src/test/java/ni/edu/uam/reddonantes/service/DonantesT01IT.java` (commit `8f2dda1`) |
+| Datos | Semilla S001 en Supabase. Donante nuevo ficticio `999-150300-0001Z` («Prueba T01», B−, Rivas). Para la baja y el duplicado, Ana Lucía Prueba Uno (`001-150390-0001A`, O−, Managua, activa, 1 donación). Todos los pasos comparten una transacción que termina en `rollback()`, porque la cuenta de aplicación no puede borrar. |
+| Pasos | `.\mvnw.cmd test "-Dtest=DonantesT01IT"` con `BD_URL`, `BD_USER` y `BD_PASSWORD` de la run configuration `Launcher` (cuenta `rd_victor`). 1 alta · 2 edición · 3 filtros · 4 baja lógica · 5 cédula duplicada. La duplicada va al final: tras un error, PostgreSQL ya no acepta más sentencias en la transacción. |
+| Esperado | 1: la cédula escrita en minúscula se guarda en mayúscula, con los nombres sin espacios sobrantes. 2: apellidos, teléfono y correo cambian en la tabla. 3: el filtro por nombre (sin distinguir mayúsculas) devuelve solo al nuevo; B− + Rivas lo incluye y todos cumplen el filtro; B+ + Rivas no lo incluye. 4: Ana queda inactiva con fecha y motivo, con el mismo número de donaciones y la misma fila en `v_donante_ultima_donacion`, y una segunda baja se rechaza con la fila bloqueada. 5: el UNIQUE rechaza la cédula (`23505`) y el servicio devuelve «Ya existe un donante con esta cédula.» para el campo Cédula. Tras el rollback, el alta no existe y Ana sigue activa. |
+| Obtenido | 5/5 pasos `OK` en 7,4 s y la comprobación posterior al rollback pasa. Salida sin la contraseña y 0 archivos de `target/` con ella. |
+| Resultado | Pasa |
+| Fecha | 2026-11-30 00:01 (UTC−6). La primera ejecución, a las 23:59 del 29 nov junto con `DonanteDAOIT` y `ConexionSupabaseIT`, también pasó (14/14). |
+| Entorno | Supabase, PostgreSQL 17.12, Session pooler (puerto 5432), TLS con `verify-full`; Java 21.0.10 (Temurin), Hibernate 6.6.59, pgjdbc 42.7.15, JUnit 5.12.1, en Windows 11. |
+| Autor | Víctor Alcocer |
+| Evidencia | [`evidencias/C1-T01.txt`](evidencias/C1-T01.txt) |
+| Observaciones | Como las demás `*IT`, no corre en `clean verify`. La secuencia identity de `donante` avanza aunque la transacción se revierta. Hibernate escribe en la consola un aviso con la fila rechazada en el paso 5; es esperado. La aptitud no se prueba aquí: queda pendiente hasta integrar Donaciones (E). |
+
+## C1-UNITARIAS · Reglas del servicio de donantes
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar sin base de datos las validaciones de la ficha y de la baja, y la traducción de los errores de la base a mensajes para el operador. |
+| Prueba | `src/test/java/ni/edu/uam/reddonantes/service/DonanteServiceTest.java` (commit `5128694`) |
+| Datos | Datos ficticios en memoria y excepciones simuladas con el mismo anidamiento que produce Hibernate (`PersistenceException` → `ConstraintViolationException` → `SQLException`). |
+| Pasos | `.\mvnw.cmd clean verify` sin variables de conexión. |
+| Esperado | BUILD SUCCESS. Ficha (11 casos): obligatorios en el orden del formulario, formatos de cédula y correo iguales a sus CHECK, normalización de espacios y mayúsculas, largos máximos, nacimiento y teléfono. Baja (4). Traducción (9): `23505`, `23514`, `23503`, `55P03`, conexión (`08*`, `53*`, `57P*`, red), `28P01`, falta de `BD_URL`, rechazos propios y errores desconocidos. |
+| Obtenido | BUILD SUCCESS con 31 pruebas: 24 de `DonanteServiceTest` y 7 de `JPAUtilTest`. |
+| Resultado | Pasa |
+| Fecha | 2026-11-30 (UTC−6) |
+| Entorno | Windows 11, Java 21.0.10 (Temurin), Maven Wrapper, JUnit 5.12.1. |
+| Autor | Víctor Alcocer |
+| Evidencia | — (salida de Maven) |
+| Observaciones | Las líneas «ADVERTENCIA: Error de base de datos en Donantes» de la salida son esperadas: el servicio registra cada error que traduce. |
+
+## C1-VISTA · Vista de Donantes con datos reales
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar que `donantes-view.fxml` carga con su controlador y que los flujos funcionan contra Supabase, fuera del hilo de JavaFX. |
+| Datos | Semilla S001. Las ediciones, la baja y la reactivación se hicieron sobre Ana y se revirtieron al terminar; se comprobó con el DAO que sus datos quedaron iguales que al empezar. No se dio de alta ningún donante, porque la cuenta no puede borrar. |
+| Pasos | Un programa de prueba temporal, fuera del repositorio, carga la vista en una ventana real de 1200 × 700 y `main-view.fxml` a 1008 × 601, pulsa los controles y guarda las capturas. |
+| Esperado | Ver tabla. |
+| Obtenido | 9/9 casos como se esperaba. |
+| Resultado | Pasa, con lo pendiente que se indica abajo |
+| Fecha | 2026-11-29 23:53 (UTC−6) |
+| Entorno | Windows 11, Java 21.0.10 (Temurin), JavaFX 21.0.6; Supabase, PostgreSQL 17.12. |
+| Autor | Víctor Alcocer |
+| Evidencia | `evidencias/C1-donantes-*.png` |
+| Observaciones | Al filtrar, la ficha conserva al donante abierto aunque el filtro lo saque de la lista. A 1008 × 601, con la baja abierta, la tabla baja a unas 2 filas con barra de desplazamiento. El Scene Builder y el recorrido a mano desde `Launcher` están en C1-MANUAL. **No verificado todavía:** la reconexión tras una caída real de la red (el servicio cierra la fábrica ante un error de conexión para que «Reintentar» abra conexiones nuevas, pero no se provocó una caída). |
+
+| Caso | Acción | Esperado | Obtenido |
+|---|---|---|---|
+| V1 | Abrir la vista | 13 donantes de la semilla; 17 departamentos en la ficha y 18 opciones en el filtro, con «Todos» | Igual |
+| V2 | Seleccionar a Ana | Última donación, total y «Aptitud: se calcula al integrar Donaciones (E)»; «Dar de baja» visible y «Reactivar» oculto | 20/10/2026, 1 donación; igual |
+| V3 | Filtro «prueba uno»; O− + Managua; más «Inactivos»; solo «Inactivos» | Ana; Ana, Valeria y Ricardo; tabla vacía con su mensaje; Manuel | Igual |
+| V4 | «+ Nuevo donante» y Guardar vacío | 7 mensajes junto a sus campos y el foco en la cédula | Igual |
+| V5 | Alta con la cédula de Ana en minúscula | «Ya existe un donante con esta cédula.» junto a la cédula y lo escrito se conserva | Igual |
+| V6 | Cambiar el teléfono de Ana, guardar y deshacerlo | «Cambios guardados.» y el teléfono cambia en la base; después vuelve al original | Igual |
+| V7 | «Dar de baja»: confirmar sin motivo, con motivo y luego «Reactivar» | Fecha de hoy por defecto; mensaje en el motivo; «Inactivo desde el…» y «Reactivar» en lugar de «Dar de baja»; «Donante reactivado.» | Igual |
+| V8 | Tab desde el filtro de nombre | Filtros → tabla → campos de la ficha en orden de lectura → acciones | Igual |
+| V9 | Abrir Donantes desde la ventana principal a 1008 × 601 | Carga desde la barra lateral; con todos los errores visibles, «Guardar» queda dentro de la ventana | Igual |
+
+## C1-CONFLICTO · Dos operadores editan el mismo donante
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar que, si dos operadores abren la ficha del mismo donante y uno guarda primero, el otro recibe `ConflictoException` y su guardado no pisa el primer cambio. También, que guardar desde una ficha recargada, o dos veces seguidas, no da un conflicto falso. Cada operación usa su propio `EntityManager` y su transacción, como en la aplicación. |
+| Prueba | `src/test/java/ni/edu/uam/reddonantes/service/DonantesConflictoIT.java` (commit `a14b9c8`) |
+| Datos | Clúster PostgreSQL desechable creado con `initdb` y arrancado con `pg_ctl` (solo `localhost`, puerto 55432), con V001–V004 aplicadas con `postgres` y la cuenta `rd_prueba` de `crear_cuenta_app.sql`; sin semilla. Donante ficticio `999-010101-0002Z` («Prueba Conflicto C1», A+), que la prueba crea si no existe y devuelve a sus datos base antes de cada caso, porque la cuenta no puede borrar. |
+| Pasos | `.\mvnw.cmd test "-Dtest=DonantesConflictoIT"` con `BD_PRUEBA_URL=jdbc:postgresql://localhost:55432/reddonantes_prueba`, `BD_PRUEBA_USER=rd_prueba` y `BD_PRUEBA_PASSWORD`. 1: A y B abren la ficha; B guarda un teléfono nuevo; A guarda otros apellidos desde su ficha antigua. 2: se recarga la ficha y se guarda dos veces seguidas, la segunda desde lo que devolvió la primera, cada vez en otra sesión. |
+| Esperado | 1: A recibe «Otro operador modificó este donante…»; en una sesión nueva quedan el teléfono de B y los apellidos originales. 2: los dos guardados se aceptan y la base tiene ambos cambios. La prueba se niega a correr si `BD_PRUEBA_URL` no apunta a `localhost` o `127.0.0.1`. |
+| Obtenido | 2/2 casos `OK` en 2,0 s. El guardado desde la ficha antigua recibe el conflicto y la base conserva el cambio de B; los guardados desde la ficha recargada y seguidos se aceptan. |
+| Resultado | Pasa |
+| Fecha | 2026-11-30 11:04 (UTC−6) |
+| Entorno | PostgreSQL 18.7 local en Windows 11; Java 21.0.13.1 (Microsoft), Maven Wrapper (Maven 3.8.5), Hibernate 6.6.59, pgjdbc 42.7.15, JUnit 5.12.1. |
+| Autor | André Guido |
+| Evidencia | [`evidencias/C1-CONFLICTO.txt`](evidencias/C1-CONFLICTO.txt) |
+| Observaciones | No toca Supabase. Como las demás `*IT`, no corre en `clean verify`. T01 no cubre este caso porque usa un solo `EntityManager`: allí la ficha abierta y la fila bloqueada son el mismo objeto y la comparación siempre coincide. |
+
+## C1-MANUAL · Scene Builder y recorrido desde `Launcher`
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Completar lo que C1-VISTA dejó sin verificar: que `donantes-view.fxml` sigue siendo editable en Scene Builder y que la vista funciona a mano, con ratón y con teclado, abierta desde `Launcher`. |
+| Datos | Semilla S001 en Supabase, con la cuenta `rd_andre`. Las ediciones, la baja y la reactivación se hicieron sobre Ana (`001-150390-0001A`) y se revirtieron: al terminar sigue activa, con el teléfono 8800-0001 y sin correo. No se dio de alta un donante real, porque la cuenta no puede borrar; el alta completa está cubierta por T01. |
+| Pasos | Ver tabla. |
+| Esperado | Ver tabla. |
+| Obtenido | 9/9 casos como se esperaba. M6 falló antes de la corrección `e4ee236` y pasa con ella. |
+| Resultado | Pasa, con la corrección `e4ee236` y lo pendiente que se indica abajo |
+| Fecha | 2026-11-30 11:16–12:45 (UTC−6) |
+| Entorno | Windows 11, IntelliJ IDEA 2026.3.0.1 con su Scene Builder integrado, Java 21.0.13.1 (Microsoft), JavaFX 21.0.6; Supabase, PostgreSQL 17.12, Session pooler con `verify-full`. |
+| Autor | André Guido |
+| Evidencia | — (comprobación manual) |
+| Observaciones | En M6 se encontró que, después de escribir en un campo de fecha, Enter en el filtro de nombre guardaba la ficha: `focusWithin` de la ficha se quedaba en verdadero aunque el foco saliera de ella. Con la ficha vacía se reprodujo (6 mensajes tras escribir la fecha, ninguno sin tocarla) y se corrigió en `e4ee236` con `ui/BotonPredeterminado`, que mira el nodo que tiene el foco en la escena. El borde de foco de los botones solo se dibuja cuando el foco llega con el teclado (`:focus-visible`): tras «Cancelar» con el ratón, el foco queda en «Dar de baja» sin borde y Espacio lo activa. Campañas, Hospitales y Donaciones enlazan su botón con `focusWithin` del mismo modo y tienen campos de fecha; se revisan en otra PR. La reconexión tras una caída real de la red sigue pendiente. |
+
+| Caso | Acción | Esperado | Obtenido |
+|---|---|---|---|
+| M1 | Abrir `donantes-view.fxml` en la pestaña Scene Builder de IntelliJ, cambiar un texto y deshacerlo con Ctrl+Z | Se ve con sus estilos; en la jerarquía están `boxResumen`, `boxBaja` (GridPane), `dpFechaBaja`, `lblErrorFechaBaja`, `btnReactivar` y `lblResultado`; el archivo no aparece modificado en el panel Commit | Abre con sus estilos y los nodos de C1 en la jerarquía. Al cambiar el `fx:id` de `btnNuevo` y deshacerlo, el archivo no aparece en el panel Commit |
+| M2 | `Launcher` → Donantes desde la barra lateral | Carga la lista de la semilla sin errores | Carga con la conexión de `rd_andre`; donantes de la semilla, filtros en «Todos» y aptitud «Pendiente» |
+| M3 | Ratón: «+ Nuevo donante» y Guardar vacío | Mensajes junto a cada campo obligatorio y el foco en la cédula | Igual |
+| M4 | Teclado: en la ficha nueva, recorrer los campos con Tab, escribir la cédula de Ana en minúscula con el resto de datos válidos y pulsar Enter | El orden del foco sigue la ficha; Enter guarda; «Ya existe un donante con esta cédula.» y lo escrito se conserva | Igual; la cédula se conserva como se escribió («…0001a») y la lista no cambia |
+| M5 | Ratón: seleccionar a Ana, cambiar el teléfono y Guardar; sin recargar, cambiar otro dato y Guardar otra vez; restaurar los originales | «Cambios guardados.» las dos veces, sin aviso de conflicto; al final Ana queda como al empezar | Igual (8888-0101 y después m5@example.org); se restauraron 8800-0001 y el correo vacío |
+| M6 | Teclado, después de pasar por la fecha de nacimiento: Enter en el filtro de nombre y en la tabla; Enter en un campo de la ficha de Ana | Desde filtros y tabla no se guarda nada; desde la ficha, «Cambios guardados.» | Antes de `e4ee236`, tras escribir en un campo de fecha, Enter en el filtro guardaba la ficha. Con `e4ee236`: igual que lo esperado |
+| M7 | Ratón: «Dar de baja», «Confirmar baja» sin motivo, «Cancelar», y otra vez «Dar de baja» con motivo | Fecha de hoy por defecto; mensaje en el motivo; Cancelar oculta el panel y devuelve el foco a «Dar de baja»; con motivo, «Inactivo desde el…» y «Reactivar» en lugar de «Dar de baja» | Igual; tras «Cancelar» con el ratón el foco queda en «Dar de baja» sin borde visible, y Espacio lo activa |
+| M8 | Ratón: «Reactivar» | «Donante reactivado.», Ana vuelve a activa y reaparece «Dar de baja» | Igual |
+| M9 | Teclado: Tab hasta «Dar de baja» y Espacio; Enter con el motivo vacío; escribir el motivo y Enter; Tab hasta «Reactivar» y Espacio | El foco pasa al motivo; Enter sin motivo muestra el mensaje; con motivo da de baja; Espacio en «Reactivar» lo reactiva | Igual; Enter con el motivo vacío no guarda la ficha |

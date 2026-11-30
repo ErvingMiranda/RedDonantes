@@ -64,6 +64,12 @@
                   <ComboBox fx:id="cmbFiltroDepartamento" onAction="#aplicarFiltros" prefWidth="180.0" />
                </children>
             </VBox>
+            <VBox spacing="3.0">
+               <children>
+                  <Label styleClass="etiqueta-campo" text="Estado" />
+                  <ComboBox fx:id="cmbFiltroEstado" onAction="#aplicarFiltros" prefWidth="120.0" />
+               </children>
+            </VBox>
             <Button fx:id="btnLimpiarFiltros" mnemonicParsing="false" onAction="#limpiarFiltros" styleClass="boton-secundario" text="Limpiar filtros" />
          </children>
          <padding>
@@ -89,6 +95,13 @@
                <children>
                   <Label fx:id="lblTituloFicha" styleClass="titulo-seccion" text="Nuevo donante" />
                   <Label fx:id="lblInfoBaja" managed="false" maxWidth="1.7976931348623157E308" styleClass="texto-secundario" text="Inactivo desde la fecha de baja." visible="false" HBox.hgrow="ALWAYS" />
+               </children>
+            </HBox>
+            <HBox fx:id="boxResumen" managed="false" spacing="18.0" visible="false">
+               <children>
+                  <Label fx:id="lblUltimaDonacion" styleClass="texto-secundario" text="Última donación: nunca" />
+                  <Label fx:id="lblTotalDonaciones" styleClass="texto-secundario" text="Donaciones: 0" />
+                  <Label fx:id="lblAptitud" styleClass="texto-secundario" text="Aptitud: se calcula al integrar Donaciones (E)" />
                </children>
             </HBox>
             <GridPane hgap="12.0" vgap="8.0">
@@ -157,6 +170,7 @@
                      <children>
                         <Label styleClass="etiqueta-campo" text="Teléfono" />
                         <TextField fx:id="txtTelefono" promptText="Opcional" />
+                        <Label fx:id="lblErrorTelefono" managed="false" styleClass="mensaje-error" text="Use solo números, espacios, guiones, + o paréntesis." visible="false" wrapText="true" />
                      </children>
                   </VBox>
                   <VBox spacing="3.0" GridPane.columnSpan="2" GridPane.rowIndex="2">
@@ -177,28 +191,42 @@
                      <children>
                         <Label styleClass="etiqueta-campo" text="Motivo del impedimento" />
                         <TextField fx:id="txtMotivoImpedimento" promptText="Opcional" />
+                        <Label fx:id="lblErrorMotivoImpedimento" managed="false" styleClass="mensaje-error" text="Use como máximo 200 caracteres." visible="false" wrapText="true" />
                      </children>
                   </VBox>
                </children>
             </GridPane>
-            <VBox fx:id="boxBaja" managed="false" spacing="3.0" visible="false">
+            <GridPane fx:id="boxBaja" hgap="8.0" managed="false" vgap="3.0" visible="false">
+               <columnConstraints>
+                  <ColumnConstraints hgrow="NEVER" minWidth="10.0" prefWidth="170.0" />
+                  <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" />
+                  <ColumnConstraints hgrow="NEVER" />
+                  <ColumnConstraints hgrow="NEVER" />
+               </columnConstraints>
+               <rowConstraints>
+                  <RowConstraints vgrow="NEVER" />
+                  <RowConstraints vgrow="NEVER" />
+                  <RowConstraints valignment="TOP" vgrow="NEVER" />
+               </rowConstraints>
                <children>
-                  <Label styleClass="etiqueta-campo" text="Motivo de la baja" />
-                  <HBox spacing="8.0">
-                     <children>
-                        <TextField fx:id="txtMotivoBaja" onAction="#confirmarBaja" promptText="Obligatorio" HBox.hgrow="ALWAYS" />
-                        <Button fx:id="btnCancelarBaja" mnemonicParsing="false" onAction="#cancelarBaja" styleClass="boton-secundario" text="Cancelar" />
-                        <Button fx:id="btnConfirmarBaja" mnemonicParsing="false" onAction="#confirmarBaja" styleClass="boton-primario" text="Confirmar baja" />
-                     </children>
-                  </HBox>
-                  <Label fx:id="lblErrorMotivoBaja" managed="false" styleClass="mensaje-error" text="Escriba el motivo de la baja." visible="false" wrapText="true" />
+                  <Label styleClass="etiqueta-campo" text="Fecha de la baja" />
+                  <Label styleClass="etiqueta-campo" text="Motivo de la baja" GridPane.columnIndex="1" />
+                  <DatePicker fx:id="dpFechaBaja" maxWidth="1.7976931348623157E308" promptText="dd/mm/aaaa" GridPane.rowIndex="1" />
+                  <TextField fx:id="txtMotivoBaja" onAction="#confirmarBaja" promptText="Obligatorio" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                  <Button fx:id="btnCancelarBaja" mnemonicParsing="false" onAction="#cancelarBaja" styleClass="boton-secundario" text="Cancelar" GridPane.columnIndex="2" GridPane.rowIndex="1" />
+                  <Button fx:id="btnConfirmarBaja" mnemonicParsing="false" onAction="#confirmarBaja" styleClass="boton-primario" text="Confirmar baja" GridPane.columnIndex="3" GridPane.rowIndex="1" />
+                  <Label fx:id="lblErrorFechaBaja" managed="false" styleClass="mensaje-error" text="Indique la fecha de la baja." visible="false" wrapText="true" GridPane.rowIndex="2" />
+                  <Label fx:id="lblErrorMotivoBaja" managed="false" styleClass="mensaje-error" text="Escriba el motivo de la baja." visible="false" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="2" />
                </children>
-            </VBox>
+            </GridPane>
             <HBox alignment="CENTER_LEFT" spacing="8.0">
                <children>
                   <Button fx:id="btnCarnetPdf" disable="true" mnemonicParsing="false" onAction="#generarCarnetPdf" styleClass="boton-secundario" text="Carnet PDF" />
                   <Button fx:id="btnDarBaja" mnemonicParsing="false" onAction="#darDeBaja" styleClass="boton-secundario" text="Dar de baja" />
+                  <Button fx:id="btnReactivar" managed="false" mnemonicParsing="false" onAction="#reactivar" styleClass="boton-secundario" text="Reactivar" visible="false" />
                   <Region HBox.hgrow="ALWAYS" />
+                  <Label fx:id="lblResultado" styleClass="texto-secundario" />
+
                   <Button fx:id="btnGuardar" defaultButton="true" mnemonicParsing="false" onAction="#guardarDonante" styleClass="boton-primario" text="Guardar" />
                </children>
             </HBox>
