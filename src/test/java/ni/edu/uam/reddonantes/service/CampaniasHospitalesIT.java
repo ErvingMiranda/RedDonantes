@@ -95,7 +95,8 @@ class CampaniasHospitalesIT {
         assertEquals(0, new BigDecimal("-86.251389").compareTo(releida.getLongitud()));
     }
 
-    // Un departamento borrado o manipulado se rechaza antes de llegar a fk_campania_departamento.
+    // Un departamento que no existe lo rechaza PostgreSQL con fk_campania_departamento (o fk_hospital_departamento),
+    // y el servicio traduce esa violación al mensaje para el operador sin guardar nada.
     @Test
     @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
     void rechazaUnDepartamentoQueNoExiste() throws ReflectiveOperationException {
