@@ -38,6 +38,7 @@ import ni.edu.uam.reddonantes.service.DonanteInvalidoException;
 import ni.edu.uam.reddonantes.service.DonanteService;
 import ni.edu.uam.reddonantes.service.FichaDonante;
 import ni.edu.uam.reddonantes.service.ServicioException;
+import ni.edu.uam.reddonantes.ui.BotonPredeterminado;
 import ni.edu.uam.reddonantes.ui.CeldaBotonCombo;
 import ni.edu.uam.reddonantes.ui.CeldaEtiqueta;
 import ni.edu.uam.reddonantes.ui.Etiqueta;
@@ -224,7 +225,7 @@ public class DonantesController {
         registrarCampo(CampoDonante.MOTIVO_BAJA, txtMotivoBaja, lblErrorMotivoBaja);
 
         // Enter guarda solo con el foco en la ficha, para que no se dispare desde los filtros ni la tabla.
-        btnGuardar.defaultButtonProperty().bind(boxFicha.focusWithinProperty());
+        BotonPredeterminado.soloDentroDe(btnGuardar, boxFicha);
     }
 
     private void cargarDatos() {
