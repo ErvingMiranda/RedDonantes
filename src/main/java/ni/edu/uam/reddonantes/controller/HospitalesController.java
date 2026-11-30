@@ -18,9 +18,12 @@ import javafx.scene.layout.VBox;
 import ni.edu.uam.reddonantes.dao.DepartamentoDAO;
 import ni.edu.uam.reddonantes.model.Departamento;
 import ni.edu.uam.reddonantes.model.Hospital;
+import ni.edu.uam.reddonantes.service.ConflictoException;
 import ni.edu.uam.reddonantes.service.HospitalService;
 import ni.edu.uam.reddonantes.service.NombreDuplicadoException;
+import ni.edu.uam.reddonantes.service.ServicioException;
 import ni.edu.uam.reddonantes.service.ValidacionException;
+import ni.edu.uam.reddonantes.ui.BotonPredeterminado;
 import ni.edu.uam.reddonantes.ui.CeldaBotonCombo;
 import ni.edu.uam.reddonantes.ui.CeldaEtiqueta;
 import ni.edu.uam.reddonantes.ui.Etiqueta;
@@ -78,7 +81,7 @@ public class HospitalesController {
         });
 
         // Enter guarda solo con el foco en la ficha, no desde la tabla.
-        btnGuardar.defaultButtonProperty().bind(boxFicha.focusWithinProperty());
+        BotonPredeterminado.soloDentroDe(btnGuardar, boxFicha);
 
         mostrarEnFicha(null);
         cargarDatos();
@@ -100,9 +103,7 @@ public class HospitalesController {
                 },
                 error -> {
                     mostrarCarga(false);
-                    REGISTRO.log(System.Logger.Level.ERROR, "No se pudieron cargar los hospitales", error);
-                    mostrarDesconexion("No se pudieron cargar los hospitales. Revise la conexión con la base de datos "
-                            + "e intente de nuevo.");
+                    mostrarFallo(error, "");
                 });
     }
 
@@ -160,12 +161,27 @@ public class HospitalesController {
         mostrarGuardando(false);
         if (error instanceof NombreDuplicadoException) {
             marcarError(txtNombre, lblErrorNombre, error.getMessage());
-        } else if (error instanceof ValidacionException) {
+        } else {
+            mostrarFallo(error, " La ficha conserva lo escrito: pulse «Reintentar», revise la lista y vuelva a guardar.");
+        }
+    }
+
+    // Mismo criterio que Donantes: sin conexión, aviso con «Reintentar»; si el hospital ya no existe, se recarga
+    // la lista; los demás rechazos, como aviso de error. Lo inesperado se registra con su causa.
+    private void mostrarFallo(Throwable error, String siSinConexion) {
+        if (error instanceof ValidacionException) {
+            mostrarError(error.getMessage());
+        } else if (error instanceof ConflictoException) {
+            mostrarError(error.getMessage() + " Se muestran los datos actuales.");
+            mostrarEnFicha(null);
+            cargarDatos();
+        } else if (error instanceof ServicioException servicio && servicio.isSinConexion()) {
+            mostrarDesconexion(servicio.getMessage() + siSinConexion);
+        } else if (error instanceof ServicioException) {
             mostrarError(error.getMessage());
         } else {
-            REGISTRO.log(System.Logger.Level.ERROR, "No se pudo guardar el hospital", error);
-            mostrarDesconexion("No se pudo guardar el hospital por un problema con la base de datos. La ficha "
-                    + "conserva sus datos: pulse Reintentar, revise la lista y vuelva a guardar.");
+            REGISTRO.log(System.Logger.Level.ERROR, "Error inesperado en Hospitales", error);
+            mostrarError("Ocurrió un error inesperado. Intente de nuevo; si el problema sigue, avise al equipo.");
         }
     }
 
