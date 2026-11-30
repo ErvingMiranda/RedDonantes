@@ -19,11 +19,12 @@ Todos los datos son ficticios. La entrega no consulta servicios externos: la bú
 | `service/ValidacionException.java`, `service/NombreDuplicadoException.java` | Rechazos con un mensaje para el operador; el segundo permite marcar el campo del nombre. |
 | `service/ErrorBaseDatos.java` (de C1) | Gana `traducir(error)`: los errores que no dependen del módulo (configuración, conexión, permisos, tiempos). Ver [Reconciliación con C1](#reconciliación-con-c1). |
 | `service/DonanteService.java` (de C1) | Su `traducir` conserva los casos de donantes y delega el resto en `ErrorBaseDatos.traducir`. Mismos mensajes y mismo comportamiento. |
-| `controller/TareaSegundoPlano.java` | Ejecuta una operación lenta en un `Task` y devuelve el resultado o el error al hilo de JavaFX. |
+| `controller/TareaSegundoPlano.java` | Ejecuta una operación lenta en un `Task` y devuelve el resultado, el error o la cancelación al hilo de JavaFX. |
 | `controller/CampaniasController.java`, `controller/HospitalesController.java` | Muestran los datos persistidos en lugar de las muestras de B. Usan `BotonPredeterminado` de C1 para Enter y el mismo criterio de avisos que Donantes. |
 | `campanias-view.fxml`, `hospitales-view.fxml` | Solo `minWidth="-Infinity"` en `btnReintentar`, para que no se recorte junto a un aviso largo. Mismos `fx:id`, eventos y estilos. |
 | `META-INF/persistence.xml` | Registra `Campania` y `Hospital` junto a las entidades de C1. |
-| `test/.../service/CampaniaServiceTest.java`, `HospitalServiceTest.java` | 25 pruebas JUnit de reglas y traducción de errores, sin base de datos. |
+| `test/.../service/CampaniaServiceTest.java`, `HospitalServiceTest.java` | 28 pruebas JUnit de reglas y traducción de errores, sin base de datos. |
+| `test/.../controller/CampaniasControllerTest.java`, `HospitalesControllerTest.java`, `PruebasFx.java` | 12 pruebas de las vistas con un servicio falso: borrador al filtrar y consultas que terminan desordenadas. Se omiten si no hay entorno gráfico. |
 | `test/.../service/CampaniasHospitalesIT.java` | 7 pruebas de integración: 1 de lectura con `BD_URL`; 6 de escritura que solo corren si `BD_URL` es local. |
 | `docs/evidencias/C2-*` | Capturas de la aplicación conectada a la base y salidas exactas de las pruebas (`C2-BD.txt`, `C2-MANUAL.txt`). |
 
@@ -37,7 +38,9 @@ Vista (FXML) ─► Controlador ─► TareaSegundoPlano (Task) ─► Servicio 
                    └──── resultado o error en el hilo FX ─────┘
 ```
 
-- **Carga.** Al abrir la vista, un `Task` trae el catálogo de departamentos (solo la primera vez) y la lista. Mientras tanto se ve `pgrCarga`.
+- **Carga.** Al abrir la vista, un `Task` trae el catálogo de departamentos (solo la primera vez) y la lista.
+- **Tareas simultáneas.** Igual que Donantes: `tareasEnCurso` cuenta cargas y guardados pendientes, y `pgrCarga` se ve mientras quede alguno. Cada carga recibe un número (`ultimaConsulta`); solo la más reciente llena la tabla o muestra su error. Una respuesta antigua que llega tarde se descarta.
+- **Filtros y ficha.** Recargar o filtrar la tabla pasa por `sinTocarLaFicha` (Campañas) o `mostrarHospitales`, que cambian las filas con `actualizandoTabla` activo y vuelven a marcar el registro de la ficha si está visible. Un borrador se conserva aunque el filtro oculte su campaña, «Limpiar» no lo convierte en una ficha nueva, y guardar actualiza el mismo id. Solo un clic en otra fila carga otro registro.
 - **Guardado.** El controlador valida lo que escribió el operador y arma un objeto nuevo con la ficha. El servicio recorta espacios, aplica las reglas y llama al DAO. Al terminar, la ficha muestra lo guardado y la tabla se recarga desde la base.
 - **Transacción.** `DAOBase.ejecutar` abre un `EntityManager` y una transacción por operación, hace `rollback()` si algo falla y cierra el `EntityManager` en `finally`. Un alta hace `persist` y `flush`, para que un rechazo de la base salga dentro de la operación. Una edición bloquea la fila con `PESSIMISTIC_WRITE`, aplica los cambios sobre la entidad gestionada (el id no cambia) y lanza `ConflictoException` si el registro ya no existe.
 - **Errores.** Igual que en Donantes:
@@ -61,7 +64,7 @@ Vista (FXML) ─► Controlador ─► TareaSegundoPlano (Task) ─► Servicio 
 | Latitud y longitud juntas y en rango, o ninguna | `CampaniaService` | `ck_campania_coordenadas` (V004) |
 | Departamento existente | Traducción de `fk_campania_departamento` y `fk_hospital_departamento` en cada servicio | Las FK |
 | Nombre de hospital único, sin distinguir mayúsculas | `HospitalService` + `HospitalDAO.existeNombre` | `uq_hospital_nombre` (distingue mayúsculas) |
-| Teléfono opcional de hasta 20 caracteres; vacío se guarda como NULL | `HospitalService` | `varchar(20)` |
+| Teléfono opcional de hasta 20 caracteres, solo con cifras, espacios, guiones, + y paréntesis (la regla de Donantes, en `Textos.esTelefonoValido`); vacío se guarda como NULL | `HospitalService` | `varchar(20)` (sin CHECK de formato) |
 | Un hospital no se borra: se desactiva | `Hospital.activo` | La cuenta de aplicación no tiene `DELETE` (V002); `fk_solicitud_hospital` es `RESTRICT` |
 
 El controlador repite dos reglas (fechas y meta) para marcar el campo exacto al mismo tiempo que los demás errores. El servicio es la regla que vale para cualquier llamador, y el esquema la última barrera.
@@ -91,10 +94,12 @@ Se mantiene aparte: `TareaSegundoPlano` (C2) y el método privado `ejecutarEnSeg
 1. **El filtro de campañas trabaja sobre la lista cargada**, como en B: responde al escribir sin una consulta por tecla. Con pocas campañas basta; si crecieran mucho, se pasaría a una consulta parametrizada al pulsar Enter.
 2. **Duplicados en dos pasos.** Una consulta parametrizada avisa antes de guardar, incluso si solo cambian las mayúsculas. Si otro equipo guarda el mismo nombre entre la consulta y el guardado, lo detiene `uq_hospital_nombre` y el servicio da el mismo mensaje.
 3. **Edición con el mismo id.** El controlador arma un objeto nuevo con el id de la ficha, así la fila de la tabla no cambia si el guardado falla. El servicio copia sus datos sobre la entidad bloqueada.
-4. **Recargar sin perder la ficha.** Al recargar la tabla, la selección se vuelve a marcar sin tocar la ficha. El catálogo de departamentos se carga una sola vez por vista: volver a llenar el `ComboBox` borraba el departamento elegido y el siguiente guardado fallaba (encontrado en la prueba con base de datos).
+4. **Recargar o filtrar sin perder la ficha.** Al recargar o filtrar la tabla, la selección se vuelve a marcar sin tocar la ficha (antes, filtrar descartaba el borrador; observación de André). El catálogo de departamentos se carga una sola vez por vista: volver a llenar el `ComboBox` borraba el departamento elegido y el siguiente guardado fallaba (encontrado en la prueba con base de datos).
 5. **Sin datos simulados.** Se quitaron las localidades y los feriados de muestra de B, que podían parecer respuestas reales. «Buscar» avisa que el servicio no está disponible y activa la edición manual.
 6. **Ediciones simultáneas.** El bloqueo de fila hace que dos guardados de la misma campaña u hospital se ejecuten uno detrás de otro, y el segundo sobrescribe al primero. El esquema no tiene una columna de versión para detectar el conflicto como en Donantes. Para catálogos de este tamaño se acepta; si hiciera falta, la solución sería una migración nueva con `version` y `@Version`.
 7. **Sin reglas entre estados.** Se puede elegir cualquiera de los cuatro estados en cualquier momento, porque el esquema los marca como supuesto y no hay transiciones acordadas.
+8. **Concurrencia local a cada vista.** Campañas y Hospitales copian el contador de tareas y el número de consulta de Donantes en lugar de unificar `TareaSegundoPlano` con `DonantesController`. La unificación queda como propuesta para otra ronda.
+9. **Largo de los textos al escribir.** La observación de limitar el largo mientras se escribe (`limitarLargo`) queda pospuesta. Los servicios rechazan al guardar los textos más largos que su columna.
 
 ## Contrato para la entrega D
 
@@ -120,7 +125,17 @@ Lo que D no necesita tocar: entidades, DAO, `CampaniaService` ni el FXML.
 
 ## Qué se verificó y qué no
 
-Probado el 30 nov 2026 sobre el código de esta rama con C1 integrado, en Windows 11 con Java 21.0.13.1 (Microsoft) y JavaFX 21.0.6. Detalle en `docs/PRUEBAS.md` (C2-UNITARIAS, C2-BD, C2-MANUAL y C2-RECONEXIÓN).
+Probado el 30 nov 2026 sobre el código de esta rama con C1 integrado, en Windows 11 con Java 21.0.13.1 (Microsoft) y JavaFX 21.0.6. Detalle en `docs/PRUEBAS.md` (C2-UNITARIAS, C2-BD, C2-MANUAL, C2-RECONEXIÓN y C2-ESTABILIZACIÓN).
+
+Estabilización tras la revisión de André (C2-ESTABILIZACIÓN), sobre el código final:
+
+- Las 12 pruebas nuevas de las vistas y las 3 del teléfono se escribieron antes de corregir: 9 fallaron por los defectos que cubren.
+- Con las correcciones:
+  - `.\mvnw.cmd clean verify` sin conexión: 71/71.
+  - Contra la base desechable: 94/94.
+  - Recorrido con `Launcher` y entrada nativa (borrador al filtrar y teléfono): 7/7.
+
+Las cifras siguientes son de la ronda anterior, antes de la estabilización:
 
 - `.\mvnw.cmd clean verify` sin conexión: 56 pruebas, 0 fallos.
 - Contra PostgreSQL 17.12 en Docker, recreado con V001–V004, `crear_cuenta_app.sql` y S001, con `verify-full` y una CA local:

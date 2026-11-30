@@ -506,3 +506,53 @@ Las pruebas de escritura de `CampaniasHospitalesIT` solo corren si `BD_URL` apun
 | Autor | Erving Miranda (comprobación manual) |
 | Evidencia | — (sin capturas) |
 | Observaciones | El asistente no comprobó este caso ni tomó capturas: no se leyó la configuración de IntelliJ para no exponer las credenciales, y la ventana de Java no se pudo registrar en su control del escritorio. Las capturas `C2-*.png` de este registro son de la base desechable (C2-MANUAL), no de Supabase. Sigue pendiente ejecutar `CampaniasHospitalesIT` con la conexión de Supabase (solo hace la prueba de lectura). |
+
+## C2-ESTABILIZACIÓN · Borrador al filtrar, consultas concurrentes y teléfono (observaciones de André)
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Corregir y fijar con pruebas tres defectos señalados en la revisión del PR #5: el filtro de Campañas descartaba el borrador de la ficha; en Campañas y Hospitales una consulta antigua podía reemplazar a una reciente y el indicador de carga se apagaba con tareas pendientes; el teléfono de un hospital aceptaba letras. |
+| Datos | Pruebas de vista: un servicio falso, sin base, cuyas consultas responde cada prueba en el orden que elige. Integración y recorrido: la base desechable de C2-BD (`reddonantes-c2-prueba`), sin escribir en Supabase. |
+| Pasos | 1) Escribir las regresiones y ejecutarlas sobre el código sin corregir. 2) Corregir. 3) `.\mvnw.cmd clean verify` sin conexión. 4) `clean verify -Dtest=*IT,*Test` contra la base desechable. 5) Recorrido con `Launcher` y entrada nativa (`javafx.scene.robot.Robot`). |
+| Esperado | Antes de corregir, las regresiones fallan por los defectos; después, todo en verde y sin errores en segundo plano. |
+| Obtenido | Antes: 71 pruebas, 9 fallos, cada uno en el defecto que cubre. Después: 71/71 sin conexión; 94/94 contra la base desechable (C2, C1 y A); recorrido 7/7. Ningún «Error inesperado» ni excepción de hilo en la salida. |
+| Resultado | Pasa |
+| Fecha | 2026-11-30 (UTC−6) |
+| Entorno | Windows 11, Java 21.0.13.1 (Microsoft), JavaFX 21.0.6, Docker con PostgreSQL 17.12. |
+| Autor | Erving Miranda |
+| Evidencia | [`evidencias/C2-ESTABILIZACION.txt`](evidencias/C2-ESTABILIZACION.txt), [borrador](evidencias/C2-campanias-borrador-filtro.png), [teléfono](evidencias/C2-hospitales-telefono-invalido.png) |
+
+Regresiones nuevas (las que dicen «fallaba» fallaron sobre el código anterior; las demás ya pasaban y quedan como protección):
+
+| Prueba | Qué detecta | Antes de corregir |
+|---|---|---|
+| `CampaniasControllerTest.filtrarConservaElBorradorDeUnaCampaniaQueSigueVisible` | Filtrar con la campaña aún visible recargaba sus valores sobre el borrador | Fallaba |
+| `…unaCampaniaOcultaPorElFiltroConservaSuBorradorYVuelveASeleccionarse` | Ocultarla por el filtro vaciaba la ficha; al volver debe seleccionarse sin recargar | Fallaba |
+| `…limpiarLosFiltrosNoConvierteLaFichaEnUnaCampaniaNueva` | «Limpiar» dejaba la ficha como «Nueva campaña» | Fallaba |
+| `…guardarDespuesDeFiltrarActualizaLaMismaCampania` | Guardar tras filtrar debe enviar el mismo id (1), no insertar otra | Fallaba (la ficha se había vaciado) |
+| `…unaCampaniaNuevaSigueSiendoNuevaAlFiltrar` | Una ficha nueva no debe tomar una selección al filtrar | Pasaba |
+| `…seleccionarOtraCampaniaMuestraSusDatos` | La selección explícita sigue cargando la otra campaña | Pasaba |
+| `CampaniasControllerTest` y `HospitalesControllerTest` `.unaConsultaAntiguaNoReemplazaLaMasRecienteYElIndicadorEsperaATodas` | Dos consultas terminan al revés: el indicador debe seguir con una pendiente y la antigua no debe reemplazar a la reciente | Fallaba en las dos vistas |
+| `….elErrorDeUnaConsultaAntiguaNoContradiceLaActual` | El error de una consulta antigua no debe avisar de desconexión sobre datos ya actualizados | Fallaba en las dos vistas |
+| `….seRecuperaDespuesDeUnFallo` | Tras un fallo, «Reintentar» recarga y apaga el indicador | Pasaba en las dos vistas |
+| `HospitalServiceTest.rechazaTelefonosConCaracteresNoAdmitidos` | `abc`, `ext.`, `_` y `/` se rechazan | Fallaba |
+| `HospitalServiceTest.aceptaTelefonosConLosSeparadoresAdmitidos` y `unTelefonoLargoConCaracteresValidosSigueRechazandosePorSuLargo` | Separadores admitidos y el límite de 20 caracteres | Pasaban |
+
+Recorrido con `Launcher` (aplicación real, entrada nativa, base desechable):
+
+| Caso | Acción | Esperado | Obtenido |
+|---|---|---|---|
+| B1 | Seleccionar la primera campaña, cambiar el nombre y escribir «zzz» en el filtro | La campaña queda oculta y la ficha conserva el borrador como «Editar campaña» | Igual |
+| B2 | Borrar el filtro | Vuelve a verse seleccionada, con el borrador intacto | Igual |
+| B3 | Estado «Cancelada» y «Limpiar» | La ficha sigue siendo «Editar campaña» con el borrador | Igual ([captura](evidencias/C2-campanias-borrador-filtro.png)) |
+| B4 | Filtrar hasta ocultarla y Guardar | Se actualiza la misma campaña (id 5), sin filas nuevas | Igual; en PostgreSQL, la campaña 5 tiene el nombre del borrador y es la única fila con ese nombre |
+| B5 | «+ Nueva campaña», escribir el nombre, filtrar y «Limpiar» | Sigue «Nueva campaña», sin selección | Igual |
+| T1 | Hospital nuevo con teléfono «abc» y Guardar | «El teléfono solo admite números, espacios, guiones, + o paréntesis.», sin fila nueva | Igual ([captura](evidencias/C2-hospitales-telefono-invalido.png)) |
+| T2 | Teléfono «2200-0188» y Guardar | Se guarda | Igual |
+
+Observaciones:
+
+- Las pruebas de vista ponen el FXML en una escena con su CSS: sin escena, el `ComboBox` no tiene skin y no dispara `onAction` (lo hace `ComboBoxListViewSkin` en JavaFX 21). Si no hay entorno gráfico, se omiten en lugar de fallar; en este equipo se ejecutaron todas.
+- La regla del teléfono es la de Donantes, ahora en `Textos.esTelefonoValido`. `DonanteServiceTest` (24) pasa sin cambios.
+- No se aplicó la observación de limitar el largo mientras se escribe (`limitarLargo`): queda pospuesta. Los servicios siguen rechazando los textos más largos que su columna.
+- **Pendiente:** Scene Builder de `campanias-view.fxml` y `hospitales-view.fxml`, y la revisión visual de André con ratón y teclado. Este recorrido lo hizo el `Robot` de JavaFX, no una persona.
