@@ -36,7 +36,6 @@ public class DonanteService {
     // Mismos formatos que las restricciones CHECK de la tabla donante (V001).
     private static final Pattern FORMATO_CEDULA = Pattern.compile("[0-9]{3}-[0-9]{6}-[0-9]{4}[A-Z]");
     private static final Pattern FORMATO_CORREO = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
-    private static final Pattern FORMATO_TELEFONO = Pattern.compile("[0-9+() -]+");
     private static final LocalDate NACIMIENTO_MINIMO = LocalDate.of(1900, 1, 1);
     private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -169,7 +168,7 @@ public class DonanteService {
         }
 
         String telefono = datos.telefono();
-        if (telefono != null && !FORMATO_TELEFONO.matcher(telefono).matches()) {
+        if (telefono != null && !Textos.esTelefonoValido(telefono)) {
             errores.put(TELEFONO, "Use solo números, espacios, guiones, + o paréntesis.");
         } else if (telefono != null && telefono.length() > 20) {
             errores.put(TELEFONO, "Use como máximo 20 caracteres.");

@@ -1,9 +1,18 @@
 package ni.edu.uam.reddonantes.service;
 
+import java.util.regex.Pattern;
+
 // Reglas de texto comunes a los servicios: espacios sobrantes, obligatorios y largo máximo de la columna.
 final class Textos {
 
+    // Caracteres que admite un teléfono de donante o de hospital: cifras, espacios, guiones, + y paréntesis.
+    private static final Pattern FORMATO_TELEFONO = Pattern.compile("[0-9+() -]+");
+
     private Textos() {
+    }
+
+    static boolean esTelefonoValido(String telefono) {
+        return FORMATO_TELEFONO.matcher(telefono).matches();
     }
 
     // Quita los espacios de los extremos; un texto vacío queda como null para guardarse como NULL.

@@ -66,6 +66,35 @@ class HospitalServiceTest {
         assertEquals("El teléfono no puede pasar de 20 caracteres.", mensajeDeError(hospital));
     }
 
+    // Mismos caracteres que admite el teléfono de un donante.
+    @Test
+    void aceptaTelefonosConLosSeparadoresAdmitidos() {
+        for (String telefono : new String[]{"2200-0177", "+505 2200 0177", "(505) 2200-0177", "22000177"}) {
+            Hospital hospital = hospitalValido();
+            hospital.setTelefono(telefono);
+            HospitalService.normalizar(hospital);
+            assertDoesNotThrow(() -> HospitalService.validar(hospital), telefono);
+        }
+    }
+
+    @Test
+    void rechazaTelefonosConCaracteresNoAdmitidos() {
+        for (String telefono : new String[]{"abc", "2200-0177 ext. 5", "2200_0177", "2200/0177"}) {
+            Hospital hospital = hospitalValido();
+            hospital.setTelefono(telefono);
+            HospitalService.normalizar(hospital);
+            assertEquals("El teléfono solo admite números, espacios, guiones, + o paréntesis.",
+                    mensajeDeError(hospital), telefono);
+        }
+    }
+
+    @Test
+    void unTelefonoLargoConCaracteresValidosSigueRechazandosePorSuLargo() {
+        Hospital hospital = hospitalValido();
+        hospital.setTelefono("+505 (2200) 0177-0000");
+        assertEquals("El teléfono no puede pasar de 20 caracteres.", mensajeDeError(hospital));
+    }
+
     @Test
     void reconoceElNombreDuplicadoAunqueLlegueEnvuelto() {
         ConstraintViolationException violacion = violacion("23505", "uq_hospital_nombre");

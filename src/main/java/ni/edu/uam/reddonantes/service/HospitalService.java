@@ -51,7 +51,11 @@ public class HospitalService {
         if (hospital.getDepartamento() == null) {
             throw new ValidacionException("Elija el departamento.");
         }
-        Textos.limitar(hospital.getTelefono(), 20, "El teléfono");
+        String telefono = hospital.getTelefono();
+        if (telefono != null && !Textos.esTelefonoValido(telefono)) {
+            throw new ValidacionException("El teléfono solo admite números, espacios, guiones, + o paréntesis.");
+        }
+        Textos.limitar(telefono, 20, "El teléfono");
     }
 
     // Otro equipo pudo guardar el mismo nombre entre la consulta previa y el guardado: lo detiene
