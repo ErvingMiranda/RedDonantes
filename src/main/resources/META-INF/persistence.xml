@@ -8,10 +8,11 @@
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
 
         <!--
-            Cada entrega añade aquí su entidad al crearla (C1, C2, E, F2):
-            Donante, Campania, Hospital, Donacion, UnidadSanguinea, Solicitud.
+            Cada entrega añade aquí su entidad al crearla (C2, E, F2):
+            Campania, Hospital, Donacion, UnidadSanguinea, Solicitud.
         -->
         <class>ni.edu.uam.reddonantes.model.Departamento</class>
+        <class>ni.edu.uam.reddonantes.model.Donante</class>
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
 
         <properties>
