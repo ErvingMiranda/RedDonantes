@@ -1,0 +1,56 @@
+RedDonantes · Entrega C2 · Estabilización del PR #5 (observaciones de André)
+Fecha: 2026-11-30 (UTC-6). Autor: Erving Miranda. Windows 11, Java 21.0.13.1 (Microsoft), JavaFX 21.0.6.
+Base para las pruebas que escriben: contenedor Docker reddonantes-c2-prueba (PostgreSQL 17.12, 127.0.0.1:55433,
+verify-full con CA local). No se escribió en Supabase. Este archivo no contiene credenciales.
+
+== 1. Antes de corregir: las regresiones nuevas reproducen los defectos (.\mvnw.cmd clean verify, sin conexión)
+[ERROR]   CampaniasControllerTest.elErrorDeUnaConsultaAntiguaNoContradiceLaActual:171 El fallo antiguo no debe avisar de una desconexión ==> expected: <false> but was: <true>
+[ERROR]   CampaniasControllerTest.filtrarConservaElBorradorDeUnaCampaniaQueSigueVisible:63 expected: <Borrador sin guardar> but was: <Jornada en Managua>
+[ERROR]   CampaniasControllerTest.guardarDespuesDeFiltrarActualizaLaMismaCampania:124 No se cumplió a tiempo: que se guarde la campaña
+[ERROR]   CampaniasControllerTest.limpiarLosFiltrosNoConvierteLaFichaEnUnaCampaniaNueva:94 expected: <Editar campaña> but was: <Nueva campaña>
+[ERROR]   CampaniasControllerTest.unaCampaniaOcultaPorElFiltroConservaSuBorradorYVuelveASeleccionarse:75 expected: <Borrador sin guardar> but was: <>
+[ERROR]   CampaniasControllerTest.unaConsultaAntiguaNoReemplazaLaMasRecienteYElIndicadorEsperaATodas:152 Queda una consulta pendiente: el indicador debe seguir visible ==> expected: <true> but was: <false>
+[ERROR]   HospitalesControllerTest.elErrorDeUnaConsultaAntiguaNoContradiceLaActual:71 El fallo antiguo no debe avisar de una desconexión ==> expected: <false> but was: <true>
+[ERROR]   HospitalesControllerTest.unaConsultaAntiguaNoReemplazaLaMasRecienteYElIndicadorEsperaATodas:52 Queda una consulta pendiente: el indicador debe seguir visible ==> expected: <true> but was: <false>
+[ERROR]   HospitalServiceTest.rechazaTelefonosConCaracteresNoAdmitidos:87->mensajeDeError:141 Expected ni.edu.uam.reddonantes.service.ValidacionException to be thrown, but nothing was thrown.
+[ERROR] Tests run: 71, Failures: 9, Errors: 0, Skipped: 0
+
+== 2. Después de corregir: .\mvnw.cmd clean verify, sin conexión
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.125 s -- in ni.edu.uam.reddonantes.controller.CampaniasControllerTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.178 s -- in ni.edu.uam.reddonantes.controller.HospitalesControllerTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.116 s -- in ni.edu.uam.reddonantes.dao.JPAUtilTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.101 s -- in ni.edu.uam.reddonantes.service.CampaniaServiceTest
+[INFO] Tests run: 24, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.118 s -- in ni.edu.uam.reddonantes.service.DonanteServiceTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.019 s -- in ni.edu.uam.reddonantes.service.HospitalServiceTest
+[INFO] Tests run: 71, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+== 3. Después de corregir: .\mvnw.cmd clean verify -Dtest=*IT,*Test contra la base desechable
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.749 s -- in ni.edu.uam.reddonantes.controller.CampaniasControllerTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.213 s -- in ni.edu.uam.reddonantes.controller.HospitalesControllerTest
+Conectado como rd_prueba a PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.075 s -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.603 s -- in ni.edu.uam.reddonantes.dao.DonanteDAOIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.099 s -- in ni.edu.uam.reddonantes.dao.JPAUtilTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.048 s -- in ni.edu.uam.reddonantes.service.CampaniaServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.573 s -- in ni.edu.uam.reddonantes.service.CampaniasHospitalesIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.411 s -- in ni.edu.uam.reddonantes.service.DonantesConflictoIT
+[INFO] Tests run: 24, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.069 s -- in ni.edu.uam.reddonantes.service.DonanteServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.377 s -- in ni.edu.uam.reddonantes.service.DonantesT01IT
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.019 s -- in ni.edu.uam.reddonantes.service.HospitalServiceTest
+[INFO] Tests run: 94, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+== 4. Aplicación arrancada con Launcher.main() contra la base desechable, con entrada nativa (javafx.scene.robot.Robot)
+Ventana: RedDonantes · Inicio, escena 1200.0x700.0
+== Campañas: borrador al filtrar (aplicación real, entrada nativa)
+  OK    B1 · la campaña queda oculta por el filtro y la ficha conserva el borrador
+  OK    B2 · al borrar el filtro vuelve a verse seleccionada, con el borrador intacto
+  OK    B3 · «Limpiar» no convierte la ficha en una campaña nueva
+  OK    B4 · guardar con la campaña oculta actualiza la misma (id 5), sin filas nuevas
+  OK    B5 · una ficha nueva sigue nueva tras filtrar y limpiar
+== Hospitales: caracteres del teléfono
+  OK    T1 · «abc» se rechaza con «El teléfono solo admite números, espacios, guiones, + o paréntesis.» y sin fila nueva
+  OK    T2 · con «2200-0188» se guarda y desaparece el aviso
+TODO OK
+Comprobación en PostgreSQL tras B4: la campaña 5 tiene el nombre del borrador y es la única fila con ese nombre.

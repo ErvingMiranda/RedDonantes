@@ -30,7 +30,7 @@
       <HBox fx:id="boxDesconexion" alignment="CENTER_LEFT" managed="false" spacing="12.0" styleClass="aviso" visible="false">
          <children>
             <Label fx:id="lblDesconexion" maxWidth="1.7976931348623157E308" text="No hay conexión con la base de datos. Los datos pueden estar desactualizados." wrapText="true" HBox.hgrow="ALWAYS" />
-            <Button fx:id="btnReintentar" mnemonicParsing="false" onAction="#reintentar" styleClass="boton-secundario" text="Reintentar" />
+            <Button fx:id="btnReintentar" minWidth="-Infinity" mnemonicParsing="false" onAction="#reintentar" styleClass="boton-secundario" text="Reintentar" />
          </children>
          <padding>
             <Insets bottom="8.0" left="12.0" right="8.0" top="8.0" />

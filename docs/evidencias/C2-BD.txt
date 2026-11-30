@@ -1,0 +1,44 @@
+RedDonantes · Entrega C2 · Verificación contra PostgreSQL desechable (después de integrar C1)
+Fecha: 2026-11-30 (UTC-6). Autor: Erving Miranda. Código: feature/campanias-hospitales en 615ae3b, con origin/develop (a1b8d41) integrado.
+Entorno: contenedor Docker postgres:17 (PostgreSQL 17.12) solo en 127.0.0.1:55433, TLS con una CA local de pruebas
+(CN=localhost); Java 21.0.13.1, Hibernate 6.6.59, pgjdbc 42.7.15, JavaFX 21.0.6; Windows 11. Nunca se usó Supabase.
+Conexión: BD_URL y BD_PRUEBA_URL con sslmode=verify-full y sslrootcert=<CA local>; cuenta rd_prueba creada con
+sql/admin/crear_cuenta_app.sql (miembro de reddonantes_app). Este archivo no contiene contraseñas.
+Preparación: V001, V002, V003, V004, crear_cuenta_app.sql y S001, en ese orden; todos terminaron con código 0.
+Datos tras S001: 17 departamentos, 3 campañas, 4 hospitales, 13 donantes.
+
+== 1. Pruebas unitarias y de integración de C2, C1 y A
+Comando: .\mvnw.cmd clean verify -Dtest=*IT,*Test (con BD_URL, BD_PRUEBA_URL y sus cuentas apuntando a la base local)
+Conectado como rd_prueba a PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.901 s -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.666 s -- in ni.edu.uam.reddonantes.dao.DonanteDAOIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.101 s -- in ni.edu.uam.reddonantes.dao.JPAUtilTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.051 s -- in ni.edu.uam.reddonantes.service.CampaniaServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.617 s -- in ni.edu.uam.reddonantes.service.CampaniasHospitalesIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.552 s -- in ni.edu.uam.reddonantes.service.DonantesConflictoIT
+[INFO] Tests run: 24, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.105 s -- in ni.edu.uam.reddonantes.service.DonanteServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.422 s -- in ni.edu.uam.reddonantes.service.DonantesT01IT
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.019 s -- in ni.edu.uam.reddonantes.service.HospitalServiceTest
+[INFO] Tests run: 79, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+== 2. Contraprueba de hbm2ddl.auto=validate
+hospital.telefono renombrada a telefono_temporal solo durante la prueba y restaurada después.
+Resultado: la fábrica no se crea. Causa: Schema-validation: missing column [telefono] in table [hospital]
+
+== 3. Restricciones (psql en una transacción revertida; R1-R11 con SET ROLE rd_prueba, R12-R14 como dueño)
+caso | rol | esperado | obtenido | resultado
+R1 borrar un hospital | rd_prueba | 42501 | 42501 | OK
+R10 campaña con una sola coordenada | rd_prueba | 23514 | 23514 | OK
+R11 desactivar un hospital con solicitudes | rd_prueba | ACEPTADO | ACEPTADO | OK
+R12 borrar un hospital con solicitudes | postgres | 23503 | 23503 | OK
+R13 borrar una campaña con donaciones | postgres | 23503 | 23503 | OK
+R14 borrar un departamento en uso | postgres | 23503 | 23503 | OK
+R2 borrar una campaña | rd_prueba | 42501 | 42501 | OK
+R3 modificar el catálogo de departamentos | rd_prueba | 42501 | 42501 | OK
+R4 campaña con departamento inexistente | rd_prueba | 23503 | 23503 | OK
+R5 hospital con departamento inexistente | rd_prueba | 23503 | 23503 | OK
+R6 nombre de hospital repetido exacto | rd_prueba | 23505 | 23505 | OK
+R7 campaña con fechas invertidas | rd_prueba | 23514 | 23514 | OK
+R8 campaña con meta 0 | rd_prueba | 23514 | 23514 | OK
+R9 campaña con estado fuera de los cuatro | rd_prueba | 23514 | 23514 | OK
