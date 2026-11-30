@@ -12,6 +12,8 @@
             Donante, Campania, Hospital, Donacion, UnidadSanguinea, Solicitud.
         -->
         <class>ni.edu.uam.reddonantes.model.Departamento</class>
+        <class>ni.edu.uam.reddonantes.model.Campania</class>
+        <class>ni.edu.uam.reddonantes.model.Hospital</class>
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
 
         <properties>

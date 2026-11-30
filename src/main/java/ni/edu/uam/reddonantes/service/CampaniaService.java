@@ -1,0 +1,78 @@
+package ni.edu.uam.reddonantes.service;
+
+import ni.edu.uam.reddonantes.dao.CampaniaDAO;
+import ni.edu.uam.reddonantes.model.Campania;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+// Reglas de campaña. Repite las de los CHECK de V001 y V004 para dar un mensaje claro;
+// el esquema sigue siendo la última barrera si algo llegara sin validar.
+public class CampaniaService {
+
+    private static final BigDecimal LATITUD_MAXIMA = BigDecimal.valueOf(90);
+    private static final BigDecimal LONGITUD_MAXIMA = BigDecimal.valueOf(180);
+
+    private final CampaniaDAO campaniaDAO = new CampaniaDAO();
+
+    public List<Campania> listar() {
+        return campaniaDAO.listar();
+    }
+
+    // Guarda una campaña nueva (sin id) o editada (con id) y devuelve la versión guardada.
+    // No depende de servicios externos: el lugar puede venir de la búsqueda de localidades o escribirse a mano.
+    public Campania guardar(Campania campania) {
+        normalizar(campania);
+        validar(campania);
+        return campaniaDAO.guardar(campania);
+    }
+
+    static void normalizar(Campania campania) {
+        campania.setNombre(Textos.recortar(campania.getNombre()));
+        campania.setLugar(Textos.recortar(campania.getLugar()));
+    }
+
+    static void validar(Campania campania) {
+        Textos.exigir(campania.getNombre(), "Escriba el nombre de la campaña.");
+        Textos.limitar(campania.getNombre(), 120, "El nombre");
+        Textos.exigir(campania.getLugar(), "Escriba el lugar de la campaña.");
+        Textos.limitar(campania.getLugar(), 160, "El lugar");
+        if (campania.getDepartamento() == null) {
+            throw new ValidacionException("Elija el departamento.");
+        }
+        validarFechas(campania);
+        if (campania.getMetaUnidades() == null || campania.getMetaUnidades() <= 0) {
+            throw new ValidacionException("La meta debe ser un número entero mayor que cero.");
+        }
+        if (campania.getEstado() == null) {
+            throw new ValidacionException("Elija el estado de la campaña.");
+        }
+        validarCoordenadas(campania.getLatitud(), campania.getLongitud());
+    }
+
+    // Una campaña de un solo día es válida: fin igual al inicio (ck_campania_fechas).
+    private static void validarFechas(Campania campania) {
+        if (campania.getFechaInicio() == null) {
+            throw new ValidacionException("Elija la fecha de inicio.");
+        }
+        if (campania.getFechaFin() == null) {
+            throw new ValidacionException("Elija la fecha de fin.");
+        }
+        if (campania.getFechaFin().isBefore(campania.getFechaInicio())) {
+            throw new ValidacionException("La fecha de fin no puede ser anterior a la de inicio.");
+        }
+    }
+
+    // ck_campania_coordenadas (V004): las dos dentro de rango, o ninguna. Ninguna es el caso del lugar escrito a mano.
+    private static void validarCoordenadas(BigDecimal latitud, BigDecimal longitud) {
+        if (latitud == null && longitud == null) {
+            return;
+        }
+        if (latitud == null || longitud == null) {
+            throw new ValidacionException("La ubicación debe tener latitud y longitud, o ninguna de las dos.");
+        }
+        if (latitud.abs().compareTo(LATITUD_MAXIMA) > 0 || longitud.abs().compareTo(LONGITUD_MAXIMA) > 0) {
+            throw new ValidacionException("Las coordenadas de la ubicación están fuera de rango.");
+        }
+    }
+}
