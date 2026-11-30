@@ -21,6 +21,12 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import ni.edu.uam.reddonantes.dao.DepartamentoDAO;
+import ni.edu.uam.reddonantes.model.Campania;
+import ni.edu.uam.reddonantes.model.Departamento;
+import ni.edu.uam.reddonantes.model.EstadoCampania;
+import ni.edu.uam.reddonantes.service.CampaniaService;
+import ni.edu.uam.reddonantes.service.ValidacionException;
 import ni.edu.uam.reddonantes.ui.CeldaBotonCombo;
 import ni.edu.uam.reddonantes.ui.CeldaEtiqueta;
 import ni.edu.uam.reddonantes.ui.CeldaFecha;
@@ -28,17 +34,13 @@ import ni.edu.uam.reddonantes.ui.Etiqueta;
 import ni.edu.uam.reddonantes.ui.FormatoFecha;
 import ni.edu.uam.reddonantes.ui.VarianteEtiqueta;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
 
 public class CampaniasController {
-    private static final String PLANIFICADA = "Planificada";
-    private static final String EN_CURSO = "En curso";
-    private static final String FINALIZADA = "Finalizada";
-    private static final String CANCELADA = "Cancelada";
+    private static final System.Logger REGISTRO = System.getLogger(CampaniasController.class.getName());
+    private static final String TODOS_LOS_ESTADOS = "Todos";
 
     @FXML private ProgressIndicator pgrCarga;
     @FXML private HBox boxDesconexion;
@@ -64,7 +66,7 @@ public class CampaniasController {
     @FXML private CheckBox chkEdicionManual;
     @FXML private TextField txtLugar;
     @FXML private Label lblErrorLugar;
-    @FXML private ComboBox<String> cmbDepartamento;
+    @FXML private ComboBox<Departamento> cmbDepartamento;
     @FXML private Label lblErrorDepartamento;
     @FXML private DatePicker dpInicio;
     @FXML private Label lblErrorInicio;
@@ -75,93 +77,113 @@ public class CampaniasController {
     @FXML private Label lblFeriado;
     @FXML private TextField txtMeta;
     @FXML private Label lblErrorMeta;
-    @FXML private ComboBox<String> cmbEstado;
+    @FXML private ComboBox<EstadoCampania> cmbEstado;
     @FXML private Label lblErrorEstado;
     @FXML private Button btnGuardar;
 
+    private final CampaniaService campaniaService = new CampaniaService();
+    private final DepartamentoDAO departamentoDAO = new DepartamentoDAO();
     private final ObservableList<Campania> campanias = FXCollections.observableArrayList();
     private final FilteredList<Campania> campaniasFiltradas = new FilteredList<>(campanias);
-    private final List<Localidad> localidadesMuestra = new ArrayList<>();
-    private final Map<LocalDate, String> feriadosMuestra = new TreeMap<>();
     private Control campoConError;
+    // Id de la campaña que está en la ficha; null mientras es una nueva.
+    private Long idEnEdicion;
+    // Coordenadas de la localidad elegida en la búsqueda (entrega D). Quedan vacías si el lugar se escribe a mano.
+    private BigDecimal latitud;
+    private BigDecimal longitud;
+    // Al recargar la tabla, la selección cambia sola; esta marca evita que eso borre lo escrito en la ficha.
+    private boolean recargandoTabla;
 
     @FXML
     private void initialize() {
         tblCampanias.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
-        colNombre.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().nombre()));
+        colNombre.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().getNombre()));
         colLugar.setCellValueFactory(fila -> new SimpleStringProperty(
-                fila.getValue().lugar() + " · " + fila.getValue().departamento()));
-        colInicio.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().inicio()));
+                fila.getValue().getLugar() + " · " + fila.getValue().getDepartamento().getNombre()));
+        colInicio.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().getFechaInicio()));
         colInicio.setCellFactory(columna -> new CeldaFecha<>());
-        colEstado.setCellValueFactory(fila -> new SimpleObjectProperty<>(etiquetaEstado(fila.getValue().estado())));
+        colEstado.setCellValueFactory(fila -> new SimpleObjectProperty<>(etiquetaEstado(fila.getValue().getEstado())));
         colEstado.setCellFactory(columna -> new CeldaEtiqueta<>());
 
         SortedList<Campania> campaniasOrdenadas = new SortedList<>(campaniasFiltradas);
         campaniasOrdenadas.comparatorProperty().bind(tblCampanias.comparatorProperty());
         tblCampanias.setItems(campaniasOrdenadas);
         txtFiltroCampania.textProperty().addListener((propiedad, antes, ahora) -> aplicarFiltros());
-        tblCampanias.getSelectionModel().selectedItemProperty()
-                .addListener((propiedad, antes, campania) -> mostrarEnFicha(campania));
+        tblCampanias.getSelectionModel().selectedItemProperty().addListener((propiedad, antes, campania) -> {
+            if (!recargandoTabla) {
+                mostrarEnFicha(campania);
+            }
+        });
         lstLocalidades.getSelectionModel().selectedItemProperty()
                 .addListener((propiedad, antes, localidad) -> elegirLocalidad(localidad));
 
         cmbDepartamento.setButtonCell(new CeldaBotonCombo<>(cmbDepartamento));
         cmbEstado.setButtonCell(new CeldaBotonCombo<>(cmbEstado));
+        cmbEstado.getItems().setAll(EstadoCampania.values());
+        cmbFiltroEstado.getItems().add(TODOS_LOS_ESTADOS);
+        for (EstadoCampania estado : EstadoCampania.values()) {
+            cmbFiltroEstado.getItems().add(estado.toString());
+        }
+        cmbFiltroEstado.getSelectionModel().selectFirst();
         FormatoFecha.aplicarA(dpInicio);
         FormatoFecha.aplicarA(dpFin);
 
         // Enter guarda solo con el foco en la ficha; en el campo de localidad, Enter busca.
         btnGuardar.defaultButtonProperty().bind(boxFicha.focusWithinProperty());
 
-        cargarMuestras();
         mostrarEnFicha(null);
+        cargarDatos();
     }
 
-    private void cargarMuestras() {
-        // Catálogo de V003: los 15 departamentos y las 2 regiones autónomas.
-        cmbDepartamento.getItems().setAll("Boaco", "Carazo", "Chinandega", "Chontales", "Estelí", "Granada",
-                "Jinotega", "León", "Madriz", "Managua", "Masaya", "Matagalpa", "Nueva Segovia", "Río San Juan",
-                "Rivas", "Costa Caribe Norte", "Costa Caribe Sur");
-        cmbEstado.getItems().setAll(PLANIFICADA, EN_CURSO, FINALIZADA, CANCELADA);
-        cmbFiltroEstado.getItems().setAll("Todos", PLANIFICADA, EN_CURSO, FINALIZADA, CANCELADA);
-        cmbFiltroEstado.getSelectionModel().selectFirst();
-
-        // Localidades y feriados de muestra: simulan las respuestas de los servicios REST de la entrega D.
-        localidadesMuestra.clear();
-        localidadesMuestra.addAll(List.of(
-                new Localidad("Managua", "Managua"), new Localidad("Ciudad Sandino", "Managua"),
-                new Localidad("Tipitapa", "Managua"), new Localidad("Masaya", "Masaya"),
-                new Localidad("Nindirí", "Masaya"), new Localidad("Granada", "Granada"),
-                new Localidad("León", "León"), new Localidad("Estelí", "Estelí"),
-                new Localidad("Matagalpa", "Matagalpa"), new Localidad("Jinotepe", "Carazo")));
-        feriadosMuestra.clear();
-        feriadosMuestra.put(LocalDate.of(2026, 12, 8), "Inmaculada Concepción");
-        feriadosMuestra.put(LocalDate.of(2026, 12, 25), "Navidad");
-        feriadosMuestra.put(LocalDate.of(2027, 1, 1), "Año Nuevo");
-
-        campanias.setAll(
-                new Campania("Campaña de demostración E", "Granada", "Granada",
-                        LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 9), 60, PLANIFICADA),
-                new Campania("Campaña de demostración D", "Masaya", "Masaya",
-                        LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 6), 40, PLANIFICADA),
-                new Campania("Campaña de demostración C", "Managua", "Managua",
-                        LocalDate.of(2026, 11, 27), LocalDate.of(2026, 11, 30), 80, EN_CURSO),
-                new Campania("Campaña de demostración F", "Rivas", "Rivas",
-                        LocalDate.of(2026, 11, 15), LocalDate.of(2026, 11, 16), 25, CANCELADA),
-                new Campania("Campaña de demostración B", "León", "León",
-                        LocalDate.of(2026, 10, 20), LocalDate.of(2026, 10, 21), 35, FINALIZADA),
-                new Campania("Campaña de demostración A", "Estelí", "Estelí",
-                        LocalDate.of(2026, 8, 14), LocalDate.of(2026, 8, 15), 30, FINALIZADA));
+    private void cargarDatos() {
+        // El catálogo de departamentos no cambia (V003, solo lectura): se carga una vez. Volver a llenar el combo
+        // borraría el departamento ya elegido en la ficha.
+        boolean cargarCatalogo = cmbDepartamento.getItems().isEmpty();
+        mostrarCarga(true);
+        TareaSegundoPlano.ejecutar(
+                () -> new DatosVista(cargarCatalogo ? departamentoDAO.listar() : List.of(), campaniaService.listar()),
+                datos -> {
+                    mostrarCarga(false);
+                    if (cargarCatalogo) {
+                        cmbDepartamento.getItems().setAll(datos.departamentos());
+                    }
+                    mostrarCampanias(datos.campanias());
+                },
+                error -> {
+                    mostrarCarga(false);
+                    REGISTRO.log(System.Logger.Level.ERROR, "No se pudieron cargar las campañas", error);
+                    mostrarDesconexion("No se pudieron cargar las campañas. Revise la conexión con la base de datos "
+                            + "e intente de nuevo.");
+                });
     }
 
+    private void mostrarCampanias(List<Campania> lista) {
+        recargandoTabla = true;
+        try {
+            if (lista.isEmpty()) {
+                mostrarVacio();
+                return;
+            }
+            campanias.setAll(lista);
+            lista.stream()
+                    .filter(campania -> campania.getId().equals(idEnEdicion))
+                    .findFirst()
+                    .ifPresent(campania -> tblCampanias.getSelectionModel().select(campania));
+        } finally {
+            recargandoTabla = false;
+        }
+    }
+
+    // El filtro se aplica sobre la lista ya cargada: responde al escribir sin consultar la base en cada tecla.
     @FXML
     private void aplicarFiltros() {
         String texto = txtFiltroCampania.getText().trim().toLowerCase();
-        boolean todosLosEstados = cmbFiltroEstado.getSelectionModel().getSelectedIndex() <= 0;
-        campaniasFiltradas.setPredicate(campania -> (campania.nombre().toLowerCase().contains(texto)
-                || campania.lugar().toLowerCase().contains(texto)
-                || campania.departamento().toLowerCase().contains(texto))
-                && (todosLosEstados || campania.estado().equals(cmbFiltroEstado.getValue())));
+        String estado = cmbFiltroEstado.getValue();
+        boolean todosLosEstados = estado == null || estado.equals(TODOS_LOS_ESTADOS);
+        campaniasFiltradas.setPredicate(campania -> (campania.getNombre().toLowerCase().contains(texto)
+                || campania.getLugar().toLowerCase().contains(texto)
+                || campania.getDepartamento().getNombre().toLowerCase().contains(texto))
+                && (todosLosEstados || campania.getEstado().toString().equals(estado)));
     }
 
     @FXML
@@ -177,52 +199,53 @@ public class CampaniasController {
         txtNombre.requestFocus();
     }
 
+    // Punto de conexión de la entrega D (docs/arquitectura/entrega-C2.md): aquí irá la consulta a Open-Meteo
+    // en segundo plano. Mientras no exista, no se muestran resultados simulados y se pasa a la edición manual.
     @FXML
     private void buscarLocalidad() {
         ocultarResultadosLocalidad();
-        String consulta = txtBuscarLocalidad.getText().trim().toLowerCase();
-        if (consulta.isEmpty()) {
-            mostrarErrorLocalidad("Escriba un municipio o un departamento para buscar.");
-            return;
-        }
-        // Aquí irá la consulta REST de localidades (entrega D), fuera del hilo de JavaFX.
-        List<Localidad> encontradas = localidadesMuestra.stream()
-                .filter(localidad -> localidad.nombre().toLowerCase().contains(consulta)
-                        || localidad.departamento().toLowerCase().contains(consulta))
-                .toList();
-        if (encontradas.isEmpty()) {
-            mostrarLocalidadesVacias();
-        } else {
-            mostrarLocalidades(encontradas);
-        }
+        mostrarErrorLocalidad("La búsqueda de localidades todavía no está disponible. "
+                + "Escriba el lugar y el departamento a mano.");
+        chkEdicionManual.setSelected(true);
+        cambiarEdicionManual();
+        txtLugar.requestFocus();
     }
 
+    // Un lugar escrito a mano no tiene coordenadas: las de una localidad elegida antes ya no le corresponden.
     @FXML
     private void cambiarEdicionManual() {
         boolean manual = chkEdicionManual.isSelected();
         txtLugar.setDisable(!manual);
         cmbDepartamento.setDisable(!manual);
+        if (manual) {
+            latitud = null;
+            longitud = null;
+        }
     }
 
+    // Punto de conexión de la entrega D: aquí irá la consulta a Nager.Date. Un feriado solo avisa y nunca
+    // impide guardar. Mientras no exista, no se muestra ningún aviso.
     @FXML
     private void revisarFeriados() {
-        LocalDate inicio = dpInicio.getValue();
-        LocalDate fin = dpFin.getValue();
-        if (inicio == null || fin == null || fin.isBefore(inicio)) {
-            ocultarFeriado();
-            return;
-        }
-        // Aquí irá la consulta REST de feriados (entrega D), fuera del hilo de JavaFX.
-        feriadosMuestra.entrySet().stream()
-                .filter(feriado -> !feriado.getKey().isBefore(inicio) && !feriado.getKey().isAfter(fin))
-                .findFirst()
-                .ifPresentOrElse(feriado -> mostrarAvisoFeriado("⚠ El " + FormatoFecha.formatear(feriado.getKey())
-                        + " es feriado: " + feriado.getValue() + "."), this::ocultarFeriado);
+        ocultarFeriado();
     }
 
     @FXML
     private void guardarCampania() {
         limpiarErrores();
+        ocultarAvisos();
+        validarFicha();
+        if (campoConError != null) {
+            return;
+        }
+        Campania campania = leerFicha();
+        mostrarGuardando(true);
+        TareaSegundoPlano.ejecutar(() -> campaniaService.guardar(campania), this::terminarGuardado,
+                this::avisarFalloAlGuardar);
+    }
+
+    // Lo que escribe el operador, para marcar cada campo. Las reglas completas las vuelve a revisar CampaniaService.
+    private void validarFicha() {
         if (txtNombre.getText().isBlank()) {
             marcarError(txtNombre, lblErrorNombre, "Escriba el nombre de la campaña.");
         }
@@ -242,22 +265,36 @@ public class CampaniasController {
         } else if (inicio != null && fin.isBefore(inicio)) {
             marcarError(dpFin, lblErrorFin, "El fin no puede ser anterior al inicio.");
         }
-        if (!esMetaValida(txtMeta.getText())) {
+        if (leerMeta() == null) {
             marcarError(txtMeta, lblErrorMeta, "Escriba una meta entera mayor que cero.");
         }
         if (cmbEstado.getValue() == null) {
             marcarError(cmbEstado, lblErrorEstado, "Elija el estado.");
         }
-        if (campoConError != null) {
-            return;
+    }
+
+    // Tras guardar se recarga la tabla desde la base: así se ve lo que de verdad quedó persistido.
+    private void terminarGuardado(Campania guardada) {
+        mostrarGuardando(false);
+        mostrarEnFicha(guardada);
+        cargarDatos();
+    }
+
+    private void avisarFalloAlGuardar(Throwable error) {
+        mostrarGuardando(false);
+        if (error instanceof ValidacionException) {
+            mostrarError(error.getMessage());
+        } else {
+            REGISTRO.log(System.Logger.Level.ERROR, "No se pudo guardar la campaña", error);
+            mostrarDesconexion("No se pudo guardar la campaña por un problema con la base de datos. La ficha "
+                    + "conserva sus datos: pulse Reintentar, revise la lista y vuelva a guardar.");
         }
-        // El servicio guardará la campaña, nueva o editada.
     }
 
     @FXML
     private void reintentar() {
         ocultarAvisos();
-        cargarMuestras();
+        cargarDatos();
     }
 
     private void mostrarEnFicha(Campania campania) {
@@ -266,6 +303,7 @@ public class CampaniasController {
         txtBuscarLocalidad.clear();
         chkEdicionManual.setSelected(false);
         cambiarEdicionManual();
+        idEnEdicion = campania == null ? null : campania.getId();
         if (campania == null) {
             lblTituloFicha.setText("Nueva campaña");
             txtNombre.clear();
@@ -275,24 +313,62 @@ public class CampaniasController {
             dpFin.setValue(null);
             txtMeta.clear();
             cmbEstado.setValue(null);
+            latitud = null;
+            longitud = null;
         } else {
             lblTituloFicha.setText("Editar campaña");
-            txtNombre.setText(campania.nombre());
-            txtLugar.setText(campania.lugar());
-            cmbDepartamento.setValue(campania.departamento());
-            dpInicio.setValue(campania.inicio());
-            dpFin.setValue(campania.fin());
-            txtMeta.setText(String.valueOf(campania.meta()));
-            cmbEstado.setValue(campania.estado());
+            txtNombre.setText(campania.getNombre());
+            txtLugar.setText(campania.getLugar());
+            cmbDepartamento.setValue(campania.getDepartamento());
+            dpInicio.setValue(campania.getFechaInicio());
+            dpFin.setValue(campania.getFechaFin());
+            txtMeta.setText(String.valueOf(campania.getMetaUnidades()));
+            cmbEstado.setValue(campania.getEstado());
+            latitud = campania.getLatitud();
+            longitud = campania.getLongitud();
         }
         revisarFeriados();
     }
 
-    private void elegirLocalidad(Localidad localidad) {
-        if (localidad != null) {
-            txtLugar.setText(localidad.nombre());
-            cmbDepartamento.setValue(localidad.departamento());
+    // Objeto nuevo con los datos de la ficha: si el guardado falla, la fila de la tabla no queda alterada.
+    private Campania leerFicha() {
+        Campania campania = new Campania();
+        campania.setId(idEnEdicion);
+        campania.setNombre(txtNombre.getText());
+        campania.setLugar(txtLugar.getText());
+        campania.setDepartamento(cmbDepartamento.getValue());
+        campania.setFechaInicio(dpInicio.getValue());
+        campania.setFechaFin(dpFin.getValue());
+        campania.setMetaUnidades(leerMeta());
+        campania.setEstado(cmbEstado.getValue());
+        campania.setLatitud(latitud);
+        campania.setLongitud(longitud);
+        return campania;
+    }
+
+    // null si el texto no es un entero mayor que cero.
+    private Integer leerMeta() {
+        try {
+            int meta = Integer.parseInt(txtMeta.getText().trim());
+            return meta > 0 ? meta : null;
+        } catch (NumberFormatException e) {
+            return null;
         }
+    }
+
+    // La localidad llega de la búsqueda (entrega D) con el nombre del departamento tal como lo da el servicio;
+    // se busca en el catálogo y, si no coincide, el operador lo elige.
+    private void elegirLocalidad(Localidad localidad) {
+        if (localidad == null) {
+            return;
+        }
+        txtLugar.setText(localidad.nombre());
+        cmbDepartamento.setValue(cmbDepartamento.getItems().stream()
+                .filter(departamento -> departamento.getNombre().equalsIgnoreCase(localidad.departamento()))
+                .findFirst()
+                .orElse(null));
+        latitud = localidad.latitud();
+        longitud = localidad.longitud();
     }
 
     private void mostrarCargaLocalidad(boolean cargando) {
@@ -350,20 +426,17 @@ public class CampaniasController {
         mostrarNodo(boxFeriado, false);
     }
 
-    private static Etiqueta etiquetaEstado(String estado) {
+    private static Etiqueta etiquetaEstado(EstadoCampania estado) {
         return switch (estado) {
-            case EN_CURSO -> new Etiqueta(estado, VarianteEtiqueta.OK);
-            case CANCELADA -> new Etiqueta(estado, VarianteEtiqueta.ERROR);
-            default -> new Etiqueta(estado, VarianteEtiqueta.NEUTRA);
+            case EN_CURSO -> new Etiqueta(estado.toString(), VarianteEtiqueta.OK);
+            case CANCELADA -> new Etiqueta(estado.toString(), VarianteEtiqueta.ERROR);
+            default -> new Etiqueta(estado.toString(), VarianteEtiqueta.NEUTRA);
         };
     }
 
-    private static boolean esMetaValida(String texto) {
-        try {
-            return Integer.parseInt(texto.trim()) > 0;
-        } catch (NumberFormatException e) {
-            return false;
-        }
+    private void mostrarGuardando(boolean guardando) {
+        mostrarCarga(guardando);
+        btnGuardar.setDisable(guardando);
     }
 
     private void marcarError(Control campo, Label mensaje, String texto) {
@@ -415,11 +488,11 @@ public class CampaniasController {
         nodo.setManaged(visible);
     }
 
-    private record Campania(String nombre, String lugar, String departamento, LocalDate inicio, LocalDate fin,
-                            int meta, String estado) {
+    private record DatosVista(List<Departamento> departamentos, List<Campania> campanias) {
     }
 
-    private record Localidad(String nombre, String departamento) {
+    // Resultado de la búsqueda de localidades. Lo llenará el cliente REST de la entrega D.
+    private record Localidad(String nombre, String departamento, BigDecimal latitud, BigDecimal longitud) {
         @Override
         public String toString() {
             return nombre + " · " + departamento;

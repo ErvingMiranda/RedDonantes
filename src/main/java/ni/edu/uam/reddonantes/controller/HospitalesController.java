@@ -15,14 +15,23 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import ni.edu.uam.reddonantes.dao.DepartamentoDAO;
+import ni.edu.uam.reddonantes.model.Departamento;
+import ni.edu.uam.reddonantes.model.Hospital;
+import ni.edu.uam.reddonantes.service.HospitalService;
+import ni.edu.uam.reddonantes.service.NombreDuplicadoException;
+import ni.edu.uam.reddonantes.service.ValidacionException;
 import ni.edu.uam.reddonantes.ui.CeldaBotonCombo;
 import ni.edu.uam.reddonantes.ui.CeldaEtiqueta;
 import ni.edu.uam.reddonantes.ui.Etiqueta;
 import ni.edu.uam.reddonantes.ui.VarianteEtiqueta;
 
 import java.util.List;
+import java.util.Objects;
 
 public class HospitalesController {
+    private static final System.Logger REGISTRO = System.getLogger(HospitalesController.class.getName());
+
     @FXML private ProgressIndicator pgrCarga;
     @FXML private HBox boxDesconexion;
     @FXML private Label lblDesconexion;
@@ -36,45 +45,82 @@ public class HospitalesController {
     @FXML private Label lblTituloFicha;
     @FXML private TextField txtNombre;
     @FXML private Label lblErrorNombre;
-    @FXML private ComboBox<String> cmbDepartamento;
+    @FXML private ComboBox<Departamento> cmbDepartamento;
     @FXML private Label lblErrorDepartamento;
     @FXML private TextField txtTelefono;
     @FXML private CheckBox chkActivo;
     @FXML private Button btnGuardar;
 
+    private final HospitalService hospitalService = new HospitalService();
+    private final DepartamentoDAO departamentoDAO = new DepartamentoDAO();
     private Control campoConError;
+    // Id del hospital que está en la ficha; null mientras es uno nuevo.
+    private Long idEnEdicion;
+    // Al recargar la tabla, la selección cambia sola; esta marca evita que eso borre lo escrito en la ficha.
+    private boolean recargandoTabla;
 
     @FXML
     private void initialize() {
         tblHospitales.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
-        colNombre.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().nombre()));
-        colDepartamento.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().departamento()));
-        colTelefono.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().telefono()));
-        colEstado.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().activo()
+        colNombre.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().getNombre()));
+        colDepartamento.setCellValueFactory(fila -> new SimpleStringProperty(
+                fila.getValue().getDepartamento().getNombre()));
+        colTelefono.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().getTelefono()));
+        colEstado.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().isActivo()
                 ? new Etiqueta("Activo", VarianteEtiqueta.OK)
                 : new Etiqueta("Inactivo", VarianteEtiqueta.NEUTRA)));
         colEstado.setCellFactory(columna -> new CeldaEtiqueta<>());
         cmbDepartamento.setButtonCell(new CeldaBotonCombo<>(cmbDepartamento));
-        tblHospitales.getSelectionModel().selectedItemProperty()
-                .addListener((propiedad, antes, hospital) -> mostrarEnFicha(hospital));
+        tblHospitales.getSelectionModel().selectedItemProperty().addListener((propiedad, antes, hospital) -> {
+            if (!recargandoTabla) {
+                mostrarEnFicha(hospital);
+            }
+        });
 
         // Enter guarda solo con el foco en la ficha, no desde la tabla.
         btnGuardar.defaultButtonProperty().bind(boxFicha.focusWithinProperty());
 
-        cargarMuestras();
         mostrarEnFicha(null);
+        cargarDatos();
     }
 
-    private void cargarMuestras() {
-        // Catálogo de V003: los 15 departamentos y las 2 regiones autónomas.
-        cmbDepartamento.getItems().setAll("Boaco", "Carazo", "Chinandega", "Chontales", "Estelí", "Granada",
-                "Jinotega", "León", "Madriz", "Managua", "Masaya", "Matagalpa", "Nueva Segovia", "Río San Juan",
-                "Rivas", "Costa Caribe Norte", "Costa Caribe Sur");
-        tblHospitales.getItems().setAll(
-                new Hospital("Hospital de demostración A", "Managua", "2200-0001", true),
-                new Hospital("Hospital de demostración B", "León", "2200-0002", true),
-                new Hospital("Hospital de demostración C", "Matagalpa", "2200-0003", true),
-                new Hospital("Hospital de demostración D", "Granada", "2200-0004", true));
+    private void cargarDatos() {
+        // El catálogo de departamentos no cambia (V003, solo lectura): se carga una vez. Volver a llenar el combo
+        // borraría el departamento ya elegido en la ficha.
+        boolean cargarCatalogo = cmbDepartamento.getItems().isEmpty();
+        mostrarCarga(true);
+        TareaSegundoPlano.ejecutar(
+                () -> new DatosVista(cargarCatalogo ? departamentoDAO.listar() : List.of(), hospitalService.listar()),
+                datos -> {
+                    mostrarCarga(false);
+                    if (cargarCatalogo) {
+                        cmbDepartamento.getItems().setAll(datos.departamentos());
+                    }
+                    mostrarHospitales(datos.hospitales());
+                },
+                error -> {
+                    mostrarCarga(false);
+                    REGISTRO.log(System.Logger.Level.ERROR, "No se pudieron cargar los hospitales", error);
+                    mostrarDesconexion("No se pudieron cargar los hospitales. Revise la conexión con la base de datos "
+                            + "e intente de nuevo.");
+                });
+    }
+
+    private void mostrarHospitales(List<Hospital> hospitales) {
+        recargandoTabla = true;
+        try {
+            if (hospitales.isEmpty()) {
+                mostrarVacio();
+                return;
+            }
+            tblHospitales.getItems().setAll(hospitales);
+            hospitales.stream()
+                    .filter(hospital -> hospital.getId().equals(idEnEdicion))
+                    .findFirst()
+                    .ifPresent(hospital -> tblHospitales.getSelectionModel().select(hospital));
+        } finally {
+            recargandoTabla = false;
+        }
     }
 
     @FXML
@@ -87,6 +133,7 @@ public class HospitalesController {
     @FXML
     private void guardarHospital() {
         limpiarErrores();
+        ocultarAvisos();
         if (txtNombre.getText().isBlank()) {
             marcarError(txtNombre, lblErrorNombre, "Escriba el nombre del hospital.");
         }
@@ -96,17 +143,41 @@ public class HospitalesController {
         if (campoConError != null) {
             return;
         }
-        // El servicio guardará el hospital, nuevo o editado.
+        Hospital hospital = leerFicha();
+        mostrarGuardando(true);
+        TareaSegundoPlano.ejecutar(() -> hospitalService.guardar(hospital), this::terminarGuardado,
+                this::avisarFalloAlGuardar);
+    }
+
+    // Tras guardar se recarga la tabla desde la base: así se ve lo que de verdad quedó persistido.
+    private void terminarGuardado(Hospital guardado) {
+        mostrarGuardando(false);
+        mostrarEnFicha(guardado);
+        cargarDatos();
+    }
+
+    private void avisarFalloAlGuardar(Throwable error) {
+        mostrarGuardando(false);
+        if (error instanceof NombreDuplicadoException) {
+            marcarError(txtNombre, lblErrorNombre, error.getMessage());
+        } else if (error instanceof ValidacionException) {
+            mostrarError(error.getMessage());
+        } else {
+            REGISTRO.log(System.Logger.Level.ERROR, "No se pudo guardar el hospital", error);
+            mostrarDesconexion("No se pudo guardar el hospital por un problema con la base de datos. La ficha "
+                    + "conserva sus datos: pulse Reintentar, revise la lista y vuelva a guardar.");
+        }
     }
 
     @FXML
     private void reintentar() {
         ocultarAvisos();
-        cargarMuestras();
+        cargarDatos();
     }
 
     private void mostrarEnFicha(Hospital hospital) {
         limpiarErrores();
+        idEnEdicion = hospital == null ? null : hospital.getId();
         if (hospital == null) {
             lblTituloFicha.setText("Nuevo hospital");
             txtNombre.clear();
@@ -115,11 +186,27 @@ public class HospitalesController {
             chkActivo.setSelected(true);
         } else {
             lblTituloFicha.setText("Editar hospital");
-            txtNombre.setText(hospital.nombre());
-            cmbDepartamento.setValue(hospital.departamento());
-            txtTelefono.setText(hospital.telefono());
-            chkActivo.setSelected(hospital.activo());
+            txtNombre.setText(hospital.getNombre());
+            cmbDepartamento.setValue(hospital.getDepartamento());
+            txtTelefono.setText(Objects.requireNonNullElse(hospital.getTelefono(), ""));
+            chkActivo.setSelected(hospital.isActivo());
         }
+    }
+
+    // Objeto nuevo con los datos de la ficha: si el guardado falla, la fila de la tabla no queda alterada.
+    private Hospital leerFicha() {
+        Hospital hospital = new Hospital();
+        hospital.setId(idEnEdicion);
+        hospital.setNombre(txtNombre.getText());
+        hospital.setDepartamento(cmbDepartamento.getValue());
+        hospital.setTelefono(txtTelefono.getText());
+        hospital.setActivo(chkActivo.isSelected());
+        return hospital;
+    }
+
+    private void mostrarGuardando(boolean guardando) {
+        mostrarCarga(guardando);
+        btnGuardar.setDisable(guardando);
     }
 
     private void marcarError(Control campo, Label mensaje, String texto) {
@@ -170,6 +257,6 @@ public class HospitalesController {
         nodo.setManaged(visible);
     }
 
-    private record Hospital(String nombre, String departamento, String telefono, boolean activo) {
+    private record DatosVista(List<Departamento> departamentos, List<Hospital> hospitales) {
     }
 }
