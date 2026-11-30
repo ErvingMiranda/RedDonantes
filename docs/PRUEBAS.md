@@ -490,3 +490,19 @@ Las pruebas de escritura de `CampaniasHospitalesIT` solo corren si `BD_URL` apun
 | D3 | Arrancar la base y «Reintentar» | Recupera la lista | Igual |
 | S1–S2 | Detener la base, abrir la aplicación y entrar en Campañas y en Hospitales | Aviso «No hay conexión con la base de datos…» con «Reintentar», sin error genérico | Igual en las dos |
 | S3–S4 | Arrancar la base, «Reintentar» en Hospitales y volver a Campañas | Cargan sus listas y los 17 departamentos | Igual |
+
+## C2-SUPABASE · Lectura contra Supabase desde `Launcher` (reportada por el responsable)
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Confirmar que, con C1 y C2 integrados, la aplicación lee los datos de demostración de la base compartida. |
+| Datos | Semilla S001 en Supabase. Solo lectura: no se creó, editó, desactivó ni eliminó ningún registro. |
+| Pasos | Erving abrió `Launcher` desde IntelliJ con su propia configuración de conexión (variables documentadas en `docs/datos/entrega-A.md`) y entró en Donantes, Campañas y Hospitales. |
+| Esperado | Las tres vistas cargan sus datos sin avisos; la conexión usa `sslmode=verify-full`. |
+| Obtenido (reportado por Erving) | Donantes, Campañas y Hospitales cargaron correctamente. Hibernate conectó con PostgreSQL 17.12 mediante `sslmode=verify-full` y el proceso terminó con código 0. |
+| Resultado | Pasa, según la comprobación manual del responsable |
+| Fecha | 2026-11-30 (UTC−6) |
+| Entorno | Windows 11, IntelliJ IDEA, Supabase (PostgreSQL 17.12) con `verify-full`. |
+| Autor | Erving Miranda (comprobación manual) |
+| Evidencia | — (sin capturas) |
+| Observaciones | El asistente no comprobó este caso ni tomó capturas: no se leyó la configuración de IntelliJ para no exponer las credenciales, y la ventana de Java no se pudo registrar en su control del escritorio. Las capturas `C2-*.png` de este registro son de la base desechable (C2-MANUAL), no de Supabase. Sigue pendiente ejecutar `CampaniasHospitalesIT` con la conexión de Supabase (solo hace la prueba de lectura). |

@@ -135,11 +135,13 @@ Probado el 30 nov 2026 sobre el código de esta rama con C1 integrado, en Window
   - El departamento elegido que se borraba al recargar (antes de integrar C1).
 - La revisión del código encontró y corrigió el catálogo leído sin traducir los errores, comprobado después con S1–S4.
 
+Contra Supabase, reportado por Erving y no comprobado por el asistente (C2-SUPABASE): desde `Launcher` en IntelliJ, con su configuración, Donantes, Campañas y Hospitales cargaron los datos de demostración. Hibernate conectó con PostgreSQL 17.12 mediante `verify-full`. Fue una comprobación de solo lectura y no tiene capturas.
+
 **Pendiente:**
 
-- Abrir en el Scene Builder de IntelliJ `campanias-view.fxml` y `hospitales-view.fxml`, que ganaron `minWidth="-Infinity"` en `btnReintentar`. Es el mismo atributo que ya usa `btnBuscarLocalidad` en Campañas, pero no se abrió en Scene Builder.
-- Un recorrido hecho por una persona: el del asistente generó la entrada con el `Robot` de JavaFX, porque su control del escritorio no pudo registrar la ventana de Java.
-- La prueba de lectura de `CampaniasHospitalesIT` contra Supabase compartida, con las credenciales de un integrante (no escribe nada).
+- Scene Builder: abrir `campanias-view.fxml` y `hospitales-view.fxml`, que ganaron `minWidth="-Infinity"` en `btnReintentar`. Se revisará con André.
+- Revisión visual y recorrido con ratón y teclado por una persona (André): el del asistente generó la entrada con el `Robot` de JavaFX.
+- La prueba de lectura de `CampaniasHospitalesIT` con la conexión de Supabase (no escribe nada).
 - Donaciones también enlaza su botón por defecto con `focusWithin` y tiene un campo de fecha. No se modificó porque su implementación definitiva corresponde a E, que debería usar `BotonPredeterminado`.
 - «Reintentar» de Donantes, Donaciones, Inicio, Inventario y Solicitudes no tiene ancho mínimo. Con avisos cortos no se recorta, pero conviene aplicar el mismo atributo cuando cada módulo lo revise.
 
