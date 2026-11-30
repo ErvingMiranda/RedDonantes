@@ -1,0 +1,16 @@
+Evidencia A-PERMISOS · Roles de la Data API frente a banco_sangre
+=================================================================
+Fecha y hora : 2026-11-29 16:33:11 -06:00
+Destino      : Supabase, Session pooler, TLS verify-full; consulta de solo lectura con rd_victor
+Método       : has_schema_privilege / has_table_privilege / has_sequence_privilege sobre cada rol
+Panel        : Integrations → Data API → Settings muestra «Data API is disabled» (revisado el mismo día);
+               sin Data API no hay esquemas expuestos, así que banco_sangre tampoco lo está.
+Ocultado     : host, IP, referencia del proyecto y contraseña
+
+Cuenta: rd_victor · PostgreSQL 17.12
+anon: USAGE en banco_sangre=false, CREATE en banco_sangre=false, algún privilegio en tablas o vistas=false, en secuencias=false
+authenticated: USAGE en banco_sangre=false, CREATE en banco_sangre=false, algún privilegio en tablas o vistas=false, en secuencias=false
+public: USAGE en banco_sangre=false, CREATE en banco_sangre=false, algún privilegio en tablas o vistas=false, en secuencias=false
+service_role: USAGE en banco_sangre=false, CREATE en banco_sangre=false, algún privilegio en tablas o vistas=false, en secuencias=false
+Tablas y vistas revisadas: 9, secuencias: 7
+Código de salida: 0
