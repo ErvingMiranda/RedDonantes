@@ -39,6 +39,8 @@ import ni.edu.uam.reddonantes.ui.VarianteEtiqueta;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 
 public class CampaniasController {
     private static final System.Logger REGISTRO = System.getLogger(CampaniasController.class.getName());
@@ -83,7 +85,7 @@ public class CampaniasController {
     @FXML private Label lblErrorEstado;
     @FXML private Button btnGuardar;
 
-    private final CampaniaService campaniaService = new CampaniaService();
+    private final CampaniaService campaniaService;
     private final ObservableList<Campania> campanias = FXCollections.observableArrayList();
     private final FilteredList<Campania> campaniasFiltradas = new FilteredList<>(campanias);
     private Control campoConError;
@@ -92,8 +94,21 @@ public class CampaniasController {
     // Coordenadas de la localidad elegida en la búsqueda (entrega D). Quedan vacías si el lugar se escribe a mano.
     private BigDecimal latitud;
     private BigDecimal longitud;
-    // Al recargar la tabla, la selección cambia sola; esta marca evita que eso borre lo escrito en la ficha.
-    private boolean recargandoTabla;
+    // Al recargar o filtrar la tabla, la selección cambia sola; esta marca evita que eso toque lo escrito en la ficha.
+    private boolean actualizandoTabla;
+    // Mismo esquema que Donantes: el indicador de carga sigue visible mientras quede alguna tarea, y solo la
+    // consulta más reciente llena la tabla o muestra su error.
+    private int tareasEnCurso;
+    private long ultimaConsulta;
+
+    public CampaniasController() {
+        this(new CampaniaService());
+    }
+
+    // Las pruebas de la vista pasan un servicio cuyas respuestas controlan.
+    CampaniasController(CampaniaService campaniaService) {
+        this.campaniaService = campaniaService;
+    }
 
     @FXML
     private void initialize() {
@@ -111,7 +126,7 @@ public class CampaniasController {
         tblCampanias.setItems(campaniasOrdenadas);
         txtFiltroCampania.textProperty().addListener((propiedad, antes, ahora) -> aplicarFiltros());
         tblCampanias.getSelectionModel().selectedItemProperty().addListener((propiedad, antes, campania) -> {
-            if (!recargandoTabla) {
+            if (!actualizandoTabla) {
                 mostrarEnFicha(campania);
             }
         });
@@ -140,49 +155,64 @@ public class CampaniasController {
         // El catálogo de departamentos no cambia (V003, solo lectura): se carga una vez. Volver a llenar el combo
         // borraría el departamento ya elegido en la ficha.
         boolean cargarCatalogo = cmbDepartamento.getItems().isEmpty();
-        mostrarCarga(true);
-        TareaSegundoPlano.ejecutar(
+        long consulta = ++ultimaConsulta;
+        ejecutarEnSegundoPlano(
                 () -> new DatosVista(cargarCatalogo ? campaniaService.listarDepartamentos() : List.of(), campaniaService.listar()),
                 datos -> {
-                    mostrarCarga(false);
-                    if (cargarCatalogo) {
+                    if (cargarCatalogo && cmbDepartamento.getItems().isEmpty()) {
                         cmbDepartamento.getItems().setAll(datos.departamentos());
                     }
-                    mostrarCampanias(datos.campanias());
+                    // Una consulta anterior que termina tarde no reemplaza la lista ni los avisos actuales.
+                    if (consulta == ultimaConsulta) {
+                        mostrarCampanias(datos.campanias());
+                    }
                 },
                 error -> {
-                    mostrarCarga(false);
-                    mostrarFallo(error, "");
+                    if (consulta == ultimaConsulta) {
+                        mostrarFallo(error, "");
+                    }
                 });
     }
 
     private void mostrarCampanias(List<Campania> lista) {
-        recargandoTabla = true;
-        try {
+        sinTocarLaFicha(() -> {
             if (lista.isEmpty()) {
                 mostrarVacio();
-                return;
+            } else {
+                campanias.setAll(lista);
             }
-            campanias.setAll(lista);
-            lista.stream()
-                    .filter(campania -> campania.getId().equals(idEnEdicion))
-                    .findFirst()
-                    .ifPresent(campania -> tblCampanias.getSelectionModel().select(campania));
-        } finally {
-            recargandoTabla = false;
-        }
+        });
     }
 
     // El filtro se aplica sobre la lista ya cargada: responde al escribir sin consultar la base en cada tecla.
+    // No cambia la ficha: un borrador se conserva aunque su campaña quede oculta, y Limpiar no la vacía.
     @FXML
     private void aplicarFiltros() {
         String texto = txtFiltroCampania.getText().trim().toLowerCase();
         String estado = cmbFiltroEstado.getValue();
         boolean todosLosEstados = estado == null || estado.equals(TODOS_LOS_ESTADOS);
-        campaniasFiltradas.setPredicate(campania -> (campania.getNombre().toLowerCase().contains(texto)
+        sinTocarLaFicha(() -> campaniasFiltradas.setPredicate(campania -> (campania.getNombre().toLowerCase().contains(texto)
                 || campania.getLugar().toLowerCase().contains(texto)
                 || campania.getDepartamento().getNombre().toLowerCase().contains(texto))
-                && (todosLosEstados || campania.getEstado().toString().equals(estado)));
+                && (todosLosEstados || campania.getEstado().toString().equals(estado))));
+    }
+
+    // Cambia las filas de la tabla sin que la selección automática cargue otra campaña en la ficha, y vuelve a
+    // marcar la que se está editando si está visible. Una ficha nueva sigue sin selección.
+    private void sinTocarLaFicha(Runnable cambioDeFilas) {
+        actualizandoTabla = true;
+        try {
+            cambioDeFilas.run();
+            tblCampanias.getSelectionModel().clearSelection();
+            if (idEnEdicion != null) {
+                tblCampanias.getItems().stream()
+                        .filter(campania -> campania.getId().equals(idEnEdicion))
+                        .findFirst()
+                        .ifPresent(campania -> tblCampanias.getSelectionModel().select(campania));
+            }
+        } finally {
+            actualizandoTabla = false;
+        }
     }
 
     @FXML
@@ -239,8 +269,30 @@ public class CampaniasController {
         }
         Campania campania = leerFicha();
         mostrarGuardando(true);
-        TareaSegundoPlano.ejecutar(() -> campaniaService.guardar(campania), this::terminarGuardado,
+        ejecutarEnSegundoPlano(() -> campaniaService.guardar(campania), this::terminarGuardado,
                 this::avisarFalloAlGuardar);
+    }
+
+    // Cuenta las tareas pendientes para el indicador de carga. El contador baja antes de aplicar el resultado,
+    // así un error al mostrarlo no lo deja desajustado.
+    private <T> void ejecutarEnSegundoPlano(Callable<T> operacion, Consumer<T> alTerminar,
+                                            Consumer<Throwable> alFallar) {
+        tareasEnCurso++;
+        mostrarCarga(true);
+        TareaSegundoPlano.ejecutar(operacion,
+                resultado -> {
+                    terminarTarea();
+                    alTerminar.accept(resultado);
+                },
+                error -> {
+                    terminarTarea();
+                    alFallar.accept(error);
+                });
+    }
+
+    private void terminarTarea() {
+        tareasEnCurso--;
+        mostrarCarga(tareasEnCurso > 0);
     }
 
     // Lo que escribe el operador, para marcar cada campo. Las reglas completas las vuelve a revisar CampaniaService.
@@ -446,8 +498,8 @@ public class CampaniasController {
         };
     }
 
+    // El indicador de carga lo lleva el contador de tareas; aquí solo se evita un segundo guardado simultáneo.
     private void mostrarGuardando(boolean guardando) {
-        mostrarCarga(guardando);
         btnGuardar.setDisable(guardando);
     }
 

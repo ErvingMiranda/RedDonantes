@@ -3,6 +3,7 @@ package ni.edu.uam.reddonantes.controller;
 import javafx.concurrent.Task;
 
 import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
 import java.util.function.Consumer;
 
 // Ejecuta una operación lenta (BD, HTTP, PDF) fuera del hilo de JavaFX. El resultado o el error
@@ -21,6 +22,8 @@ final class TareaSegundoPlano {
         };
         tarea.setOnSucceeded(evento -> alTerminar.accept(tarea.getValue()));
         tarea.setOnFailed(evento -> alFallar.accept(tarea.getException()));
+        // Una cancelación también termina la tarea: quien cuenta las pendientes debe enterarse.
+        tarea.setOnCancelled(evento -> alFallar.accept(new CancellationException("La operación se canceló.")));
 
         // Daemon: si la red se queda colgada, cerrar la ventana igual termina la aplicación.
         Thread hilo = new Thread(tarea, "reddonantes-segundo-plano");

@@ -30,6 +30,8 @@ import ni.edu.uam.reddonantes.ui.VarianteEtiqueta;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 
 public class HospitalesController {
     private static final System.Logger REGISTRO = System.getLogger(HospitalesController.class.getName());
@@ -53,12 +55,25 @@ public class HospitalesController {
     @FXML private CheckBox chkActivo;
     @FXML private Button btnGuardar;
 
-    private final HospitalService hospitalService = new HospitalService();
+    private final HospitalService hospitalService;
     private Control campoConError;
     // Id del hospital que está en la ficha; null mientras es uno nuevo.
     private Long idEnEdicion;
-    // Al recargar la tabla, la selección cambia sola; esta marca evita que eso borre lo escrito en la ficha.
-    private boolean recargandoTabla;
+    // Al recargar la tabla, la selección cambia sola; esta marca evita que eso toque lo escrito en la ficha.
+    private boolean actualizandoTabla;
+    // Mismo esquema que Donantes: el indicador de carga sigue visible mientras quede alguna tarea, y solo la
+    // consulta más reciente llena la tabla o muestra su error.
+    private int tareasEnCurso;
+    private long ultimaConsulta;
+
+    public HospitalesController() {
+        this(new HospitalService());
+    }
+
+    // Las pruebas de la vista pasan un servicio cuyas respuestas controlan.
+    HospitalesController(HospitalService hospitalService) {
+        this.hospitalService = hospitalService;
+    }
 
     @FXML
     private void initialize() {
@@ -73,7 +88,7 @@ public class HospitalesController {
         colEstado.setCellFactory(columna -> new CeldaEtiqueta<>());
         cmbDepartamento.setButtonCell(new CeldaBotonCombo<>(cmbDepartamento));
         tblHospitales.getSelectionModel().selectedItemProperty().addListener((propiedad, antes, hospital) -> {
-            if (!recargandoTabla) {
+            if (!actualizandoTabla) {
                 mostrarEnFicha(hospital);
             }
         });
@@ -89,37 +104,67 @@ public class HospitalesController {
         // El catálogo de departamentos no cambia (V003, solo lectura): se carga una vez. Volver a llenar el combo
         // borraría el departamento ya elegido en la ficha.
         boolean cargarCatalogo = cmbDepartamento.getItems().isEmpty();
-        mostrarCarga(true);
-        TareaSegundoPlano.ejecutar(
+        long consulta = ++ultimaConsulta;
+        ejecutarEnSegundoPlano(
                 () -> new DatosVista(cargarCatalogo ? hospitalService.listarDepartamentos() : List.of(), hospitalService.listar()),
                 datos -> {
-                    mostrarCarga(false);
-                    if (cargarCatalogo) {
+                    if (cargarCatalogo && cmbDepartamento.getItems().isEmpty()) {
                         cmbDepartamento.getItems().setAll(datos.departamentos());
                     }
-                    mostrarHospitales(datos.hospitales());
+                    // Una consulta anterior que termina tarde no reemplaza la lista ni los avisos actuales.
+                    if (consulta == ultimaConsulta) {
+                        mostrarHospitales(datos.hospitales());
+                    }
                 },
                 error -> {
-                    mostrarCarga(false);
-                    mostrarFallo(error, "");
+                    if (consulta == ultimaConsulta) {
+                        mostrarFallo(error, "");
+                    }
                 });
     }
 
+    // Cambia las filas sin que la selección automática cargue otro hospital en la ficha, y vuelve a marcar el
+    // que se está editando si sigue en la lista.
     private void mostrarHospitales(List<Hospital> hospitales) {
-        recargandoTabla = true;
+        actualizandoTabla = true;
         try {
             if (hospitales.isEmpty()) {
                 mostrarVacio();
-                return;
+            } else {
+                tblHospitales.getItems().setAll(hospitales);
             }
-            tblHospitales.getItems().setAll(hospitales);
-            hospitales.stream()
-                    .filter(hospital -> hospital.getId().equals(idEnEdicion))
-                    .findFirst()
-                    .ifPresent(hospital -> tblHospitales.getSelectionModel().select(hospital));
+            tblHospitales.getSelectionModel().clearSelection();
+            if (idEnEdicion != null) {
+                hospitales.stream()
+                        .filter(hospital -> hospital.getId().equals(idEnEdicion))
+                        .findFirst()
+                        .ifPresent(hospital -> tblHospitales.getSelectionModel().select(hospital));
+            }
         } finally {
-            recargandoTabla = false;
+            actualizandoTabla = false;
         }
+    }
+
+    // Cuenta las tareas pendientes para el indicador de carga. El contador baja antes de aplicar el resultado,
+    // así un error al mostrarlo no lo deja desajustado.
+    private <T> void ejecutarEnSegundoPlano(Callable<T> operacion, Consumer<T> alTerminar,
+                                            Consumer<Throwable> alFallar) {
+        tareasEnCurso++;
+        mostrarCarga(true);
+        TareaSegundoPlano.ejecutar(operacion,
+                resultado -> {
+                    terminarTarea();
+                    alTerminar.accept(resultado);
+                },
+                error -> {
+                    terminarTarea();
+                    alFallar.accept(error);
+                });
+    }
+
+    private void terminarTarea() {
+        tareasEnCurso--;
+        mostrarCarga(tareasEnCurso > 0);
     }
 
     @FXML
@@ -144,7 +189,7 @@ public class HospitalesController {
         }
         Hospital hospital = leerFicha();
         mostrarGuardando(true);
-        TareaSegundoPlano.ejecutar(() -> hospitalService.guardar(hospital), this::terminarGuardado,
+        ejecutarEnSegundoPlano(() -> hospitalService.guardar(hospital), this::terminarGuardado,
                 this::avisarFalloAlGuardar);
     }
 
@@ -218,8 +263,8 @@ public class HospitalesController {
         return hospital;
     }
 
+    // El indicador de carga lo lleva el contador de tareas; aquí solo se evita un segundo guardado simultáneo.
     private void mostrarGuardando(boolean guardando) {
-        mostrarCarga(guardando);
         btnGuardar.setDisable(guardando);
     }
 
