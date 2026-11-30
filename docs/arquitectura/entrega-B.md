@@ -124,7 +124,7 @@ Todos los datos son ficticios y las reglas son simulaciones académicas. La inte
 | Estados propios | Localidad: `mostrarCargaLocalidad(boolean)`, `mostrarLocalidades(lista)`, `mostrarLocalidadesVacias()`, `mostrarErrorLocalidad(String)`, `ocultarResultadosLocalidad()`. Feriado: `mostrarCargaFeriado(boolean)`, `mostrarAvisoFeriado(String)`, `mostrarErrorFeriado(String)`, `ocultarFeriado()`. Lugar y departamento se llenan al elegir una localidad y solo se editan con «Escribir el lugar y el departamento a mano». |
 | Esquema | `campania.nombre`, `lugar`, `departamento_id`, `fecha_inicio`, `fecha_fin`, `meta_unidades` y `estado` (`PLANIFICADA`, `EN_CURSO`, `FINALIZADA`, `CANCELADA`); `latitud` y `longitud` llegan de la geocodificación. La columna Lugar muestra «lugar · departamento». |
 | Validación | Nombre, lugar, departamento, fechas, meta y estado obligatorios; fin no anterior al inicio; meta entera mayor que cero. |
-| Muestras | Campañas de demostración A a F (F cancelada). Diez localidades y tres feriados (08/12, 25/12 y 01/01) simulan las respuestas REST; las dos consultas están marcadas «Aquí irá la consulta REST… (entrega D)». |
+| Datos | Desde C2, `CampaniaService` en un `Task` (ver `docs/arquitectura/entrega-C2.md`). Se retiraron las localidades y los feriados de muestra: hasta la entrega D, «Buscar» activa la edición manual y no se muestra ningún feriado. |
 
 ### Hospitales · `hospitales-view.fxml`
 
@@ -134,7 +134,7 @@ Todos los datos son ficticios y las reglas son simulaciones académicas. La inte
 | Mensajes | `lblErrorNombre`, `lblErrorDepartamento` |
 | `onAction` | `#nuevoHospital`, `#guardarHospital`, `#reintentar` |
 | Esquema | `hospital.nombre`, `departamento_id`, `telefono` y `activo`. |
-| Muestras | Hospitales de demostración A a D, con los departamentos y teléfonos de S001. |
+| Datos | Desde C2, `HospitalService` en un `Task` (ver `docs/arquitectura/entrega-C2.md`). |
 
 ## Qué se verificó y qué no
 

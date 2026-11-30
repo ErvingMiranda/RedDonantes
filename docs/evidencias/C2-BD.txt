@@ -1,31 +1,34 @@
-RedDonantes · Entrega C2 · Verificación contra PostgreSQL desechable
-Fecha: 2026-11-29 (UTC-6). Autor: Erving Miranda.
-Entorno: contenedor Docker postgres:17 (PostgreSQL 17.12, Debian), solo en 127.0.0.1:55433, TLS con CA local
-de pruebas (CN=localhost); cliente Java 21.0.13.1, Hibernate 6.6.59, pgjdbc 42.7.15, JavaFX 21.0.6, Windows 11.
-Conexión: BD_URL con sslmode=verify-full y sslrootcert=<CA local>; BD_USER=rd_prueba (creada con
-sql/admin/crear_cuenta_app.sql, miembro de reddonantes_app). Sin contraseñas en este archivo.
-Preparación: V001, V002, V003, V004, crear_cuenta_app.sql (cuenta rd_prueba) y S001, en ese orden, todos con código 0.
-Datos tras S001: 17 departamentos, 3 campañas, 4 hospitales, 4 solicitudes, 13 donantes.
+RedDonantes · Entrega C2 · Verificación contra PostgreSQL desechable (después de integrar C1)
+Fecha: 2026-11-30 (UTC-6). Autor: Erving Miranda. Código: feature/campanias-hospitales en 615ae3b, con origin/develop (a1b8d41) integrado.
+Entorno: contenedor Docker postgres:17 (PostgreSQL 17.12) solo en 127.0.0.1:55433, TLS con una CA local de pruebas
+(CN=localhost); Java 21.0.13.1, Hibernate 6.6.59, pgjdbc 42.7.15, JavaFX 21.0.6; Windows 11. Nunca se usó Supabase.
+Conexión: BD_URL y BD_PRUEBA_URL con sslmode=verify-full y sslrootcert=<CA local>; cuenta rd_prueba creada con
+sql/admin/crear_cuenta_app.sql (miembro de reddonantes_app). Este archivo no contiene contraseñas.
+Preparación: V001, V002, V003, V004, crear_cuenta_app.sql y S001, en ese orden; todos terminaron con código 0.
+Datos tras S001: 17 departamentos, 3 campañas, 4 hospitales, 13 donantes.
 
-== 1. Pruebas de integración (.\mvnw.cmd test -Dtest=CampaniasHospitalesIT,ConexionSupabaseIT, BD_DESECHABLE=si)
+== 1. Pruebas unitarias y de integración de C2, C1 y A
+Comando: .\mvnw.cmd clean verify -Dtest=*IT,*Test (con BD_URL, BD_PRUEBA_URL y sus cuentas apuntando a la base local)
 Conectado como rd_prueba a PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
-[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.930 s -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
-[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.771 s -- in ni.edu.uam.reddonantes.service.CampaniasHospitalesIT
-[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.901 s -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.666 s -- in ni.edu.uam.reddonantes.dao.DonanteDAOIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.101 s -- in ni.edu.uam.reddonantes.dao.JPAUtilTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.051 s -- in ni.edu.uam.reddonantes.service.CampaniaServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.617 s -- in ni.edu.uam.reddonantes.service.CampaniasHospitalesIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.552 s -- in ni.edu.uam.reddonantes.service.DonantesConflictoIT
+[INFO] Tests run: 24, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.105 s -- in ni.edu.uam.reddonantes.service.DonanteServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.422 s -- in ni.edu.uam.reddonantes.service.DonantesT01IT
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.019 s -- in ni.edu.uam.reddonantes.service.HospitalServiceTest
+[INFO] Tests run: 79, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
-Casos de CampaniasHospitalesIT:
-  listaCampaniasYHospitalesConSuDepartamento, creaYEditaUnaCampaniaConservandoSuId,
-  rechazaUnaCampaniaConFechasInvertidasSinGuardarla, guardaLasCoordenadasDeUnaLocalidadElegida,
-  rechazaUnDepartamentoQueNoExiste, rechazaNombresDeHospitalDuplicados,
-  desactivarUnHospitalConservaSuIdYSusSolicitudes
 
 == 2. Contraprueba de hbm2ddl.auto=validate
-Columna campania.meta_unidades renombrada a meta_temporal solo durante la prueba y restaurada después.
-Resultado: la fábrica no se crea. Causa: Schema-validation: missing column [meta_unidades] in table [campania]
+hospital.telefono renombrada a telefono_temporal solo durante la prueba y restaurada después.
+Resultado: la fábrica no se crea. Causa: Schema-validation: missing column [telefono] in table [hospital]
 
-== 3. Restricciones (psql, una transacción revertida al final; R1-R11 con SET ROLE rd_prueba)
+== 3. Restricciones (psql en una transacción revertida; R1-R11 con SET ROLE rd_prueba, R12-R14 como dueño)
 caso | rol | esperado | obtenido | resultado
-﻿R1 borrar un hospital | rd_prueba | 42501 | 42501 | OK
+R1 borrar un hospital | rd_prueba | 42501 | 42501 | OK
 R10 campaña con una sola coordenada | rd_prueba | 23514 | 23514 | OK
 R11 desactivar un hospital con solicitudes | rd_prueba | ACEPTADO | ACEPTADO | OK
 R12 borrar un hospital con solicitudes | postgres | 23503 | 23503 | OK
@@ -39,37 +42,3 @@ R6 nombre de hospital repetido exacto | rd_prueba | 23505 | 23505 | OK
 R7 campaña con fechas invertidas | rd_prueba | 23514 | 23514 | OK
 R8 campaña con meta 0 | rd_prueba | 23514 | 23514 | OK
 R9 campaña con estado fuera de los cuatro | rd_prueba | 23514 | 23514 | OK
-Después del ROLLBACK, «Hospital de demostración A» sigue activo.
-
-== 4. Aplicación arrancada con Launcher.main() y conectada a la base (programa temporal fuera del repositorio)
-T�tulo inicial: RedDonantes � Inicio
-== Campa�as
-  OK    carga las campa�as de la base (7)
-  OK    sin avisos de desconexi�n
-  OK    combo con los 17 departamentos del cat�logo
-  OK    lugar mostrado como �lugar � departamento�
-  OK    filtro �matagalpa� deja 1 fila
-  OK    filtro de estado Finalizada deja 2 filas de S001
-  OK    alta: la tabla tiene una fila m�s
-  OK    alta: la ficha pasa a �Editar campa�a�
-  OK    alta: la ficha conserva el departamento tras recargar
-  OK    reintentar: la ficha conserva lo escrito y el departamento
-  [diag] justo tras Guardar: guardando=true errores=[] meta=50 estado=En curso foco=TextField[id=txtNombre, styleClass=text-input text-field]
-  OK    edici�n: sigue habiendo una sola fila nueva
-  OK    al reabrir, la campa�a sigue ah�
-  OK    al reabrir: meta 50, En curso, Estel�, sin coordenadas
-  OK    al seleccionarla, la ficha muestra lo guardado
-== Hospitales
-  OK    carga los hospitales de la base (7)
-  OK    alta: la tabla tiene una fila m�s
-  OK    edici�n inmediata sin errores en la ficha
-  OK    duplicado: �Ya existe un hospital con ese nombre.� junto al nombre
-  OK    duplicado: la ficha conserva lo escrito
-  OK    duplicado: sin fila nueva
-  OK    al reabrir: mismo id, inactivo, tel�fono editado y Le�n
-TODO OK
-
-Primeras dos ejecuciones de este paso: 2 fallos («al reabrir: meta 50, En curso…»). Diagnóstico: tras guardar,
-la recarga volvía a llenar cmbDepartamento y JavaFX borraba el valor elegido, así que el siguiente Guardar
-mostraba «Elija el departamento.». Corregido cargando el catálogo una sola vez; la tercera ejecución, arriba,
-pasa 21/21 (14 de Campañas y 7 de Hospitales). Las filas 16-17 (campañas) y 10-11 (hospitales) de la base son de esas ejecuciones previas.

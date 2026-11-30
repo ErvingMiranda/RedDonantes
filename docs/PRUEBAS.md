@@ -377,79 +377,116 @@ Observaciones:
 
 | Campo | Valor |
 |---|---|
-| Objetivo | Comprobar las reglas de T02 que no necesitan base: fechas invertidas, metas inválidas, textos, coordenadas, teléfono y reconocimiento del nombre duplicado. |
-| Datos | Objetos en memoria; ninguna conexión. |
-| Pasos | `.\mvnw.cmd clean verify` sin `BD_URL`. |
-| Esperado | BUILD SUCCESS; `CampaniaServiceTest` (13) y `HospitalServiceTest` (8) en verde, junto con las 7 de `JPAUtilTest`. |
-| Obtenido | BUILD SUCCESS. 28 pruebas, 0 fallos, 0 errores, 0 omitidas. |
+| Objetivo | Comprobar sin base de datos las reglas de T02 y la traducción de errores: fechas invertidas, metas inválidas, textos, coordenadas (V004), teléfono, nombre duplicado, departamento inexistente, caída de la conexión y falta de configuración. |
+| Datos | Objetos en memoria y excepciones simuladas con su SQLSTATE; ninguna conexión. |
+| Pasos | `.\mvnw.cmd clean verify` sin variables de conexión. |
+| Esperado | BUILD SUCCESS con `CampaniaServiceTest` (16) y `HospitalServiceTest` (9), y sin cambios en las 31 de C1 y A (`DonanteServiceTest` 24, `JPAUtilTest` 7). |
+| Obtenido | BUILD SUCCESS: 56 pruebas, 0 fallos, 0 errores, 0 omitidas. |
 | Resultado | Pasa |
-| Fecha | 2026-11-29 (UTC−6) |
+| Fecha | 2026-11-30 (UTC−6) |
 | Entorno | Windows 11, Java 21.0.13.1 (Microsoft), Maven Wrapper. |
 | Autor | Erving Miranda |
-| Evidencia | Salida de Maven (no se guardó archivo). |
-| Observaciones | Las dos pruebas `guardarValidaAntesDeTocarLaBase` demuestran que una campaña u hospital inválido se rechaza antes de abrir la conexión. |
+| Evidencia | Salida de Maven; la misma ejecución con base está en [`evidencias/C2-BD.txt`](evidencias/C2-BD.txt). |
+| Observaciones | `DonanteServiceTest` cubre la traducción de errores de Donantes, que ahora delega en `ErrorBaseDatos.traducir`. Sus 24 casos pasan sin cambios. |
 
-## C2-VISTAS · Carga, desconexión y validación de Campañas y Hospitales
-
-| Campo | Valor |
-|---|---|
-| Objetivo | Comprobar que las vistas cargan con los controladores conectados, que la base no bloquea el hilo de JavaFX y que la falta de conexión se avisa sin cerrar la aplicación. |
-| Datos | Sin base: `BD_URL` apunta a un host privado que no responde (`connectTimeout=4`), con `sslmode=verify-full` y un certificado ficticio para pasar el chequeo de `JPAUtil`. |
-| Pasos | Programa temporal fuera del repositorio, en el módulo compilado con la misma división de *module path* y *classpath* que IntelliJ. Carga cada vista en una ventana de 1008 × 601 y acciona sus controles. |
-| Esperado | Ver tabla. |
-| Obtenido | 24/24 comprobaciones como se esperaba. |
-| Resultado | Pasa |
-| Fecha | 2026-11-29 23:30 (UTC−6) |
-| Entorno | Windows 11, Java 21.0.13.1 (Microsoft), JavaFX 21.0.6, Hibernate 6.6.59. |
-| Autor | Erving Miranda |
-| Evidencia | `evidencias/C2-campanias-desconexion.png`, `C2-campanias-errores.png`, `C2-hospitales-desconexion.png` |
-
-| Caso | Vista | Acción | Esperado | Obtenido |
-|---|---|---|---|---|
-| V1 | Ambas | Abrir la vista | `pgrCarga` visible; el hilo de JavaFX responde en menos de 500 ms | Igual (0–7 ms) |
-| V2 | Ambas | Esperar el fallo de conexión | `pgrCarga` oculto y aviso «No se pudieron cargar…» con «Reintentar» | Igual |
-| V3 | Ambas | Guardar con la ficha vacía | Mensajes de nombre y departamento | Igual |
-| V4 | Campañas | Pulsar «Buscar» localidad | Aviso de servicio no disponible, edición manual activada y ninguna localidad simulada | Igual |
-| V5 | Campañas | Fin anterior al inicio y meta 0 | «El fin no puede ser anterior al inicio.» y mensaje de meta | Igual |
-| V6 | Campañas | Revisar combos y feriados | Los cuatro estados del esquema; «Todos» + estados en el filtro; sin aviso de feriado simulado | Igual |
-| V7 | Ambas | «Reintentar» sin conexión | Oculta el aviso, muestra la carga y vuelve a avisar | Igual |
-
-## C2-BD · Persistencia de campañas y hospitales en PostgreSQL desechable
+## C2-BD · Persistencia, restricciones y regresión de C1 en PostgreSQL desechable
 
 | Campo | Valor |
 |---|---|
-| Objetivo | T02 con PostgreSQL real: validación de las entidades contra el esquema, alta, edición con el mismo id, filtros, duplicados, desactivación que conserva las solicitudes, restricciones referenciales y persistencia al volver a abrir las vistas. |
-| Datos | Contenedor Docker `postgres:17` (PostgreSQL 17.12, la versión de Supabase) solo en `127.0.0.1:55433`, con V001–V004, `crear_cuenta_app.sql` (cuenta `rd_prueba`) y S001 aplicados en ese orden. Nunca se escribió en Supabase. |
-| Conexión | TLS con una CA local de pruebas y certificado `CN=localhost`: `BD_URL` con `sslmode=verify-full` y `sslrootcert` apuntando a esa CA. `JPAUtil` no se modificó. CA, claves y contraseñas quedaron fuera del repositorio. |
-| Pasos | 1) `.\mvnw.cmd test -Dtest=CampaniasHospitalesIT,ConexionSupabaseIT` con `BD_DESECHABLE=si`. 2) Contraprueba de `validate`, renombrando un momento `campania.meta_unidades`. 3) Script psql de restricciones en una transacción revertida, con `SET ROLE rd_prueba` para los permisos. 4) Programa temporal que llama a `Launcher.main()` y recorre Campañas y Hospitales desde la barra lateral. |
-| Esperado | Ver tabla. |
-| Obtenido | Integración 9/9; `validate` rechaza el esquema alterado; restricciones 14/14; aplicación desde `Launcher` 21/21 tras corregir un error encontrado en este paso (ver observaciones). |
+| Objetivo | T02 contra PostgreSQL real después de integrar C1: validación de las entidades, alta, edición con el mismo id, duplicados, desactivación, restricciones referenciales y que Donantes siga funcionando. |
+| Datos | Contenedor Docker `postgres:17` (PostgreSQL 17.12, la versión de Supabase) solo en `127.0.0.1:55433`, recreado desde cero con V001–V004, `crear_cuenta_app.sql` (cuenta `rd_prueba`) y S001, en ese orden. Nunca se escribió en Supabase. |
+| Conexión | TLS con una CA local de pruebas y certificado `CN=localhost`: `BD_URL` con `sslmode=verify-full`, sin tocar `JPAUtil`. `BD_PRUEBA_URL` apunta a la misma base para `DonantesConflictoIT`. CA, claves y contraseñas quedaron fuera del repositorio. |
+| Pasos | 1) `.\mvnw.cmd clean verify -Dtest=*IT,*Test` con esas variables. 2) Contraprueba de `validate`: renombrar un momento `hospital.telefono`. 3) Script psql de restricciones en una transacción revertida, con `SET ROLE rd_prueba` para los permisos. |
+| Esperado | Todas las pruebas en verde y ninguna omitida; la fábrica rechaza el esquema alterado; cada restricción con su SQLSTATE. |
+| Obtenido | 79/79 pruebas (C2: 7 de integración y 25 unitarias; C1: `DonanteDAOIT` 6, `DonantesT01IT` 5, `DonantesConflictoIT` 2, `DonanteServiceTest` 24; A: `ConexionSupabaseIT` 3 y `JPAUtilTest` 7). `validate`: `missing column [telefono] in table [hospital]`. Restricciones: 14/14. |
 | Resultado | Pasa |
-| Fecha | 2026-11-29 (UTC−6) |
-| Entorno | Windows 11, Docker 29.9.3, Java 21.0.13.1 (Microsoft), Hibernate 6.6.59, pgjdbc 42.7.15, JavaFX 21.0.6. |
+| Fecha | 2026-11-30 (UTC−6) |
+| Entorno | Windows 11, Docker 29.9.3, Java 21.0.13.1 (Microsoft), Hibernate 6.6.59, pgjdbc 42.7.15. |
 | Autor | Erving Miranda |
-| Evidencia | [`evidencias/C2-BD.txt`](evidencias/C2-BD.txt), `C2-campanias-datos.png`, `C2-campanias-guardada.png`, `C2-hospitales-duplicado.png`, `C2-hospitales-datos.png` |
+| Evidencia | [`evidencias/C2-BD.txt`](evidencias/C2-BD.txt) |
 
 | Caso | Cómo | Esperado | Obtenido |
 |---|---|---|---|
-| D1 | `ConexionSupabaseIT` | Conecta como `rd_*` y lee los 17 departamentos | 2/2; «Conectado como rd_prueba a PostgreSQL 17.12» |
-| D2 | IT · `listaCampaniasYHospitalesConSuDepartamento` | Se crea la fábrica (validación de `Campania` y `Hospital`) y se leen las campañas y hospitales de S001 con su departamento | Igual |
-| D3 | IT · `creaYEditaUnaCampaniaConservandoSuId` | Alta, edición con el mismo id y valores nuevos al releer | Igual |
-| D4 | IT · `rechazaUnaCampaniaConFechasInvertidasSinGuardarla` | `ValidacionException` y el mismo número de campañas | Igual |
-| D5 | IT · `guardaLasCoordenadasDeUnaLocalidadElegida` | Latitud y longitud guardadas y releídas | Igual |
-| D6 | IT · `rechazaUnDepartamentoQueNoExiste` | «El departamento elegido no existe en el catálogo.» para campaña y hospital, sin guardar | Igual |
-| D7 | IT · `rechazaNombresDeHospitalDuplicados` | `NombreDuplicadoException` con el nombre exacto y en mayúsculas | Igual |
-| D8 | IT · `desactivarUnHospitalConservaSuIdYSusSolicitudes` | Hospital A inactivo con el mismo id y las mismas solicitudes; se reactiva al final | Igual |
-| D9 | Columna `meta_unidades` renombrada | La fábrica no se crea | `Schema-validation: missing column [meta_unidades] in table [campania]` |
-| D10 | psql R1–R3 como `rd_prueba` | Borrar hospital o campaña y modificar departamentos: `42501` | 3/3 |
-| D11 | psql R4–R5 como `rd_prueba` | Departamento inexistente en campaña u hospital: `23503` | 2/2 |
-| D12 | psql R6–R10 como `rd_prueba` | Nombre repetido `23505`; fechas invertidas, meta 0, estado desconocido y una sola coordenada `23514` | 5/5 |
-| D13 | psql R11 como `rd_prueba` | Desactivar un hospital con solicitudes se acepta | Aceptado |
-| D14 | psql R12–R14 como dueño | Borrar hospital con solicitudes, campaña con donaciones o departamento en uso: `23503` | 3/3 |
-| D15 | `Launcher` · Campañas | Carga de la base, 17 departamentos, filtro «matagalpa» (1 fila) y estado Finalizada (2), alta escrita a mano, «Reintentar» sin perder la ficha, edición y, al reabrir, meta 50, En curso, Estelí y sin coordenadas | 14/14 |
-| D16 | `Launcher` · Hospitales | Alta, edición inmediata, duplicado en mayúsculas con mensaje junto al nombre y la ficha intacta, desactivación y, al reabrir, mismo id, inactivo, teléfono editado y León | 7/7 |
+| D1 | IT · `listaCampaniasYHospitalesConSuDepartamento` | Se crea la fábrica (validación de `Campania` y `Hospital`) y se leen las campañas y hospitales de S001 con su departamento | Igual |
+| D2 | IT · `creaYEditaUnaCampaniaConservandoSuId` | Alta, edición con el mismo id y valores nuevos al releer | Igual |
+| D3 | IT · `rechazaUnaCampaniaConFechasInvertidasSinGuardarla` | `ValidacionException` y el mismo número de campañas | Igual |
+| D4 | IT · `guardaLasCoordenadasDeUnaLocalidadElegida` | Latitud y longitud guardadas y releídas | Igual |
+| D5 | IT · `rechazaUnDepartamentoQueNoExiste` | «El departamento elegido no existe en el catálogo.» para campaña y hospital (traducción de `fk_*_departamento`), sin guardar | Igual |
+| D6 | IT · `rechazaNombresDeHospitalDuplicados` | `NombreDuplicadoException` con el nombre exacto y en mayúsculas | Igual |
+| D7 | IT · `desactivarUnHospitalConservaSuIdYSusSolicitudes` | Hospital A inactivo con el mismo id y sus solicitudes; se reactiva al final | Igual |
+| D8 | `hospital.telefono` renombrada | La fábrica no se crea | `Schema-validation: missing column [telefono] in table [hospital]` |
+| D9 | psql R1–R3 como `rd_prueba` | Borrar hospital o campaña y modificar departamentos: `42501` | 3/3 |
+| D10 | psql R4–R5 como `rd_prueba` | Departamento inexistente: `23503` | 2/2 |
+| D11 | psql R6–R10 como `rd_prueba` | Nombre repetido `23505`; fechas invertidas, meta 0, estado desconocido y una sola coordenada `23514` | 5/5 |
+| D12 | psql R11 como `rd_prueba` | Desactivar un hospital con solicitudes se acepta | Aceptado |
+| D13 | psql R12–R14 como dueño | Borrar hospital con solicitudes, campaña con donaciones o departamento en uso: `23503` | 3/3 |
 
-Observaciones:
+Las pruebas de escritura de `CampaniasHospitalesIT` solo corren si `BD_URL` apunta a `localhost` o `127.0.0.1` (la misma guarda que `DonantesConflictoIT`): con Supabase se ejecuta solo D1.
 
-- **Error encontrado y corregido.** En las dos primeras ejecuciones de D15 la edición no se guardaba. Tras guardar, la recarga volvía a llenar `cmbDepartamento` y JavaFX borraba el departamento elegido, así que el siguiente «Guardar» decía «Elija el departamento.». Por la misma causa podía pasar al pulsar «Reintentar» y en Hospitales; ambos casos se añadieron a D15 y D16. Ahora el catálogo se carga una sola vez por vista, porque es de solo lectura. Las campañas 16–17 y los hospitales 10–11 de la base desechable son de esas ejecuciones.
-- D15 y D16 accionan los controles desde código, no con ratón y teclado. Tab, foco y Scene Builder ya se comprobaron en B y no cambiaron.
+## C2-MANUAL · Campañas y Hospitales desde `Launcher`, con ratón y teclado
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Usar las vistas como un operador, con la aplicación arrancada desde `Launcher` y conectada a la base: altas y ediciones válidas e inválidas, filtros, selección, duplicados, desactivación, persistencia al volver a abrir, Enter, Tab y Mayús+Tab, estados de vacío y error, y los tamaños 1200 × 700 y 1024 × 640. |
+| Datos | La base desechable de C2-BD, recién creada con S001. |
+| Pasos | Programa temporal fuera del repositorio que llama a `Launcher.main()` y maneja la ventana con `javafx.scene.robot.Robot`, es decir, con el ratón y el teclado del sistema: clics, texto, Tab, Mayús+Tab y Enter. Los signos que dependen de la distribución del teclado (tildes, «/», «,», «-») se pegan con Ctrl+V. Ver tabla. |
+| Esperado | Ver tabla. |
+| Obtenido | 24/24 (M01–M17 y H01–H07). El mismo recorrido incluye R1–R5 y R2b de C2-RECONEXIÓN, también en verde. |
+| Resultado | Pasa, con lo pendiente que se indica abajo |
+| Fecha | 2026-11-30 (UTC−6) |
+| Entorno | Windows 11 con escalado de pantalla fraccionario, Java 21.0.13.1 (Microsoft), JavaFX 21.0.6. |
+| Autor | Erving Miranda |
+| Evidencia | [`evidencias/C2-MANUAL.txt`](evidencias/C2-MANUAL.txt) y las capturas `C2-campanias-*.png` y `C2-hospitales-*.png` |
+| Observaciones | El control del escritorio del asistente no pudo registrar la ventana de Java (no figura en el menú Inicio), así que la entrada la generó el `Robot` de JavaFX en lugar de una persona. A 1024 × 640, el mínimo de la ventana, la escena mide 1009,3 × 602,7 en este equipo por el escalado; las capturas `-1024` tienen ese tamaño redondeado. Una primera ejecución detectó que «Reintentar» se recortaba a «Rei…» junto al aviso largo de desconexión; se corrigió con `minWidth="-Infinity"`, como André hizo con «Buscar» en `604ab5c`, y R2b lo comprueba. **Pendiente:** abrir en el Scene Builder de IntelliJ los dos FXML con ese atributo nuevo, y un recorrido hecho por una persona. |
+
+| Caso | Acción | Esperado | Obtenido |
+|---|---|---|---|
+| M01 | Donantes desde la barra lateral | Carga sus filas sin avisos (regresión de C1) | Igual |
+| M02 | Campañas | Las 3 campañas de S001, 17 departamentos en el combo, sin muestras de B | Igual ([lista](evidencias/C2-campanias-lista.png)) |
+| M03–M06 | Escribir «matagalpa»; estado Planificada; añadir «zzz»; «Limpiar» | 1 fila; 1 fila; estado vacío; todas | Igual ([filtro](evidencias/C2-campanias-filtro.png), [vacío](evidencias/C2-campanias-vacio.png)) |
+| M07 | Clic en una fila | «Editar campaña» con sus datos | Igual ([ficha](evidencias/C2-campanias-ficha.png)) |
+| M08 | «+ Nueva campaña» y Guardar vacío | 7 mensajes y el foco en el nombre | Igual |
+| M09 | «Buscar» localidad | Aviso de servicio no disponible, edición manual activada, ninguna localidad simulada | Igual ([aviso](evidencias/C2-campanias-localidad-manual.png)) |
+| M10 | Lugar a mano, Estelí, inicio 20/12/2026, fin 18/12/2026, meta 0 y Guardar | Mensaje de fin anterior al inicio y de meta, sin guardar | Igual ([errores](evidencias/C2-campanias-errores.png)) |
+| M11 | Ficha válida; clic en un DatePicker, clic en el filtro y Enter | No guarda | Igual |
+| M12 | Enter en «Buscar localidad» | Busca y no guarda | Igual |
+| M13 | Tab desde el nombre hasta Guardar y Mayús+Tab de vuelta | Nombre → Buscar localidad → Buscar → casilla manual → Lugar → Departamento → Inicio → Fin → Meta → Estado → Guardar, y el mismo camino al revés, sin guardar | Igual |
+| M14 | Enter en el nombre | Guarda la campaña escrita a mano | Igual |
+| M15–M16 | Meta 55 y «En curso», Guardar; ir a Hospitales y volver | Sin filas nuevas; al reabrir, mismo id, meta 55, En curso, Estelí | Igual ([guardada](evidencias/C2-campanias-guardada.png)) |
+| M17 | Ventana a 1024 × 640 y Guardar vacío | Todo cabe; la ficha se desplaza con los 7 errores | Igual ([1024](evidencias/C2-campanias-1024.png)) |
+| H01–H02 | Hospitales; «+ Nuevo hospital» y Guardar vacío | 4 hospitales de S001; mensajes de nombre y departamento | Igual ([lista](evidencias/C2-hospitales-lista.png), [errores](evidencias/C2-hospitales-errores.png)) |
+| H03 | Nombre, León, teléfono y Enter en el teléfono | Guarda | Igual |
+| H04 | El mismo nombre en mayúsculas y Guardar | «Ya existe un hospital con ese nombre.» junto al nombre, la ficha intacta y sin fila nueva | Igual ([duplicado](evidencias/C2-hospitales-duplicado.png)) |
+| H05 | Cambiar el teléfono sin guardar, clic en la fila seleccionada y Enter | No guarda desde la tabla | Igual |
+| H06 | Desmarcar «Activo», Guardar; ir a Campañas y volver | Mismo id, inactivo, León, teléfono 2200-0177 | Igual ([inactivo](evidencias/C2-hospitales-inactivo.png)) |
+| H07 | Ventana a 1024 × 640 | Tabla y ficha caben | Igual ([1024](evidencias/C2-hospitales-1024.png)) |
+
+## C2-RECONEXIÓN · Caída real de la base y «Reintentar»
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Cerrar el pendiente de C1: comprobar con una caída real que la vista avisa sin bloquearse, conserva lo escrito y se recupera con «Reintentar». |
+| Datos | La base desechable de C2-BD. La caída se provoca con `docker stop` del contenedor y se restablece con `docker start`; Supabase no se tocó. |
+| Pasos | Dentro del recorrido de C2-MANUAL (R1–R5 y R2b); aparte, en Donantes (D1–D3) y abriendo Campañas y Hospitales con la base detenida desde el inicio (S1–S4), con el mismo método. |
+| Esperado | Ver tabla. |
+| Obtenido | 13/13 como se esperaba. |
+| Resultado | Pasa |
+| Fecha | 2026-11-30 (UTC−6) |
+| Entorno | El de C2-MANUAL. |
+| Autor | Erving Miranda |
+| Evidencia | [`evidencias/C2-MANUAL.txt`](evidencias/C2-MANUAL.txt), [desconexión](evidencias/C2-campanias-desconexion.png) y [reconexión](evidencias/C2-campanias-reconexion.png) |
+| Observaciones | El pool interno de Hibernate no detecta conexiones muertas. Tras la caída, el primer uso falla con SQLSTATE `08006` y `ErrorBaseDatos.traducir` cierra la fábrica (`JPAUtil.cerrar()`); así «Reintentar» abre conexiones nuevas. Antes de integrar C1, Campañas y Hospitales no cerraban la fábrica. S1–S4 cubren un segundo defecto, deducido del código al revisarlo y no observado en ejecución: el catálogo de departamentos se leía del DAO sin traducir, así que una caída al abrir la vista habría mostrado «error inesperado» en lugar del aviso con «Reintentar». Ahora se lee con `listarDepartamentos()` del servicio, como en Donantes. |
+
+| Caso | Acción | Esperado | Obtenido |
+|---|---|---|---|
+| R1 | Campaña nueva escrita en la ficha; detener la base; Guardar | Aviso «No hay conexión con la base de datos…» con «Reintentar» | Igual |
+| R2 | Medir la respuesta de la ventana y revisar la ficha | La ventana responde y la ficha conserva lo escrito | Responde en 0 ms; la ficha intacta |
+| R2b | Ver el aviso largo | «Reintentar» completo | Igual, tras la corrección del ancho mínimo |
+| R3 | «Reintentar» con la base aún detenida | Vuelve a avisar | Igual |
+| R4 | Arrancar la base y «Reintentar» | Se oculta el aviso, se recarga la lista y la ficha sigue igual | Igual |
+| R5 | Guardar | La campaña pendiente se guarda | Igual |
+| D1 | Donantes con la base arriba | Carga la lista | 13 donantes |
+| D2 | Detener la base; ir a Inicio y volver a Donantes | «No hay conexión con la base de datos. Revise la red e intente de nuevo.» | Igual |
+| D3 | Arrancar la base y «Reintentar» | Recupera la lista | Igual |
+| S1–S2 | Detener la base, abrir la aplicación y entrar en Campañas y en Hospitales | Aviso «No hay conexión con la base de datos…» con «Reintentar», sin error genérico | Igual en las dos |
+| S3–S4 | Arrancar la base, «Reintentar» en Hospitales y volver a Campañas | Cargan sus listas y los 17 departamentos | Igual |
