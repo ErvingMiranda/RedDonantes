@@ -96,6 +96,8 @@ public class MainController {
         vistaConError = false;
         URL vista = RedDonantesApplication.class.getResource(archivo);
         if (vista == null) {
+            vistaConError = true;
+            mostrarAviso(titulo, "Este módulo todavía no está disponible.", "aviso");
         } else {
             try {
                 Parent raiz = FXMLLoader.load(vista);
