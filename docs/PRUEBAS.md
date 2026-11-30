@@ -146,6 +146,7 @@ Observaciones:
 | Entorno | Windows 11, Java 21.0.13 (Microsoft), JavaFX 21.0.6. |
 | Autor | André Guido |
 | Evidencia | [`evidencias/B-inicio-1200.png`](evidencias/B-inicio-1200.png) |
+| Observaciones | Vista inexistente, corregida tras la revisión del PR: con `mostrarHospitales` apuntando a `hospitales-viewX.fxml`, Hospitales muestra el aviso amarillo «Este módulo todavía no está disponible.» con su título; con el nombre original, la vista carga. Comprobado a mano con `Launcher`. |
 
 ## B-TAMAÑOS · Ventana a 1200 × 700 y 1024 × 640
 
@@ -242,13 +243,12 @@ Observaciones:
 | Datos | Muestras de cada vista. |
 | Pasos | Ejecutar `Launcher` en IntelliJ. Abrir las 7 vistas y achicar la ventana al mínimo. Recorrer cada vista con Tab y Mayús+Tab mirando el foco. Pulsar Enter en un filtro, en una tabla y dentro de cada formulario. |
 | Esperado | Sin excepciones en la consola. La ventana no baja de 1024 × 640. Anillo de foco visible en el menú, los botones, los campos, los combos, las casillas y las tablas. Enter ejecuta la acción principal solo con el foco dentro de su formulario; en la cédula de Donaciones y en la localidad de Campañas, Enter busca. |
-| Obtenido | Abre sin excepciones en la consola y las 7 vistas cargan desde la barra lateral. La ventana no baja de 1024 × 640. El foco avanza con Tab y se ve en el control activo. Enter en el filtro de nombre de Donantes y con una fila de la tabla seleccionada no guarda ni muestra mensajes. Guardar con la ficha vacía marca en rojo los campos obligatorios y lleva el foco al primero. En Donaciones, la búsqueda por cédula devuelve el donante de muestra. |
+| Obtenido | Abre sin excepciones en la consola y las 7 vistas cargan desde la barra lateral. La ventana no baja de 1024 × 640. El foco avanza con Tab y se ve en el control activo. Enter en el filtro de nombre de Donantes y con una fila de la tabla seleccionada no guarda ni muestra mensajes. Enter dentro de la ficha vacía de Donantes muestra los 7 mensajes y lleva el foco a la cédula; con datos válidos, los mensajes desaparecen. En Donaciones, la búsqueda por cédula devuelve el donante de muestra. |
 | Resultado | Pasa |
 | Fecha | 2026-11-29 (UTC−6) |
 | Entorno | Windows 11, IntelliJ IDEA 2026.3.0.1, Java 21.0.13, JavaFX 21.0.6. |
 | Autor | André Guido |
 | Evidencia | — (comprobación manual) |
-| Observaciones | Enter dentro de la ficha no se probó por separado: la validación de la ficha vacía se comprobó con el botón Guardar. |
 
 ## B-SCENEBUILDER · Abrir, guardar y recargar cada FXML
 

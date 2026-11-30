@@ -152,7 +152,15 @@ Probado el 29 nov 2026 en Windows 11, con Java 21.0.13 y JavaFX 21.0.6:
   - No hay advertencias de CSS.
 - Las 37 capturas `B-*.png` salen del mismo programa.
 
-**No verificado todavía:** el foco visible con la ventana real, que Enter solo actúe dentro de los formularios (necesita foco real de ventana) y guardar y recargar cada FXML en Scene Builder conservando `stylesheets`. Tampoco se ha recorrido la versión final desde `Launcher` con la ventana visible. Estas comprobaciones son B-VENTANA y B-SCENEBUILDER en `docs/PRUEBAS.md`.
+Comprobado a mano con la ventana real, en IntelliJ IDEA 2026.3.0.1 (B-VENTANA y B-SCENEBUILDER en `docs/PRUEBAS.md`):
+
+- La aplicación abre desde `Launcher` sin excepciones y las 7 vistas cargan desde la barra lateral.
+- La ventana no baja de 1024 × 640.
+- El foco avanza con Tab y se ve en el control activo. Enter en un filtro o en una tabla no guarda; dentro de la ficha de Donantes ejecuta Guardar: vacía muestra los mensajes y lleva el foco a la cédula, y con datos válidos los mensajes desaparecen.
+- Los FXML abren en el Scene Builder integrado con sus estilos, y cambiar y deshacer un texto no altera los archivos.
+- Una vista inexistente muestra el aviso amarillo «Este módulo todavía no está disponible.» con el título del módulo (corrección pedida en la revisión del PR).
+
+**No verificado todavía:** la interfaz con datos reales, que llega cuando cada módulo se conecte a su servicio.
 
 ## Avisos para quien conecte los datos
 
