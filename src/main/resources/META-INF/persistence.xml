@@ -13,6 +13,7 @@
         -->
         <class>ni.edu.uam.reddonantes.model.Departamento</class>
         <class>ni.edu.uam.reddonantes.model.Donante</class>
+        <class>ni.edu.uam.reddonantes.model.ResumenDonaciones</class>
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
 
         <properties>
