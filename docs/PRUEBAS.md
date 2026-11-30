@@ -115,3 +115,153 @@ Observaciones:
 | Entorno | Supabase, PostgreSQL 17.12. |
 | Autor | Víctor Alcocer |
 | Evidencia | [`evidencias/A-PERMISOS-supabase.txt`](evidencias/A-PERMISOS-supabase.txt) |
+
+## B-COMPILACIÓN · Compilación y carga de las vistas
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar que el proyecto compila y que cada FXML carga con su controlador, con todos sus `onAction`. |
+| Datos | Ninguno: las vistas usan las muestras de `cargarMuestras()`. |
+| Pasos | `.\mvnw.cmd clean verify`. Después, un programa de prueba carga `main-view.fxml` desde el módulo compilado y abre las 7 vistas desde la barra lateral, sin mostrar la ventana. |
+| Esperado | BUILD SUCCESS. Las 7 vistas cargan sin excepciones ni advertencias de CSS. |
+| Obtenido | BUILD SUCCESS. 7/7 vistas cargan; 0 advertencias de CSS. |
+| Resultado | Pasa |
+| Fecha | 2026-11-29 (UTC−6) |
+| Entorno | Windows 11, Java 21.0.13 (Microsoft), JavaFX 21.0.6, Maven Wrapper. |
+| Autor | André Guido |
+| Evidencia | [`evidencias/B-inicio-1200.png`](evidencias/B-inicio-1200.png) y las demás `B-*-1200.png` |
+| Observaciones | El programa de prueba es temporal y no está en el repositorio. Si faltara un `onAction` en un controlador, su FXML no cargaría. |
+
+## B-NAVEGACIÓN · Ventana principal y navegación
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar el título de cada módulo, que el módulo activo no se recarga y que una vista con error se puede reintentar. |
+| Datos | Un `hospitales-view.fxml` roto a propósito (con un `onAction` inexistente), escrito solo en `target/classes` y borrado al terminar. |
+| Pasos | Pulsar cada módulo; pulsar de nuevo el activo; pulsar Hospitales con la vista rota, corregirla y volver a pulsar. |
+| Esperado | Título «RedDonantes · ‹módulo›». El módulo activo conserva la misma vista. La vista rota muestra el aviso rojo sin cerrar la ventana y, una vez corregida, carga al pulsarla. |
+| Obtenido | Lo esperado. El `LoadException` queda registrado con `System.Logger`; una vista que carga bien no se recarga al pulsarla otra vez. |
+| Resultado | Pasa |
+| Fecha | 2026-11-29 (UTC−6) |
+| Entorno | Windows 11, Java 21.0.13 (Microsoft), JavaFX 21.0.6. |
+| Autor | André Guido |
+| Evidencia | [`evidencias/B-inicio-1200.png`](evidencias/B-inicio-1200.png) |
+| Observaciones | Vista inexistente, corregida tras la revisión del PR: con `mostrarHospitales` apuntando a `hospitales-viewX.fxml`, Hospitales muestra el aviso amarillo «Este módulo todavía no está disponible.» con su título; con el nombre original, la vista carga. Comprobado a mano con `Launcher`. |
+
+## B-TAMAÑOS · Ventana a 1200 × 700 y 1024 × 640
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar que las 7 vistas caben en el tamaño habitual y en el mínimo. |
+| Datos | Muestras de cada vista. |
+| Pasos | Instantánea de la ventana a 1200 × 700 y a 1008 × 601 (área útil de una ventana de 1024 × 640), y con todos los mensajes de error visibles. |
+| Esperado | Sin textos cortados ni desplazamiento horizontal. |
+| Obtenido | Todo cabe en las 7 vistas. Con todos los errores visibles, la tabla de Donantes se reduce a unas 4 filas con barra vertical y la ficha de Campañas se desplaza. |
+| Resultado | Pasa |
+| Fecha | 2026-11-29 17:11 (UTC−6) |
+| Entorno | Windows 11, Java 21.0.13 (Microsoft), JavaFX 21.0.6, fuente Segoe UI. |
+| Autor | André Guido |
+| Evidencia | `evidencias/B-*-1200.png`, `evidencias/B-*-1024.png`, [`evidencias/B-donantes-errores.png`](evidencias/B-donantes-errores.png), [`evidencias/B-campanias-errores.png`](evidencias/B-campanias-errores.png) |
+| Observaciones | El tamaño mínimo de la ventana lo fija `start()`; se comprueba a mano en B-VENTANA. |
+
+## B-ESTADOS · Carga, desconexión, error y vacío
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar los cuatro estados de cada vista y los de la búsqueda de localidad y el aviso de feriado. |
+| Datos | Mensajes de ejemplo; para el vacío, `mostrarVacio()` deja las tablas sin filas. |
+| Pasos | En cada vista se llama a `mostrarCarga(true)`, `mostrarDesconexion(…)`, `mostrarError(…)` y `mostrarVacio()`, y después a `reintentar()`. En Campañas, además, `mostrarCargaLocalidad(true)`, `mostrarErrorLocalidad(…)` y `mostrarErrorFeriado(…)`. |
+| Esperado | Indicador de carga, aviso amarillo con «Reintentar», aviso rojo y el texto de la tabla vacía. «Reintentar» oculta los avisos. |
+| Obtenido | 7/7 vistas como se esperaba. En Solicitudes, sin solicitudes se oculta el detalle. En Campañas, «Buscar» se deshabilita mientras carga y los errores de los dos servicios se muestran junto a su campo. |
+| Resultado | Pasa |
+| Fecha | 2026-11-29 17:11 (UTC−6) |
+| Entorno | Windows 11, Java 21.0.13 (Microsoft), JavaFX 21.0.6. |
+| Autor | André Guido |
+| Evidencia | `evidencias/B-*-estados.png`, [`evidencias/B-campanias-servicios-error.png`](evidencias/B-campanias-servicios-error.png) |
+| Observaciones | Los métodos de estado son privados y todavía nadie los llama; los usará el servicio de cada módulo. |
+
+## B-FORMULARIOS · Filtros, validaciones y flujos con las muestras
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar que los filtros, los mensajes junto a cada campo y los flujos de cada vista se comportan como dice el contrato, sin calcular reglas. |
+| Datos | Muestras de cada controlador (donantes Ana … Félix, unidades U-018 … U-035, SOL-012 … SOL-015, campañas A … F, hospitales A … D). |
+| Pasos | Los casos de la tabla, con el programa de prueba. |
+| Esperado | Ver tabla. |
+| Obtenido | 21/21 casos como se esperaba. |
+| Resultado | Pasa |
+| Fecha | 2026-11-29 (UTC−6) |
+| Entorno | Windows 11, Java 21.0.13 (Microsoft), JavaFX 21.0.6. |
+| Autor | André Guido |
+| Evidencia | `evidencias/B-donantes-*.png`, `B-donaciones-*.png`, `B-inventario-*.png`, `B-solicitudes-*.png`, `B-campanias-*.png`, `B-hospitales-*.png` |
+
+| Caso | Vista | Acción | Esperado | Obtenido |
+|---|---|---|---|---|
+| F1 | Donantes | Filtro «bruno»; después Managua + O− | 1 fila; tabla vacía con su mensaje | Igual |
+| F2 | Donantes | Guardar con la ficha vacía | 7 mensajes y el foco en la cédula | Igual |
+| F3 | Donantes | Cédula «123», correo sin «@», nacimiento futuro y motivo de impedimento sin fecha | Un mensaje en cada campo | Igual |
+| F4 | Donantes | «Dar de baja» y confirmar sin motivo; después con motivo (Enter) | Mensaje; desaparece | Igual |
+| F5 | Donantes | Seleccionar a Diego | «Dar de baja» deshabilitado e «Inactivo desde el 30/10/2026: …» | Igual |
+| F6 | Donaciones | Buscar con la cédula vacía y con una inexistente | Mensaje junto al campo | Igual |
+| F7 | Donaciones | Buscar a Bruno | Motivo visible y «Registrar» deshabilitado | Igual |
+| F8 | Donaciones | Buscar a Ana y registrar con fecha futura y sin unidades | Historial de 2 donaciones; dos mensajes | Igual |
+| F9 | Donaciones | Escribir «2/12/2026» y «31/02/2026» en la fecha | Queda 02/12/2026; la segunda se rechaza | Igual |
+| F10 | Inventario | Caducidad «Por vencer»; después Disponible + Vencida | U-024, U-030 y U-031; U-018 | Igual |
+| F11 | Inventario | Descartar U-031 sin motivo | Mensaje y foco en el motivo | Igual |
+| F12 | Inventario | Seleccionar U-022 (asignada) y U-026 (descartada) | Descarte deshabilitado con su explicación | Igual |
+| F13 | Solicitudes | Abrir la vista | SOL-014: «Faltan 2», U-029 asignada, U-031 propuesta y «Confirmar 1 unidad» | Igual |
+| F14 | Solicitudes | Desmarcar U-031; pulsar «Ver candidatos» | «Confirmar» deshabilitado; aparece Carla | Igual |
+| F15 | Solicitudes | Seleccionar SOL-015 y SOL-012 | Sin propuestas ni candidatos; «Completa» | Igual |
+| F16 | Solicitudes | «+ Nueva solicitud» y guardar con cantidad «abc» | 4 mensajes; fecha de hoy por defecto | Igual |
+| F17 | Campañas | Seleccionar la campaña E (Granada) | Aviso de feriado del 08/12/2026 | Igual |
+| F18 | Campañas | Buscar vacío, «masaya» (Enter) y «xyz» | Mensaje; 2 resultados que llenan lugar y departamento; mensaje de vacío | Igual |
+| F19 | Campañas | Fechas 24–26/12; después fin anterior al inicio y guardar | Aviso de Navidad; mensajes de nombre, lugar, fin, meta y estado | Igual |
+| F20 | Campañas | Filtro «gra», estado Planificada y estado Cancelada | 1, 2 y 1 filas | Igual |
+| F21 | Hospitales | Seleccionar B; «+ Nuevo hospital» y guardar vacío | Teléfono y «Activo» cargados; 2 mensajes | Igual |
+
+## B-TECLADO · Orden del foco con Tab
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar que Tab y Mayús+Tab recorren cada formulario en orden visual. |
+| Datos | Muestras de cada vista. |
+| Pasos | Se envían eventos de Tab desde el primer control de cada vista con formulario y se anota el control con foco; Mayús+Tab desde el botón principal en Donantes e Inventario. |
+| Esperado | Encabezado → filtros → tabla → campos de la ficha en orden de lectura → acciones. |
+| Obtenido | Orden correcto en Donantes, Donaciones, Inventario, Solicitudes, Campañas y Hospitales. Los controles ocultos o deshabilitados se saltan. |
+| Resultado | Pasa |
+| Fecha | 2026-11-29 (UTC−6) |
+| Entorno | Windows 11, Java 21.0.13 (Microsoft), JavaFX 21.0.6, sin ventana visible. |
+| Autor | André Guido |
+| Evidencia | — (salida del programa de prueba) |
+| Observaciones | Sin ventana visible no hay foco real: el anillo de foco y Enter se comprueban en B-VENTANA. |
+
+## B-VENTANA · Comprobación con la ventana real
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar con la aplicación abierta lo que no se puede probar sin ventana. |
+| Datos | Muestras de cada vista. |
+| Pasos | Ejecutar `Launcher` en IntelliJ. Abrir las 7 vistas y achicar la ventana al mínimo. Recorrer cada vista con Tab y Mayús+Tab mirando el foco. Pulsar Enter en un filtro, en una tabla y dentro de cada formulario. |
+| Esperado | Sin excepciones en la consola. La ventana no baja de 1024 × 640. Anillo de foco visible en el menú, los botones, los campos, los combos, las casillas y las tablas. Enter ejecuta la acción principal solo con el foco dentro de su formulario; en la cédula de Donaciones y en la localidad de Campañas, Enter busca. |
+| Obtenido | Abre sin excepciones en la consola y las 7 vistas cargan desde la barra lateral. La ventana no baja de 1024 × 640. El foco avanza con Tab y se ve en el control activo. Enter en el filtro de nombre de Donantes y con una fila de la tabla seleccionada no guarda ni muestra mensajes. Enter dentro de la ficha vacía de Donantes muestra los 7 mensajes y lleva el foco a la cédula; con datos válidos, los mensajes desaparecen. En Donaciones, la búsqueda por cédula devuelve el donante de muestra. |
+| Resultado | Pasa |
+| Fecha | 2026-11-29 (UTC−6) |
+| Entorno | Windows 11, IntelliJ IDEA 2026.3.0.1, Java 21.0.13, JavaFX 21.0.6. |
+| Autor | André Guido |
+| Evidencia | — (comprobación manual) |
+
+## B-SCENEBUILDER · Abrir, guardar y recargar cada FXML
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar que los FXML siguen siendo editables en Scene Builder sin perder su contrato. |
+| Datos | Los 8 FXML: `main`, `inicio`, `donantes`, `donaciones`, `inventario`, `solicitudes`, `campanias` y `hospitales`. |
+| Pasos | Abrir cada FXML en la pestaña Scene Builder de IntelliJ, cambiar el texto del título y deshacerlo con Ctrl+Z, revisar en el panel Commit si el archivo cambió y abrir la vista desde `Launcher`. |
+| Esperado | Cada vista abre en el Scene Builder integrado de IntelliJ y se ve con sus estilos. El diff no quita `stylesheets`, y la vista sigue cargando. |
+| Obtenido | Los FXML abren en el Scene Builder integrado y se ven con sus estilos. Al cambiar el texto del título y deshacerlo, ningún archivo quedó modificado (no aparecen en el panel Commit), así que `stylesheets` y el contrato se conservan. Las 7 vistas cargan desde `Launcher`. |
+| Resultado | Pasa |
+| Fecha | 2026-11-29 (UTC−6) |
+| Entorno | Windows 11, IntelliJ IDEA 2026.3.0.1 con su Scene Builder integrado, Java 21.0.13, JavaFX 21.0.6. |
+| Autor | André Guido |
+| Evidencia | — (comprobación manual) |
+| Observaciones | Antes de mover la política de columnas a los controladores, el Scene Builder integrado no abría las vistas con tabla, porque no reconoce las constantes de JavaFX 20 en el FXML. |

@@ -9,6 +9,7 @@ Pila: Java 21, JavaFX con FXML, Maven Wrapper, JPA/Hibernate con DAO sobre Postg
 Paquete raíz `ni.edu.uam.reddonantes`:
 
 - `controller`: controladores JavaFX. Manejan la vista y delegan.
+- `ui`: componentes JavaFX reutilizables entre módulos, como `CeldaEtiqueta`. Solo presentación y estilos; las reglas que deciden estados, aptitud o vencimientos quedan en cada módulo.
 - `model`: entidades JPA.
 - `dao`: acceso a datos con JPA.
 - `service`: reglas y operaciones que coordinan varios DAO o una transacción.
