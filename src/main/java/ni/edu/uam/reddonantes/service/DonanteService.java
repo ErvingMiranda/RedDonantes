@@ -1,10 +1,8 @@
 package ni.edu.uam.reddonantes.service;
 
-import ni.edu.uam.reddonantes.dao.ConfiguracionBDException;
 import ni.edu.uam.reddonantes.dao.DepartamentoDAO;
 import ni.edu.uam.reddonantes.dao.DonanteDAO;
 import ni.edu.uam.reddonantes.dao.FiltroDonantes;
-import ni.edu.uam.reddonantes.dao.JPAUtil;
 import ni.edu.uam.reddonantes.model.Departamento;
 import ni.edu.uam.reddonantes.model.Donante;
 import ni.edu.uam.reddonantes.model.ResumenDonaciones;
@@ -204,65 +202,34 @@ public class DonanteService {
     }
 
     // Convierte un error de JPA o de conexión en un mensaje para el operador. Los rechazos propios del servicio
-    // pasan sin cambios.
+    // pasan sin cambios; lo que no es propio de donantes lo traduce ErrorBaseDatos.
     static RuntimeException traducir(RuntimeException error) {
         if (error instanceof DonanteInvalidoException || error instanceof ServicioException) {
             return error;
-        }
-        if (error instanceof ConfiguracionBDException) {
-            return new ServicioException("La conexión con la base de datos no está configurada. " + error.getMessage(),
-                    true, error);
         }
         String estado = ErrorBaseDatos.sqlState(error);
         String restriccion = ErrorBaseDatos.restriccion(error);
         RuntimeException traducido = switch (estado == null ? "" : estado) {
             case "23505" -> "uq_donante_cedula".equals(restriccion)
                     ? new DonanteInvalidoException(CEDULA, "Ya existe un donante con esta cédula.", error)
-                    : new ServicioException("Ya existe un registro con esos datos.", false, error);
+                    : ErrorBaseDatos.traducir(error);
             case "23514" -> {
                 ReglaEsquema regla = restriccion == null ? null : REGLAS_ESQUEMA.get(restriccion);
                 yield regla != null
                         ? new DonanteInvalidoException(regla.campo(), regla.mensaje(), error)
-                        : new ServicioException("La base de datos rechazó los datos porque no cumplen una regla del registro.",
-                        false, error);
+                        : ErrorBaseDatos.traducir(error);
             }
             case "23503" -> "fk_donante_departamento".equals(restriccion)
                     ? new DonanteInvalidoException(DEPARTAMENTO, "El departamento elegido no existe en el catálogo.", error)
-                    : new ServicioException("Los datos hacen referencia a un registro que no existe.", false, error);
-            case "23502" -> new ServicioException("Falta un dato obligatorio.", false, error);
-            case "22001" -> new ServicioException("Uno de los datos es más largo de lo permitido.", false, error);
+                    : ErrorBaseDatos.traducir(error);
             case "55P03" -> new ServicioException(
                     "Otro operador está modificando este donante. Espere unos segundos e intente de nuevo.", false, error);
-            case "40001", "40P01" -> new ServicioException(
-                    "La operación coincidió con otra al mismo tiempo. Intente de nuevo.", false, error);
-            case "57014" -> new ServicioException(
-                    "La base de datos tardó demasiado en responder. Intente de nuevo.", false, error);
-            case "42501" -> new ServicioException(
-                    "La cuenta de la aplicación no tiene permiso para esta operación. Avise al equipo.", false, error);
-            default -> traducirOtro(estado, error);
+            default -> ErrorBaseDatos.traducir(error);
         };
         if (traducido instanceof ServicioException) {
             REGISTRO.log(System.Logger.Level.WARNING, "Error de base de datos en Donantes (SQLSTATE " + estado + ")", error);
         }
         return traducido;
-    }
-
-    // Clase 28: usuario o contraseña. Clases 08 (conexión), 53 (p. ej. demasiadas conexiones) y 57P (servidor
-    // detenido), o un fallo de red sin SQLSTATE: no hay conexión y la vista ofrece «Reintentar».
-    private static ServicioException traducirOtro(String estado, RuntimeException error) {
-        if (estado != null && estado.startsWith("28")) {
-            return new ServicioException("La base de datos rechazó el usuario o la contraseña de la conexión.", true, error);
-        }
-        if ((estado != null && (estado.startsWith("08") || estado.startsWith("53") || estado.startsWith("57P")))
-                || ErrorBaseDatos.esDeRed(error)) {
-            // El pool interno de Hibernate no comprueba las conexiones que presta: tras una caída se cierra la
-            // fábrica para que el siguiente intento («Reintentar») abra conexiones nuevas.
-            JPAUtil.cerrar();
-            return new ServicioException("No hay conexión con la base de datos. Revise la red e intente de nuevo.",
-                    true, error);
-        }
-        return new ServicioException("No se pudo completar la operación. Intente de nuevo; si el problema sigue, "
-                + "avise al equipo.", false, error);
     }
 
     private static <T> T conTraduccion(Supplier<T> operacion) {

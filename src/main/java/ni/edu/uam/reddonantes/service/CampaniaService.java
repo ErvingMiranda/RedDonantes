@@ -11,6 +11,7 @@ import java.util.function.Supplier;
 // el esquema sigue siendo la última barrera si algo llegara sin validar.
 public class CampaniaService {
 
+    private static final System.Logger REGISTRO = System.getLogger(CampaniaService.class.getName());
     private static final BigDecimal LATITUD_MAXIMA = BigDecimal.valueOf(90);
     private static final BigDecimal LONGITUD_MAXIMA = BigDecimal.valueOf(180);
 
@@ -55,16 +56,18 @@ public class CampaniaService {
         validarCoordenadas(campania.getLatitud(), campania.getLongitud());
     }
 
-    // Un departamento que ya no existe lo rechaza fk_campania_departamento; lo demás lo traduce ErrorBaseDatos.
+    // Un departamento que ya no existe lo rechaza fk_campania_departamento; lo demás (conexión incluida) lo
+    // traduce ErrorBaseDatos, igual que en Donantes.
     static RuntimeException traducir(RuntimeException error) {
         if (error instanceof ValidacionException || error instanceof ServicioException) {
             return error;
         }
-        if ("23503".equals(ErrorBaseDatos.sqlState(error))
-                && "fk_campania_departamento".equals(ErrorBaseDatos.restriccion(error))) {
+        String estado = ErrorBaseDatos.sqlState(error);
+        if ("23503".equals(estado) && "fk_campania_departamento".equals(ErrorBaseDatos.restriccion(error))) {
             return new ValidacionException("El departamento elegido no existe en el catálogo.");
         }
-        return error;
+        REGISTRO.log(System.Logger.Level.WARNING, "Error de base de datos en Campañas (SQLSTATE " + estado + ")", error);
+        return ErrorBaseDatos.traducir(error);
     }
 
     // Una campaña de un solo día es válida: fin igual al inicio (ck_campania_fechas).

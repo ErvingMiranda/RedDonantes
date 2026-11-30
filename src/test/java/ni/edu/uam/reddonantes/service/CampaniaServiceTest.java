@@ -1,16 +1,23 @@
 package ni.edu.uam.reddonantes.service;
 
+import jakarta.persistence.PersistenceException;
+import ni.edu.uam.reddonantes.dao.ConfiguracionBDException;
 import ni.edu.uam.reddonantes.model.Campania;
 import ni.edu.uam.reddonantes.model.Departamento;
 import ni.edu.uam.reddonantes.model.EstadoCampania;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.net.SocketException;
+import java.sql.SQLException;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // Reglas puras: no necesitan base de datos.
 class CampaniaServiceTest {
@@ -138,6 +145,33 @@ class CampaniaServiceTest {
         CampaniaService.normalizar(campania);
         assertEquals("Jornada de prueba", campania.getNombre());
         assertEquals("Parque central", campania.getLugar());
+    }
+
+    @Test
+    void traduceElDepartamentoInexistente() {
+        RuntimeException error = new ConstraintViolationException("FK",
+                new SQLException("Violación simulada", "23503"), "fk_campania_departamento");
+        RuntimeException traducido = CampaniaService.traducir(error);
+        assertInstanceOf(ValidacionException.class, traducido);
+        assertEquals("El departamento elegido no existe en el catálogo.", traducido.getMessage());
+    }
+
+    // Una caída de red debe ofrecer «Reintentar» en la vista, igual que en Donantes.
+    @Test
+    void traduceLaCaidaDeLaConexionComoDesconexion() {
+        RuntimeException caida = new PersistenceException("Error al consultar",
+                new SQLException("Se perdió la conexión", "08006", new SocketException("Connection reset")));
+        ServicioException traducido = assertInstanceOf(ServicioException.class, CampaniaService.traducir(caida));
+        assertTrue(traducido.isSinConexion());
+        assertEquals("No hay conexión con la base de datos. Revise la red e intente de nuevo.", traducido.getMessage());
+    }
+
+    @Test
+    void traduceLaFaltaDeConfiguracionComoDesconexion() {
+        ServicioException traducido = assertInstanceOf(ServicioException.class,
+                CampaniaService.traducir(new ConfiguracionBDException("Falta la variable de entorno BD_URL.")));
+        assertTrue(traducido.isSinConexion());
+        assertTrue(traducido.getMessage().endsWith("Falta la variable de entorno BD_URL."));
     }
 
     // Si la validación no fuera primero, el error sería de conexión (sin BD_URL) y no de validación.

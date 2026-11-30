@@ -8,6 +8,7 @@ import java.util.function.Supplier;
 
 public class HospitalService {
 
+    private static final System.Logger REGISTRO = System.getLogger(HospitalService.class.getName());
     private static final String MENSAJE_DUPLICADO = "Ya existe un hospital con ese nombre.";
 
     private final HospitalDAO hospitalDAO = new HospitalDAO();
@@ -46,7 +47,8 @@ public class HospitalService {
     }
 
     // Otro equipo pudo guardar el mismo nombre entre la consulta previa y el guardado: lo detiene
-    // uq_hospital_nombre. Un departamento que ya no existe lo rechaza fk_hospital_departamento.
+    // uq_hospital_nombre. Un departamento que ya no existe lo rechaza fk_hospital_departamento. Lo demás
+    // (conexión incluida) lo traduce ErrorBaseDatos, igual que en Donantes.
     static RuntimeException traducir(RuntimeException error) {
         if (error instanceof ValidacionException || error instanceof ServicioException) {
             return error;
@@ -59,7 +61,8 @@ public class HospitalService {
         if ("23503".equals(estado) && "fk_hospital_departamento".equals(restriccion)) {
             return new ValidacionException("El departamento elegido no existe en el catálogo.");
         }
-        return error;
+        REGISTRO.log(System.Logger.Level.WARNING, "Error de base de datos en Hospitales (SQLSTATE " + estado + ")", error);
+        return ErrorBaseDatos.traducir(error);
     }
 
     private static void copiarDatos(Hospital origen, Hospital destino) {

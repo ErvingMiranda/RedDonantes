@@ -25,9 +25,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // Integración de la entrega C2. Sin BD_URL se omite entera.
 // Las pruebas de lectura sirven contra Supabase. Las de escritura dejan filas que la cuenta de aplicación
-// no puede borrar (no tiene DELETE), así que solo corren con BD_DESECHABLE=si, en una base de prueba.
+// no puede borrar (no tiene DELETE), así que solo corren si BD_URL apunta a un PostgreSQL local desechable
+// (localhost o 127.0.0.1, la misma guarda que DonantesConflictoIT): nunca contra Supabase.
 @EnabledIfEnvironmentVariable(named = "BD_URL", matches = ".+")
 class CampaniasHospitalesIT {
+
+    private static final String BD_LOCAL = "jdbc:postgresql://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?/.+";
 
     private final CampaniaService campaniaService = new CampaniaService();
     private final HospitalService hospitalService = new HospitalService();
@@ -51,7 +54,7 @@ class CampaniasHospitalesIT {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = "BD_DESECHABLE", matches = "si")
+    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
     void creaYEditaUnaCampaniaConservandoSuId() {
         Campania nueva = campania("Campaña IT " + System.nanoTime(), 10, 11);
         Long id = campaniaService.guardar(nueva).getId();
@@ -70,7 +73,7 @@ class CampaniasHospitalesIT {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = "BD_DESECHABLE", matches = "si")
+    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
     void rechazaUnaCampaniaConFechasInvertidasSinGuardarla() {
         int antes = campaniaService.listar().size();
         Campania campania = campania("Campaña invertida " + System.nanoTime(), 5, 4);
@@ -80,7 +83,7 @@ class CampaniasHospitalesIT {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = "BD_DESECHABLE", matches = "si")
+    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
     void guardaLasCoordenadasDeUnaLocalidadElegida() {
         Campania campania = campania("Campaña con coordenadas " + System.nanoTime(), 3, 3);
         campania.setLatitud(new BigDecimal("12.136389"));
@@ -94,7 +97,7 @@ class CampaniasHospitalesIT {
 
     // Un departamento borrado o manipulado se rechaza antes de llegar a fk_campania_departamento.
     @Test
-    @EnabledIfEnvironmentVariable(named = "BD_DESECHABLE", matches = "si")
+    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
     void rechazaUnDepartamentoQueNoExiste() throws ReflectiveOperationException {
         Departamento inexistente = new Departamento() {
         };
@@ -115,7 +118,7 @@ class CampaniasHospitalesIT {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = "BD_DESECHABLE", matches = "si")
+    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
     void rechazaNombresDeHospitalDuplicados() {
         String nombre = "Hospital IT " + System.nanoTime();
         hospitalService.guardar(hospital(nombre));
@@ -127,7 +130,7 @@ class CampaniasHospitalesIT {
 
     // Hospital de demostración A tiene solicitudes en S001: desactivarlo no debe tocarlas.
     @Test
-    @EnabledIfEnvironmentVariable(named = "BD_DESECHABLE", matches = "si")
+    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
     void desactivarUnHospitalConservaSuIdYSusSolicitudes() {
         Hospital hospital = hospitalService.listar().stream()
                 .filter(h -> h.getNombre().equals("Hospital de demostración A"))
