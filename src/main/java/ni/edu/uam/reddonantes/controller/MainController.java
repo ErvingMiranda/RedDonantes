@@ -33,6 +33,7 @@ public class MainController {
     @FXML private Label lblContadorSolicitudes;
 
     private Button botonActivo;
+    private Parent vistaInventario;
     private boolean vistaConError;
     private String tituloVentana = NOMBRE_APLICACION;
 
@@ -100,7 +101,7 @@ public class MainController {
             mostrarAviso(titulo, "Este módulo todavía no está disponible.", "aviso");
         } else {
             try {
-                Parent raiz = FXMLLoader.load(vista);
+                Parent raiz = cargarContenido(archivo, vista);
                 panelContenido.getChildren().setAll(raiz);
             } catch (IOException | RuntimeException e) {
                 vistaConError = true;
@@ -110,6 +111,17 @@ public class MainController {
         }
         marcarActivo(boton);
         actualizarTitulo(titulo);
+    }
+
+    private Parent cargarContenido(String archivo, URL vista) throws IOException {
+        if (!archivo.equals("inventario-view.fxml")) {
+            return FXMLLoader.load(vista);
+        }
+        // Al volver a Inventario, la misma vista termina su descarte pendiente antes de recargar.
+        if (vistaInventario == null) {
+            vistaInventario = FXMLLoader.load(vista);
+        }
+        return vistaInventario;
     }
 
     private void mostrarAviso(String titulo, String mensaje, String estilo) {

@@ -27,7 +27,7 @@
       </HBox>
       <HBox fx:id="boxDesconexion" alignment="CENTER_LEFT" managed="false" spacing="12.0" styleClass="aviso" visible="false">
          <children>
-            <Label fx:id="lblDesconexion" maxWidth="1.7976931348623157E308" text="No hay conexión con la base de datos. Los datos pueden estar desactualizados." wrapText="true" HBox.hgrow="ALWAYS" />
+            <Label fx:id="lblDesconexion" maxWidth="1.7976931348623157E308" text="No se pudo cargar el inventario." wrapText="true" HBox.hgrow="ALWAYS" />
             <Button fx:id="btnReintentar" mnemonicParsing="false" onAction="#reintentar" styleClass="boton-secundario" text="Reintentar" />
          </children>
          <padding>
@@ -39,6 +39,7 @@
             <Insets bottom="8.0" left="12.0" right="12.0" top="8.0" />
          </padding>
       </Label>
+      <Label fx:id="lblResultado" managed="false" styleClass="etiqueta, etiqueta-ok" visible="false" />
       <HBox alignment="BOTTOM_LEFT" spacing="10.0" styleClass="tarjeta">
          <children>
             <VBox spacing="3.0">
@@ -81,24 +82,25 @@
             <TableColumn fx:id="colDestino" prefWidth="110.0" text="Destino" />
          </columns>
          <placeholder>
-            <Label text="No hay unidades para mostrar." />
+            <Label fx:id="lblSinUnidades" text="No hay unidades para mostrar." />
          </placeholder>
       </TableView>
+      <Label fx:id="lblExistencias" managed="false" styleClass="texto-secundario" visible="false" />
       <VBox fx:id="boxDescarte" spacing="8.0" styleClass="tarjeta">
          <children>
             <HBox alignment="BASELINE_LEFT" spacing="10.0">
                <children>
                   <Label styleClass="titulo-seccion" text="Descartar unidad" />
-                  <Label fx:id="lblUnidadSeleccionada" maxWidth="1.7976931348623157E308" styleClass="texto-secundario" text="Seleccione una unidad disponible en la tabla." HBox.hgrow="ALWAYS" />
+                  <Label fx:id="lblUnidadSeleccionada" maxWidth="1.7976931348623157E308" styleClass="texto-secundario" text="Seleccione una unidad disponible en la tabla." wrapText="true" HBox.hgrow="ALWAYS" />
                </children>
             </HBox>
             <VBox spacing="3.0">
                <children>
-                  <Label styleClass="etiqueta-campo" text="Motivo del descarte" />
+                  <Label fx:id="lblMotivo" styleClass="etiqueta-campo" text="Motivo del descarte" />
                   <HBox spacing="8.0">
                      <children>
                         <TextField fx:id="txtMotivo" promptText="Obligatorio" HBox.hgrow="ALWAYS" />
-                        <Button fx:id="btnDescartar" defaultButton="true" mnemonicParsing="false" onAction="#descartarUnidad" styleClass="boton-primario" text="Descartar unidad" />
+                        <Button fx:id="btnDescartar" disable="true" mnemonicParsing="false" onAction="#descartarUnidad" styleClass="boton-primario" text="Descartar unidad" />
                      </children>
                   </HBox>
                   <Label fx:id="lblErrorMotivo" managed="false" styleClass="mensaje-error" text="Escriba el motivo del descarte." visible="false" wrapText="true" />
