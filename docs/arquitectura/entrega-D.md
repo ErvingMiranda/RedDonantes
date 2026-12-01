@@ -9,7 +9,7 @@ Los dos son ayudas. Sin Internet, el operador escribe el lugar a mano y guarda i
 
 No hay tablas ni DAO nuevos, y el FXML no cambia. Las coordenadas usan la columna y la regla de C2 (`ck_campania_coordenadas`, V004). Después de la revisión, `d00f5d5` protegió las ediciones simultáneas con la migración `V005__ediciones_y_nombre_hospital.sql`: columna `version` en `campania` y `hospital` (`@Version` en `Campania` y `Hospital`), triggers que la incrementan también en las ediciones hechas por SQL y el índice único `uq_hospital_nombre_normalizado` sobre `lower(trim(nombre))`. Por eso cambian también `CampaniaService`, `HospitalService` y `HospitalDAO`. V005 se aplicó en Supabase el 30 nov 2026 (`docs/PRUEBAS.md`, DE-V005).
 
-**Estado:** implementada, verificada e integrada con E (1 dic 2026: 156/156 en Windows y 141/141 con las IT contra una base desechable; ver `docs/PRUEBAS.md`, D+E). Verificación original de D: pruebas sin Internet 132/132. Contra una base desechable: 155/155. Recorrido real desde `Launcher` con las APIs públicas: 17/17, y sin acceso a ellas: 3/3. Ver [Qué se verificó y qué no](#qué-se-verificó-y-qué-no).
+**Estado:** implementada, verificada e integrada con E (1 dic 2026: 156/156 en Windows y 141/141 con las IT contra una base desechable; guardar, reabrir y el conflicto entre dos ventanas desde la aplicación, en DE-MANUAL; ver `docs/PRUEBAS.md`). Verificación original de D: pruebas sin Internet 132/132. Contra una base desechable: 155/155. Recorrido real desde `Launcher` con las APIs públicas: 17/17, y sin acceso a ellas: 3/3. Ver [Qué se verificó y qué no](#qué-se-verificó-y-qué-no).
 
 ## Archivos
 

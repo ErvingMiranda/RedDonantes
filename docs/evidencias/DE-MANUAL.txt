@@ -1,0 +1,37 @@
+RedDonantes · Guardar, reabrir y conflicto en Campañas desde la aplicación · 2026-12-01 11:12–11:17 (UTC−6)
+Rama: feature/integraciones-rest-campanias en 6bada31. Windows 11 (equipo de André), Java 21.0.13.1 (Microsoft), JavaFX 21.0.6.
+
+Base: PostgreSQL 18.7 local desechable, aparte del PostgreSQL instalado. initdb en AppData\Local\RedDonantesPrueba,
+solo localhost:55432, TLS con una CA de prueba, BD_URL con sslmode=verify-full y sslrootcert de esa CA.
+V001–V005, crear_cuenta_app.sql (rd_operador1 y rd_operador2) y S001, desde los archivos de la rama.
+Nunca se escribió en Supabase.
+
+Aplicación: dos instancias con `mvnw.cmd javafx:run` (RedDonantesApplication, la misma que abre Launcher).
+Ventana 1 con rd_operador1 y ventana 2 con rd_operador2. Las fechas de las campañas de S001 (21/11, 17/10 y 06/12/2026)
+confirman que las dos leían la base desechable y no Supabase.
+Open-Meteo real desde el equipo de André.
+
+M1  Ventana 2, «+ Nueva campaña»: nombre «Prueba D+E con localidad»; «Buscar localidad» = León.
+    Open-Meteo devolvió «León · León», «La Leonesa · San Ramón, Matagalpa» y «Pista Aérea Fanor Urroz · León».
+    Se eligió «León · León»: Lugar = León y Departamento = León (DE-campanias-localidad.png).
+    Inicio 15/12/2026, fin 16/12/2026, meta 30, Planificada. Guardar.
+    → La tabla muestra «Prueba D+E con localidad · León · León · 15/12/2026 · Planificada» y la ficha pasa a
+      «Editar campaña» (DE-campanias-guardada.png).
+M2  Ventana 2: Inicio → Campañas → clic en la fila.
+    → Ficha con los mismos datos: León/León, 15/12/2026–16/12/2026, meta 30, Planificada.
+M3  Ventana 1 (otra sesión y otra cuenta): Campañas → clic en la fila.
+    → Ficha con los mismos datos (DE-campanias-otra-sesion.png). Las dos ventanas quedan con la misma ficha abierta.
+M4  Ventana 1: meta 30 → 45. Guardar. Inicio → Campañas → clic en la fila.
+    → La ficha reabierta muestra meta 45.
+M5  Ventana 2, con la ficha abierta antes de M4: nombre «Prueba D+E editada en la ventana 2», meta 50. Guardar.
+    → Aviso: «Otro operador modificó la campaña después de abrir la ficha. Se conserva el borrador.
+      Seleccione el registro para abrir la ficha actual.»
+    → El borrador sigue en la ficha (nombre editado y meta 50), Guardar queda deshabilitado y la tabla conserva
+      el nombre guardado (DE-campanias-conflicto.png).
+M6  Ventana 2: clic en la fila.
+    → Ficha actual: «Prueba D+E con localidad», meta 45, Guardar habilitado (DE-campanias-ficha-actual.png).
+
+Base después de M6 (psql con el rol postgres sobre la base desechable):
+ id | nombre                    | lugar | departamento | latitud   | longitud   | fecha_inicio | fecha_fin  | meta | estado      | version
+  4 | Prueba D+E con localidad  | León  | León         | 12.435270 | -86.878620 | 2026-12-15   | 2026-12-16 |   45 | PLANIFICADA |       1
+Las tres campañas de S001 siguen con version 0. El cambio de la ventana 2 no llegó a la base.

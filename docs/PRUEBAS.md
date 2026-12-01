@@ -739,4 +739,22 @@ Observaciones:
 Observaciones:
 
 - Las 10 pruebas de escritura de `CampaniasHospitalesIT` ahora exigen también `BD_PRUEBA_URL` hacia la misma base, como T03 y S1. Sin ella se omiten.
-- **Pendiente:** guardar y reabrir una campaña con localidad, y el aviso de conflicto al editar la misma ficha desde dos ventanas, desde `Launcher` y solo contra una base desechable.
+- Guardar y reabrir una campaña con localidad, y el conflicto entre dos ventanas, quedaron probados en DE-MANUAL.
+
+## DE-MANUAL · Guardar, reabrir y conflicto en Campañas contra una base desechable
+
+- **Autor:** André Guido, asistido por Claude.
+- **Fecha:** 2026-12-01 (UTC−6), sobre `6bada31`.
+- **Entorno:** Windows 11 (equipo de André), Java 21.0.13.1 (Microsoft), JavaFX 21.0.6. PostgreSQL 18.7 local desechable, aparte del instalado: solo `localhost:55432`, TLS `verify-full` con una CA de prueba, V001–V005, `crear_cuenta_app.sql` (`rd_operador1` y `rd_operador2`) y S001 desde la rama. Open-Meteo real. Nunca se escribió en Supabase.
+- **Aplicación:** dos instancias con `mvnw.cmd javafx:run` (`RedDonantesApplication`, la misma que abre `Launcher`), una por cuenta. Las fechas de las campañas de S001 confirman que las dos leían la base desechable.
+- **Evidencia:** [`evidencias/DE-MANUAL.txt`](evidencias/DE-MANUAL.txt) y las capturas `DE-campanias-*.png`
+
+| ID | Caso | Pasos | Esperado | Obtenido | Estado |
+|---|---|---|---|---|---|
+| M1 | Guardar con localidad | Ventana 2: campaña nueva, «Buscar localidad» = León, elegir «León · León», 15–16/12/2026, meta 30, Planificada, Guardar | Lugar, departamento y coordenadas desde Open-Meteo; la campaña aparece en la tabla | Lugar y departamento León ([localidad](evidencias/DE-campanias-localidad.png)); fila «Prueba D+E con localidad · León · León» y ficha en edición ([guardada](evidencias/DE-campanias-guardada.png)) | Pasa |
+| M2 | Reabrir en la misma ventana | Inicio → Campañas → clic en la fila | Ficha con los datos guardados | Igual a lo guardado | Pasa |
+| M3 | Reabrir en otra sesión | Ventana 1 (otra cuenta): Campañas → clic en la fila | Mismos datos | Igual ([otra sesión](evidencias/DE-campanias-otra-sesion.png)) | Pasa |
+| M4 | Primer guardado | Ventana 1: meta 30 → 45, Guardar y reabrir | Se guarda | Meta 45 al reabrir | Pasa |
+| M5 | Conflicto | Ventana 2, con la ficha abierta antes de M4: nombre y meta 50, Guardar | No sobrescribe M4, avisa y conserva el borrador | «Otro operador modificó la campaña después de abrir la ficha. Se conserva el borrador…»; el borrador sigue en la ficha y Guardar queda deshabilitado ([conflicto](evidencias/DE-campanias-conflicto.png)) | Pasa |
+| M6 | Ficha actual | Ventana 2: clic en la fila | Abre la versión guardada | Nombre original y meta 45 ([ficha actual](evidencias/DE-campanias-ficha-actual.png)) | Pasa |
+| M7 | Base después de M6 | `psql` con el rol `postgres` | Coordenadas guardadas; meta 45; versión 1 | id 4: León/León, 12.435270, −86.878620, 2026-12-15 a 2026-12-16, meta 45, PLANIFICADA, versión 1. Las campañas de S001 siguen en versión 0 | Pasa |
