@@ -2,8 +2,10 @@ package ni.edu.uam.reddonantes.controller;
 
 import javafx.scene.control.Button;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import ni.edu.uam.reddonantes.model.Departamento;
 import ni.edu.uam.reddonantes.model.Hospital;
+import ni.edu.uam.reddonantes.service.ConflictoException;
 import ni.edu.uam.reddonantes.service.HospitalService;
 import ni.edu.uam.reddonantes.service.ServicioException;
 import org.junit.jupiter.api.BeforeAll;
@@ -89,6 +91,36 @@ class HospitalesControllerTest {
         assertFalse(visible(vista, "#boxDesconexion"));
     }
 
+    @Test
+    void unConflictoConservaElBorradorHastaQueSeSeleccioneLaFilaActual() {
+        esperarConsultas(1);
+        Hospital original = hospital(1L, "Hospital inicial");
+        original.setVersion(4);
+        servicio.consultas.get(0).complete(List.of(original));
+        esperar("lista inicial", () -> filas() == 1);
+        TextField nombre = (TextField) vista.get("txtNombre");
+        Button guardar = (Button) vista.get("btnGuardar");
+        enFx(() -> {
+            tabla().getSelectionModel().select(0);
+            nombre.setText("Mi borrador");
+            guardar.fire();
+        });
+        assertTrue(enFx(nombre::isDisabled));
+        assertTrue(enFx(() -> tabla().isDisabled()));
+        assertTrue(enFx(() -> ((Button) vista.get("btnNuevo")).isDisabled()));
+        servicio.guardado.completeExceptionally(new ConflictoException("La ficha cambió."));
+        esperarConsultas(2);
+        servicio.consultas.get(1).complete(List.of(hospital(1L, "Hospital actualizado")));
+        esperar("fin de la recarga", () -> !visible(vista, "pgrCarga"));
+        assertEquals("Mi borrador", enFx(() -> nombre.getText()));
+        assertTrue(enFx(guardar::isDisabled));
+        assertTrue(enFx(() -> tabla().getSelectionModel().isEmpty()));
+        enFx(() -> tabla().getSelectionModel().select(0));
+        assertEquals("Hospital actualizado", enFx(() -> nombre.getText()));
+        assertFalse(enFx(guardar::isDisabled));
+        assertFalse(visible(vista, "lblError"));
+    }
+
     private void esperarConsultas(int cantidad) {
         esperar(cantidad + " consultas", () -> servicio.consultas.size() >= cantidad);
     }
@@ -116,6 +148,13 @@ class HospitalesControllerTest {
 
     private static final class ServicioFalso extends HospitalService {
         final List<CompletableFuture<List<Hospital>>> consultas = new CopyOnWriteArrayList<>();
+
+        final CompletableFuture<Hospital> guardado = new CompletableFuture<>();
+
+        @Override
+        public Hospital guardar(Hospital hospital) {
+            return PruebasFx.resultadoDe(guardado);
+        }
 
         @Override
         public List<Departamento> listarDepartamentos() {

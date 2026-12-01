@@ -46,8 +46,6 @@ import ni.edu.uam.reddonantes.ui.VarianteEtiqueta;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 public class CampaniasController {
@@ -95,6 +93,7 @@ public class CampaniasController {
     @FXML private Label lblErrorMeta;
     @FXML private ComboBox<EstadoCampania> cmbEstado;
     @FXML private Label lblErrorEstado;
+    @FXML private Button btnNueva;
     @FXML private Button btnGuardar;
 
     private final CampaniaService campaniaService;
@@ -103,16 +102,17 @@ public class CampaniasController {
     private final ObservableList<Campania> campanias = FXCollections.observableArrayList();
     private final FilteredList<Campania> campaniasFiltradas = new FilteredList<>(campanias);
     private Control campoConError;
-    // Id de la campaña que está en la ficha; null mientras es una nueva.
-    private Long idEnEdicion;
+    // Conserva la versión que vio el operador aunque se actualice la tabla.
+    private Campania fichaOriginal;
     // Coordenadas de la localidad elegida en la búsqueda (entrega D). Quedan vacías si el lugar se escribe a mano.
     private BigDecimal latitud;
     private BigDecimal longitud;
     // Al recargar o filtrar la tabla, la selección cambia sola; esta marca evita que eso toque lo escrito en la ficha.
     private boolean actualizandoTabla;
+    private boolean fichaEnConflicto;
     // Mismo esquema que Donantes: el indicador de carga sigue visible mientras quede alguna tarea, y solo la
     // consulta más reciente llena la tabla o muestra su error.
-    private int tareasEnCurso;
+    private final TareaSegundoPlano tareasBD = new TareaSegundoPlano(this::mostrarCarga);
     private long ultimaConsulta;
     // El mismo criterio para los servicios REST: solo la búsqueda y la revisión de feriados más recientes tocan
     // la ficha. Cambiar el texto buscado, las fechas o la ficha deja sin efecto las respuestas pendientes.
@@ -181,7 +181,7 @@ public class CampaniasController {
         // borraría el departamento ya elegido en la ficha.
         boolean cargarCatalogo = cmbDepartamento.getItems().isEmpty();
         long consulta = ++ultimaConsulta;
-        ejecutarEnSegundoPlano(
+        tareasBD.ejecutarConIndicador(
                 () -> new DatosVista(cargarCatalogo ? campaniaService.listarDepartamentos() : List.of(), campaniaService.listar()),
                 datos -> {
                     if (cargarCatalogo && cmbDepartamento.getItems().isEmpty()) {
@@ -229,9 +229,9 @@ public class CampaniasController {
         try {
             cambioDeFilas.run();
             tblCampanias.getSelectionModel().clearSelection();
-            if (idEnEdicion != null) {
+            if (fichaOriginal != null && !fichaEnConflicto) {
                 tblCampanias.getItems().stream()
-                        .filter(campania -> campania.getId().equals(idEnEdicion))
+                        .filter(campania -> campania.getId().equals(fichaOriginal.getId()))
                         .findFirst()
                         .ifPresent(campania -> tblCampanias.getSelectionModel().select(campania));
             }
@@ -402,30 +402,8 @@ public class CampaniasController {
         }
         Campania campania = leerFicha();
         mostrarGuardando(true);
-        ejecutarEnSegundoPlano(() -> campaniaService.guardar(campania), this::terminarGuardado,
+        tareasBD.ejecutarConIndicador(() -> campaniaService.guardar(campania), this::terminarGuardado,
                 this::avisarFalloAlGuardar);
-    }
-
-    // Cuenta las tareas pendientes para el indicador de carga. El contador baja antes de aplicar el resultado,
-    // así un error al mostrarlo no lo deja desajustado.
-    private <T> void ejecutarEnSegundoPlano(Callable<T> operacion, Consumer<T> alTerminar,
-                                            Consumer<Throwable> alFallar) {
-        tareasEnCurso++;
-        mostrarCarga(true);
-        TareaSegundoPlano.ejecutar(operacion,
-                resultado -> {
-                    terminarTarea();
-                    alTerminar.accept(resultado);
-                },
-                error -> {
-                    terminarTarea();
-                    alFallar.accept(error);
-                });
-    }
-
-    private void terminarTarea() {
-        tareasEnCurso--;
-        mostrarCarga(tareasEnCurso > 0);
     }
 
     // Lo que escribe el operador, para marcar cada campo. Las reglas completas las vuelve a revisar CampaniaService.
@@ -469,14 +447,13 @@ public class CampaniasController {
         mostrarFallo(error, " La ficha conserva lo escrito: pulse «Reintentar», revise la lista y vuelva a guardar.");
     }
 
-    // Mismo criterio que Donantes: sin conexión, aviso con «Reintentar»; si la campaña ya no existe, se recarga
-    // la lista; los demás rechazos, como aviso de error. Lo inesperado se registra con su causa.
     private void mostrarFallo(Throwable error, String siSinConexion) {
         if (error instanceof ValidacionException) {
             mostrarError(error.getMessage());
         } else if (error instanceof ConflictoException) {
-            mostrarError(error.getMessage() + " Se muestran los datos actuales.");
-            mostrarEnFicha(null);
+            fichaEnConflicto = true;
+            btnGuardar.setDisable(true);
+            mostrarError(error.getMessage() + " Se conserva el borrador. Seleccione el registro para abrir la ficha actual.");
             cargarDatos();
         } else if (error instanceof ServicioException servicio && servicio.isSinConexion()) {
             mostrarDesconexion(servicio.getMessage() + siSinConexion);
@@ -501,7 +478,12 @@ public class CampaniasController {
         chkEdicionManual.setSelected(false);
         cambiarEdicionManual();
         llenandoFicha = true;
-        idEnEdicion = campania == null ? null : campania.getId();
+        if (fichaEnConflicto) {
+            mostrarNodo(lblError, false);
+        }
+        fichaEnConflicto = false;
+        btnGuardar.setDisable(false);
+        fichaOriginal = campania;
         if (campania == null) {
             lblTituloFicha.setText("Nueva campaña");
             txtNombre.clear();
@@ -532,7 +514,10 @@ public class CampaniasController {
     // Objeto nuevo con los datos de la ficha: si el guardado falla, la fila de la tabla no queda alterada.
     private Campania leerFicha() {
         Campania campania = new Campania();
-        campania.setId(idEnEdicion);
+        if (fichaOriginal != null) {
+            campania.setId(fichaOriginal.getId());
+            campania.setVersion(fichaOriginal.getVersion());
+        }
         campania.setNombre(txtNombre.getText());
         campania.setLugar(txtLugar.getText());
         campania.setDepartamento(cmbDepartamento.getValue());
@@ -638,9 +623,11 @@ public class CampaniasController {
         };
     }
 
-    // El indicador de carga lo lleva el contador de tareas; aquí solo se evita un segundo guardado simultáneo.
+    // La respuesta del guardado pertenece a esta ficha hasta que termina la operación.
     private void mostrarGuardando(boolean guardando) {
-        btnGuardar.setDisable(guardando);
+        boxFicha.setDisable(guardando);
+        tblCampanias.setDisable(guardando);
+        btnNueva.setDisable(guardando);
     }
 
     private void marcarError(Control campo, Label mensaje, String texto) {

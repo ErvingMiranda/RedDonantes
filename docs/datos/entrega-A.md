@@ -28,7 +28,7 @@ Todos los datos son ficticios y las reglas son simulaciones académicas.
 
 ## Orden de ejecución en Supabase
 
-1. Con el rol de migración (`postgres`), en el SQL Editor o con psql: V001, V002, V003 y V004.
+1. Con el rol de migración (`postgres`), en el SQL Editor o con psql: V001 a V005 en orden. V005 añade las versiones de edición de campañas y hospitales y protege la unicidad del nombre de hospital sin distinguir mayúsculas. Si ya existen nombres equivalentes, la migración se revierte sin modificar las filas.
 2. Solo en la base de demostración: `S001__datos_demostracion.sql`.
 3. Una cuenta por integrante con `crear_cuenta_app.sql`. Con el Session pooler el usuario queda como `rd_victor.<referencia_del_proyecto>`.
 4. Ejecutar `P001` y `P002` con una cuenta `rd_*` y guardar la salida en `docs/evidencias/`.

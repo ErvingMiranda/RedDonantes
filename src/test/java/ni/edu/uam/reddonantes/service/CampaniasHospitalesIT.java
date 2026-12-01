@@ -2,6 +2,7 @@ package ni.edu.uam.reddonantes.service;
 
 import jakarta.persistence.EntityManager;
 import ni.edu.uam.reddonantes.dao.DepartamentoDAO;
+import ni.edu.uam.reddonantes.dao.HospitalDAO;
 import ni.edu.uam.reddonantes.dao.JPAUtil;
 import ni.edu.uam.reddonantes.model.Campania;
 import ni.edu.uam.reddonantes.model.Departamento;
@@ -148,6 +149,60 @@ class CampaniasHospitalesIT {
 
         desactivado.setActivo(true);
         hospitalService.guardar(desactivado);
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
+    void unaFichaAntiguaNoSobrescribeLaMetaDeCampania() {
+        Campania primera = campaniaService.guardar(campania("Campaña compartida " + System.nanoTime(), 1, 2));
+        Campania segunda = buscarCampania(primera.getId());
+        primera.setMetaUnidades(45);
+        campaniaService.guardar(primera);
+        segunda.setLugar("Otro lugar");
+
+        assertThrows(ConflictoException.class, () -> campaniaService.guardar(segunda));
+        assertEquals(45, buscarCampania(primera.getId()).getMetaUnidades());
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
+    void unaFichaAntiguaNoReactivaUnHospital() {
+        Hospital primero = hospitalService.guardar(hospital("Hospital compartido " + System.nanoTime()));
+        Hospital segundo = buscarHospital(primero.getId());
+        primero.setActivo(false);
+        hospitalService.guardar(primero);
+        segundo.setTelefono("88888888");
+
+        assertThrows(ConflictoException.class, () -> hospitalService.guardar(segundo));
+        assertFalse(buscarHospital(primero.getId()).isActivo());
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
+    void laBaseRechazaDosAltasQueYaHabianComprobadoElNombre() {
+        HospitalDAO dao = new HospitalDAO();
+        String nombre = "Hospital simultáneo " + System.nanoTime();
+        String variante = nombre.toUpperCase(java.util.Locale.ROOT);
+        assertFalse(dao.existeNombre(nombre, null));
+        assertFalse(dao.existeNombre(variante, null));
+        dao.guardar(hospital(nombre));
+        RuntimeException rechazo = assertThrows(RuntimeException.class, () -> dao.guardar(hospital(variante)));
+        assertTrue(HospitalService.traducir(rechazo) instanceof NombreDuplicadoException);
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
+    void unaEdicionDesdeSqlTambienInvalidaLaFichaAbierta() {
+        Hospital abierto = hospitalService.guardar(hospital("Hospital SQL " + System.nanoTime()));
+        try (EntityManager em = JPAUtil.crearEntityManager()) {
+            em.getTransaction().begin();
+            em.createNativeQuery("UPDATE banco_sangre.hospital SET activo = false WHERE id = ?1")
+                    .setParameter(1, abierto.getId()).executeUpdate();
+            em.getTransaction().commit();
+        }
+        abierto.setTelefono("88888888");
+        assertThrows(ConflictoException.class, () -> hospitalService.guardar(abierto));
+        assertFalse(buscarHospital(abierto.getId()).isActivo());
     }
 
     private static Departamento primerDepartamento() {

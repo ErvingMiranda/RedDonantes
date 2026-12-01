@@ -131,6 +131,7 @@ class CampaniasControllerTest {
         Campania guardada = servicio.guardadas.get(0);
         assertEquals(1L, guardada.getId(), "Debe actualizar la campaña 1, no insertar otra");
         assertEquals(BORRADOR, guardada.getNombre());
+        assertEquals(3, guardada.getVersion());
     }
 
     @Test
@@ -260,6 +261,7 @@ class CampaniasControllerTest {
     private static Campania campania(Long id, String nombre, Departamento departamento, EstadoCampania estado) {
         Campania campania = new Campania();
         campania.setId(id);
+        campania.setVersion(3);
         campania.setNombre(nombre);
         campania.setLugar("Parque central");
         campania.setDepartamento(departamento);

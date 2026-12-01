@@ -37,7 +37,12 @@ public class CampaniaService {
         if (campania.getId() == null) {
             return conTraduccion(() -> campaniaDAO.guardar(campania));
         }
-        return conTraduccion(() -> campaniaDAO.actualizar(campania.getId(), actual -> copiarDatos(campania, actual)))
+        return conTraduccion(() -> campaniaDAO.actualizar(campania.getId(), actual -> {
+            if (actual.getVersion() != campania.getVersion()) {
+                throw new ConflictoException("Otro operador modificó la campaña después de abrir la ficha.");
+            }
+            copiarDatos(campania, actual);
+        }))
                 .orElseThrow(() -> new ConflictoException("La campaña ya no existe."));
     }
 

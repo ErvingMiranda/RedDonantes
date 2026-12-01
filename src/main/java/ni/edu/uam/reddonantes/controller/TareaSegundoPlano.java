@@ -10,7 +10,29 @@ import java.util.function.Consumer;
 // se entregan de vuelta en el hilo de JavaFX, donde ya se puede tocar la vista.
 final class TareaSegundoPlano {
 
-    private TareaSegundoPlano() {
+    private final Consumer<Boolean> mostrarCarga;
+    private int pendientes;
+
+    TareaSegundoPlano(Consumer<Boolean> mostrarCarga) {
+        this.mostrarCarga = mostrarCarga;
+    }
+
+    /** Mantiene visible el indicador de esta vista hasta que termine su última tarea de BD. */
+    <T> void ejecutarConIndicador(Callable<T> operacion, Consumer<T> alTerminar, Consumer<Throwable> alFallar) {
+        pendientes++;
+        mostrarCarga.accept(true);
+        ejecutar(operacion, resultado -> {
+            terminar();
+            alTerminar.accept(resultado);
+        }, error -> {
+            terminar();
+            alFallar.accept(error);
+        });
+    }
+
+    private void terminar() {
+        pendientes--;
+        mostrarCarga.accept(pendientes > 0);
     }
 
     static <T> void ejecutar(Callable<T> operacion, Consumer<T> alTerminar, Consumer<Throwable> alFallar) {
