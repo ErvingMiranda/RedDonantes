@@ -556,3 +556,16 @@ Observaciones:
 - La regla del teléfono es la de Donantes, ahora en `Textos.esTelefonoValido`. `DonanteServiceTest` (24) pasa sin cambios.
 - No se aplicó la observación de limitar el largo mientras se escribe (`limitarLargo`): queda pospuesta. Los servicios siguen rechazando los textos más largos que su columna.
 - **Pendiente:** Scene Builder de `campanias-view.fxml` y `hospitales-view.fxml`, y la revisión visual de André con ratón y teclado. Este recorrido lo hizo el `Robot` de JavaFX, no una persona.
+
+## Entrega E · Donaciones y generación de unidades (`feature/donaciones`)
+
+- **Autor:** Moisés Valle
+- **Entorno:** Fedora Kinoite, Java 21.0.13.1, PostgreSQL 19.0 local desechable (`TLS verify-full`) y verificación visual de lectura contra Supabase.
+- **Evidencia:** `docs/evidencias/E-T03.txt`
+
+| ID | Caso | Datos de entrada | Resultado esperado | Resultado obtenido | Estado |
+|---|---|---|---|---|---|
+| E-UNITARIAS | Reglas simuladas de aptitud y caducidad (`DonacionServiceTest`) | Donante activo/inactivo, impedimento vigente, edades límite (17, 18, 65, 66), intervalos 3m (M) / 4m (F), vencimientos (+42d, +365d, +5d) | 7 pruebas unitarias en verde | 7/7 pruebas ejecutadas sin fallos (`103/103` en suite completa) | Pasa |
+| E-T03 | Registro atómico de donación y unidades (`DonacionesT03IT`) | Donante apto generado dinámicamente, componentes `GLOBULOS_ROJOS` y `PLAQUETAS` | Guarda donación y 2 unidades con vencimientos calculados en la misma transacción | Donación y 2 unidades persistidas con fechas exactas | Pasa |
+| E-S1 | Concurrencia: dos registros simultáneos del mismo donante (`DonacionesT03IT`) | Dos hilos ejecutando `DonacionService.registrar` simultáneamente para el mismo donante | Solo una transacción confirma; la segunda espera el bloqueo `FOR UPDATE`, falla aptitud y revierte | 1 confirmación y 1 `ConflictoException`; 1 donación y 1 unidad en BD | Pasa |
+| E-UI | Verificación visual de aptitud e historial en `Donaciones` y `Donantes` | Cédulas `001-150390-0001A` (última donación `20/10/2026`) y `401-140301-0009J` (impedimento hasta `19/12/2026`) | Muestra historial real, motivos exactos de no aptitud y bloquea registro | Historial cargado y ambos casos marcados `No apto` con detalle exacto | Pasa |
