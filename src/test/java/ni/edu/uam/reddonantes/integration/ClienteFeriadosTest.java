@@ -6,7 +6,12 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
@@ -113,6 +118,26 @@ class ClienteFeriadosTest {
         assertEquals(List.of(fecha("2026-12-25"), fecha("2027-01-01")), fechas(feriados));
         assertEquals(List.of("GET /api/v3/PublicHolidays/2026/NI HTTP/1.1", "GET /api/v3/PublicHolidays/2027/NI HTTP/1.1"),
                 servidor.peticiones);
+    }
+
+    @Test
+    void revisionesSimultaneasCompartenLaConsultaDelAnio() throws Exception {
+        ClienteFeriados cliente = clientePorAnio();
+        LocalDate navidad = fecha("2026-12-25");
+        CyclicBarrier inicio = new CyclicBarrier(4);
+        try (var ejecutor = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<Future<List<Feriado>>> resultados = new ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                resultados.add(ejecutor.submit(() -> {
+                    inicio.await(5, TimeUnit.SECONDS);
+                    return cliente.feriadosEntre(navidad, navidad);
+                }));
+            }
+            for (var resultado : resultados) {
+                assertEquals(List.of(navidad), fechas(resultado.get(5, TimeUnit.SECONDS)));
+            }
+        }
+        assertEquals(1, servidor.peticiones.size());
     }
 
     @Test

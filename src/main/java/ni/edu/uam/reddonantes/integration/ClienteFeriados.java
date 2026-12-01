@@ -35,8 +35,10 @@ public class ClienteFeriados {
         this.consulta = new ConsultaJson("feriados", plazoConexion, plazoRespuesta);
     }
 
-    // Feriados entre inicio y fin, ambos incluidos, en orden de fecha. Una lista vacía significa que el servicio
-    // respondió y no hay ninguno; si un año no se pudo consultar, sale ServicioExternoException.
+    /**
+     * Devuelve los feriados del intervalo, incluidos sus extremos, en orden de fecha.
+     * @throws ServicioExternoException si algún año no se pudo consultar
+     */
     public List<Feriado> feriadosEntre(LocalDate inicio, LocalDate fin) {
         if (inicio == null || fin == null || fin.isBefore(inicio)) {
             throw new IllegalArgumentException("Las fechas están incompletas o el fin es anterior al inicio.");
@@ -56,13 +58,8 @@ public class ClienteFeriados {
     }
 
     private List<Feriado> feriadosDe(int anio) {
-        List<Feriado> guardados = porAnio.get(anio);
-        if (guardados != null) {
-            return guardados;
-        }
-        List<Feriado> leidos = leer(consulta.obtener(servicio.resolve(anio + "/NI")));
-        porAnio.put(anio, leidos);
-        return leidos;
+        // Dos cambios de fecha pueden pedir el mismo año antes de que llegue la primera respuesta.
+        return porAnio.computeIfAbsent(anio, clave -> leer(consulta.obtener(servicio.resolve(clave + "/NI"))));
     }
 
     private List<Feriado> leer(JsonNode json) {
