@@ -1,0 +1,28 @@
+Evidencia E-T03 · Registro de donaciones, unidades atómicas y concurrencia S1
+===========================================================================
+Fecha y hora : 2026-12-01 03:28 -06:00
+Autor        : Moisés Valle
+Rama         : feature/donaciones
+Cliente      : Java 21.0.13.1 (Microsoft), Hibernate 6.6.59.Final, pgjdbc 42.7.15, JUnit 5.12.1, Fedora Kinoite
+Destino      : PostgreSQL 19.0 local desechable (127.0.0.1:55432, base reddonantes_prueba), TLS verify-full
+Cuenta       : rol de aplicación rd_prueba (miembro de reddonantes_app, sin DELETE)
+Ocultado     : contraseñas y certificados locales
+
+--- 1. Suite completa del proyecto (unitarias + integración) ---
+Comando: sh mvnw clean test -Dtest="*Test,*IT"
+[INFO] Running ni.edu.uam.reddonantes.service.DonacionServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.074 s -- in ni.edu.uam.reddonantes.service.DonacionServiceTest
+[INFO] Running ni.edu.uam.reddonantes.service.DonacionesT03IT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.782 s -- in ni.edu.uam.reddonantes.service.DonacionesT03IT
+[INFO] Results:
+[INFO] Tests run: 103, Failures: 0, Errors: 0, Skipped: 2
+[INFO] BUILD SUCCESS (Total time: 7.907 s)
+
+--- 2. Casos verificados en DonacionesT03IT ---
+1 t03RegistroAtomicoDeDonacionYUnidades                  OK   Persiste donación y 2 unidades (GLOBULOS_ROJOS +42d, PLAQUETAS +5d) en la misma transacción.
+2 s1RegistrosSimultaneosDelMismoDonanteSoloUnoSeConfirma OK   Dos hilos concurrentes bloqueando al donante con PESSIMISTIC_WRITE; 1 confirma y 1 recibe ConflictoException sin unidades huérfanas.
+
+--- 3. Verificación visual en interfaz (solo lectura contra Supabase) ---
+- Donantes: columna Aptitud muestra estado calculado (Apto / No apto).
+- Donaciones (001-150390-0001A): carga historial (20/10/2026 · Campaña universitaria de demostración · Glóbulos rojos, Plasma) y marca No apto hasta 20/02/2027 (regla 4 meses).
+- Donaciones (401-140301-0009J): muestra No apto por impedimento temporal vigente hasta 19/12/2026.

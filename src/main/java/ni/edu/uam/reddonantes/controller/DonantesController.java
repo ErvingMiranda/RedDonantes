@@ -382,11 +382,12 @@ public class DonantesController {
                 });
     }
 
-    // Corre en segundo plano: la aptitud de cada fila la decide el servicio (pendiente hasta integrar E).
+    // Corre en segundo plano: la aptitud de las filas la decide el servicio con su última donación real.
     private List<FilaDonante> consultarFilas(FiltroDonantes filtro) {
-        LocalDate hoy = LocalDate.now();
-        return servicio.filtrar(filtro).stream()
-                .map(donante -> new FilaDonante(donante, servicio.evaluarAptitud(donante, null, hoy)))
+        List<Donante> donantes = servicio.filtrar(filtro);
+        Map<Long, Aptitud> aptitudes = servicio.evaluarAptitudes(donantes, LocalDate.now());
+        return donantes.stream()
+                .map(donante -> new FilaDonante(donante, aptitudes.get(donante.getId())))
                 .toList();
     }
 

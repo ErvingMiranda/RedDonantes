@@ -13,6 +13,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -89,6 +90,22 @@ class DonanteDAOIT {
 
         assertTrue(resumen.getTotalDonaciones() >= 1);
         assertNotNull(resumen.getUltimaDonacion());
+    }
+
+    // La consulta por lote de la tabla debe coincidir con la que usa la ficha para cada donante.
+    @Test
+    void leeLasUltimasDonacionesDeVariosDonantesEnUnaConsulta() {
+        List<Donante> todos = donanteDAO.filtrar(new FiltroDonantes(null, null, null, null, null));
+
+        Map<Long, LocalDate> ultimas = donanteDAO.ultimasDonaciones(todos.stream().map(Donante::getId).toList());
+
+        assertTrue(ultimas.containsKey(donanteDAO.buscarPorCedula(CEDULA_MANUEL).orElseThrow().getId()));
+        for (Donante donante : todos) {
+            LocalDate individual = donanteDAO.ultimaDonacion(donante.getId())
+                    .map(ResumenDonaciones::getUltimaDonacion).orElse(null);
+            assertEquals(individual, ultimas.get(donante.getId()), donante.getCedula());
+        }
+        assertTrue(donanteDAO.ultimasDonaciones(List.of()).isEmpty());
     }
 
     // Todo en una transacción externa que termina en rollback(), porque la cuenta de aplicación no puede borrar.

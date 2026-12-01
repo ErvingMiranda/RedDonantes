@@ -16,6 +16,8 @@
         <class>ni.edu.uam.reddonantes.model.ResumenDonaciones</class>
         <class>ni.edu.uam.reddonantes.model.Campania</class>
         <class>ni.edu.uam.reddonantes.model.Hospital</class>
+        <class>ni.edu.uam.reddonantes.model.Donacion</class>
+        <class>ni.edu.uam.reddonantes.model.UnidadSanguinea</class>
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
 
         <properties>
