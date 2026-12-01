@@ -7,12 +7,15 @@ import ni.edu.uam.reddonantes.model.Donante;
 import ni.edu.uam.reddonantes.model.ResumenDonaciones;
 import org.hibernate.Hibernate;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 // Sin borrado: la baja es lógica (Donante.darDeBaja) y la cuenta de aplicación no tiene DELETE (V002).
 public class DonanteDAO extends DAOBase {
@@ -101,6 +104,21 @@ public class DonanteDAO extends DAOBase {
 
     public Optional<ResumenDonaciones> ultimaDonacion(Long donanteId) {
         return ejecutar(em -> Optional.ofNullable(em.find(ResumenDonaciones.class, donanteId)));
+    }
+
+    // Última donación de varios donantes en una sola consulta, para no consultar fila por fila en la tabla.
+    // Quien nunca donó no aparece en el mapa.
+    public Map<Long, LocalDate> ultimasDonaciones(Collection<Long> donanteIds) {
+        if (donanteIds.isEmpty()) {
+            return Map.of();
+        }
+        return ejecutar(em -> em.createQuery(
+                        "SELECT r FROM ResumenDonaciones r "
+                                + "WHERE r.donanteId IN :ids AND r.ultimaDonacion IS NOT NULL",
+                        ResumenDonaciones.class)
+                .setParameter("ids", donanteIds)
+                .getResultList().stream()
+                .collect(Collectors.toMap(ResumenDonaciones::getDonanteId, ResumenDonaciones::getUltimaDonacion)));
     }
 
     private static String escaparLike(String texto) {

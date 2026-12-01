@@ -10,6 +10,7 @@ import ni.edu.uam.reddonantes.model.ResumenDonaciones;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -78,8 +79,21 @@ public class DonanteService {
             LocalDate ultimaDonacion = resumen == null ? null : resumen.getUltimaDonacion();
             int totalDonaciones = resumen == null ? 0 : resumen.getTotalDonaciones();
             return new FichaDonante(donante, ultimaDonacion, totalDonaciones,
-                    evaluarAptitud(donante, ultimaDonacion, LocalDate.now()));
+                    DonacionService.evaluarAptitud(donante, ultimaDonacion, LocalDate.now()));
         });
+    }
+
+    // Aptitud de las filas de la tabla con la misma regla y la misma última donación que la ficha
+    // (vista v_donante_ultima_donacion), leída en una sola consulta para todos los donantes.
+    public Map<Long, Aptitud> evaluarAptitudes(List<Donante> donantes, LocalDate fecha) {
+        List<Long> ids = donantes.stream().map(Donante::getId).toList();
+        Map<Long, LocalDate> ultimasDonaciones = conTraduccion(() -> donanteDAO.ultimasDonaciones(ids));
+        Map<Long, Aptitud> aptitudes = new HashMap<>();
+        for (Donante donante : donantes) {
+            aptitudes.put(donante.getId(),
+                    DonacionService.evaluarAptitud(donante, ultimasDonaciones.get(donante.getId()), fecha));
+        }
+        return aptitudes;
     }
 
     // La cédula repetida no se consulta antes: la rechaza el UNIQUE de la base (23505) y se traduce.
@@ -129,12 +143,6 @@ public class DonanteService {
             }
             actual.reactivar();
         }).orElseThrow(DonanteService::donanteInexistente));
-    }
-
-    // Pendiente de la entrega E (Donaciones): aplicará la regla simulada para una donación en «fecha»
-    // (edad de 18 a 65 años, 3 o 4 meses desde la última donación según el sexo, impedimento vigente).
-    public Aptitud evaluarAptitud(Donante donante, LocalDate ultimaDonacion, LocalDate fecha) {
-        return Aptitud.pendiente();
     }
 
     public static Map<CampoDonante, String> validar(DatosDonante datos, LocalDate hoy) {

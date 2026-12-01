@@ -556,3 +556,38 @@ Observaciones:
 - La regla del teléfono es la de Donantes, ahora en `Textos.esTelefonoValido`. `DonanteServiceTest` (24) pasa sin cambios.
 - No se aplicó la observación de limitar el largo mientras se escribe (`limitarLargo`): queda pospuesta. Los servicios siguen rechazando los textos más largos que su columna.
 - **Pendiente:** Scene Builder de `campanias-view.fxml` y `hospitales-view.fxml`, y la revisión visual de André con ratón y teclado. Este recorrido lo hizo el `Robot` de JavaFX, no una persona.
+
+## Entrega E · Donaciones y generación de unidades (`feature/donaciones`)
+
+- **Autor:** Moisés Valle
+- **Entorno:** Fedora Kinoite, Java 21.0.13.1, PostgreSQL 19.0 local desechable (`TLS verify-full`) y verificación visual de lectura contra Supabase.
+- **Evidencia:** `docs/evidencias/E-T03.txt`
+
+| ID | Caso | Datos de entrada | Resultado esperado | Resultado obtenido | Estado |
+|---|---|---|---|---|---|
+| E-UNITARIAS | Reglas simuladas de aptitud y caducidad (`DonacionServiceTest`) | Donante activo/inactivo, impedimento vigente, edades límite (17, 18, 65, 66), intervalos 3m (M) / 4m (F), vencimientos (+42d, +365d, +5d) | 7 pruebas unitarias en verde | 7/7 pruebas ejecutadas sin fallos (`103/103` en suite completa) | Pasa |
+| E-T03 | Registro atómico de donación y unidades (`DonacionesT03IT`) | Donante apto generado dinámicamente, componentes `GLOBULOS_ROJOS` y `PLAQUETAS` | Guarda donación y 2 unidades con vencimientos calculados en la misma transacción | Donación y 2 unidades persistidas con fechas exactas | Pasa |
+| E-S1 | Concurrencia: dos registros simultáneos del mismo donante (`DonacionesT03IT`) | Dos hilos ejecutando `DonacionService.registrar` simultáneamente para el mismo donante | Solo una transacción confirma; la segunda espera el bloqueo `FOR UPDATE`, falla aptitud y revierte | 1 confirmación y 1 `ConflictoException`; 1 donación y 1 unidad en BD | Pasa |
+| E-UI | Verificación visual de aptitud e historial en `Donaciones` y `Donantes` | Cédulas `001-150390-0001A` (última donación `20/10/2026`) y `401-140301-0009J` (impedimento hasta `19/12/2026`) | Muestra historial real, motivos exactos de no aptitud y bloquea registro | Historial cargado y ambos casos marcados `No apto` con detalle exacto | Pasa |
+
+## Entrega E · Correcciones del PR #7
+
+- **Autor:** Erving Miranda, sobre el trabajo de Moisés Valle (`85aea39`).
+- **Entorno:** Windows 11, Java 21.0.13.1 (Microsoft), Hibernate 6.6.59, pgjdbc 42.7.15, JavaFX 21.0.6. PostgreSQL 18.3 local desechable (`initdb`, solo `localhost:55432`, `lc_messages = 'C'`), TLS `verify-full` con una CA local de prueba, con V001–V004, `crear_cuenta_app.sql` (`rd_prueba`) y S001. Nunca se escribió en Supabase.
+- **Fecha:** 2026-12-01 (UTC−6).
+- **Evidencia:** [`evidencias/E-CORRECCIONES.txt`](evidencias/E-CORRECCIONES.txt)
+
+| ID | Caso | Cómo | Esperado | Obtenido | Estado |
+|---|---|---|---|---|---|
+| E-C1 | Respuestas antiguas en Donaciones | `DonacionesControllerTest` (6): cédula cambiada durante la consulta, dos consultas que terminan en orden inverso, fecha cambiada durante la consulta, fechas futura/vacía/incompleta, errores obsoletos y fallo al guardar. Las respuestas las controla la prueba con `CompletableFuture`. | Solo la consulta vigente actualiza ficha, avisos y botón; Registrar usa el id del donante vigente; el indicador sigue visible mientras quede una tarea; el formulario conserva lo escrito | 6/6. Contra el controlador de `85aea39` fallan 5 (la sexta es guarda de regresión) | Pasa |
+| E-C2 | Aptitud de la tabla de Donantes | `DonanteServiceAptitudTest` (4): sin historial, donación reciente, intervalo cumplido, 3 meses hombre/mujer, tabla = ficha y una sola consulta por lote. `DonanteDAOIT.leeLasUltimasDonacionesDeVariosDonantesEnUnaConsulta` contra la base. | Misma aptitud en tabla y ficha, con la última donación de `v_donante_ultima_donacion` | 4/4 y 1/1. Con la última donación forzada a `null` (lo de antes) fallan 3 de 4 | Pasa |
+| E-C3 | Guarda de las pruebas que escriben | `BaseDesechableTest` (3) y `DonacionesT03IT` con entornos dudosos | Solo `localhost`/`127.0.0.1` exactos, sin parámetros que cambien el host, y `BD_PRUEBA_URL` declarando la misma base; si no, T03/S1 se omiten | 3/3. Sin `BD_PRUEBA_URL`, con host remoto y `ApplicationName=localhost`, y con `?host=` remoto: 3/3 omitidas | Pasa |
+| E-C4 | Reversión completa de T03 | `DonacionesT03IT.t03SiLaBaseRechazaUnaUnidadNoQuedaNiLaDonacionNiSusUnidades` | La segunda unidad de plasma viola `uq_unidad_donacion_componente` (`23505`) con la donación y otra unidad ya insertadas; después no existen ni la donación ni ninguna unidad | La donación tuvo id dentro de la transacción y no existe al releer; mismos totales de donaciones y unidades | Pasa |
+| E-SUITE | Suite completa | `.\mvnw.cmd clean verify "-Dtest=*IT,*Test"` contra la base local | Todo en verde | 118 pruebas, 0 fallos, 0 omitidas (103 de Moisés + 15 nuevas) | Pasa |
+| E-RECORRIDO | Búsqueda, cambio de fecha, registro e historial | Programa de prueba temporal con las vistas y servicios reales contra la base local | Tabla y ficha coinciden; la fecha cambiada en vuelo no deja una aptitud de otra fecha; tras registrar, historial y aptitud actualizados | 20/20 filas coinciden antes y después de registrar; ver evidencia | Pasa |
+
+Observaciones:
+
+- T03 y S1 ahora exigen `BD_PRUEBA_URL` además de `BD_URL`, las dos hacia la misma base local (convención de `DonantesConflictoIT`). pgjdbc acepta `?host=` y `?PGHOST=` como host real; `DonantesConflictoIT` y `CampaniasHospitalesIT` todavía usan una expresión que los deja pasar y conviene llevarlas a `BaseDesechable`.
+- Las pruebas que leen el nombre de una restricción necesitan el servidor en inglés (`lc_messages = 'C'`): Hibernate lo extrae del texto del mensaje. Con un clúster en español fallaron 3.
+- **Pendiente:** el recorrido con ratón y teclado desde la ventana de `Launcher`. La aplicación arrancó contra la base local, pero la herramienta de escritorio no pudo darle el foco.
