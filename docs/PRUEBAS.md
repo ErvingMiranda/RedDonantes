@@ -758,3 +758,23 @@ Observaciones:
 | M5 | Conflicto | Ventana 2, con la ficha abierta antes de M4: nombre y meta 50, Guardar | No sobrescribe M4, avisa y conserva el borrador | «Otro operador modificó la campaña después de abrir la ficha. Se conserva el borrador…»; el borrador sigue en la ficha y Guardar queda deshabilitado ([conflicto](evidencias/DE-campanias-conflicto.png)) | Pasa |
 | M6 | Ficha actual | Ventana 2: clic en la fila | Abre la versión guardada | Nombre original y meta 45 ([ficha actual](evidencias/DE-campanias-ficha-actual.png)) | Pasa |
 | M7 | Base después de M6 | `psql` con el rol `postgres` | Coordenadas guardadas; meta 45; versión 1 | id 4: León/León, 12.435270, −86.878620, 2026-12-15 a 2026-12-16, meta 45, PLANIFICADA, versión 1. Las campañas de S001 siguen en versión 0 | Pasa |
+
+## F1 · T04, T07 y S3 · Inventario y descartes
+
+- **Fecha** 2026-12-01 (UTC−6).
+- **Entorno** Windows 11, Microsoft OpenJDK 21.0.13.1, JavaFX 21.0.6, Maven Wrapper 3.8.5 y PostgreSQL 18.3 local desechable. Se aplicaron V001–V005 y S001 al clúster local con TLS `verify-full`. Se usó una cuenta con `reddonantes_app`, `lc_messages = 'C'` y una base con locale `C.UTF-8` para la suite completa.
+- **Guardas** Para T04/T07/S3, `BaseDesechable` exige que `BD_URL` y `BD_PRUEBA_URL` identifiquen la misma base local. Las pruebas de integración y las capturas se hicieron en bases separadas. Toda escritura fue local.
+
+| Caso | Cómo | Resultado |
+|---|---|---|
+| F1-SUITE | `.\mvnw.cmd clean verify` sin variables de BD | 166 pruebas, 0 fallos, 0 errores, 0 omitidas. Incluye 3 de servicio y 7 del controlador de Inventario. |
+| F1-LOCAL | `.\mvnw.cmd '-Dtest=*Test,*IT' test` con las dos URL locales | 204 pruebas, 0 fallos, 0 errores, 0 omitidas. Incluye las 7 de PostgreSQL de F1. |
+| T04 | Descartar una unidad vigente y otra vencida, rechazar asignada, descartada e ID ausente, y forzar un motivo inválido en el DAO | Fecha y motivo persistidos. Rechazos sin cambios. El rollback conserva el estado anterior. Origen, donaciones y saldos coinciden antes y después de descartar. |
+| T07 | Vencimiento de ayer, hoy, +1, +7 y +8. Consulta persistida por componente | Días con signo y frontera inclusiva. Las vencidas disponibles y los destinos terminales salen de las existencias elegibles. Los empates se ordenan por ID. |
+| S3 | Dos descartes y dos órdenes de asignación/descarte en PostgreSQL | `pg_blocking_pids` confirmó la espera. Hubo un solo descarte entre dos intentos. Si asignó primero la otra sesión, F1 informó el nuevo destino. Si descartó primero F1, el trigger rechazó la asignación y se conservó el saldo. |
+| F1-SQL | P001 y P002, ejecutados con psql y `ON_ERROR_STOP=1` | Los dos scripts devolvieron código 0 y revirtieron su transacción. Se comprobaron coherencia, destinos terminales, permisos y límites de asignación. |
+| F1-VISTA | FXML individual y navegación desde `Launcher`, con ratón y teclado (JavaFX Robot) a 1200 × 700 y 1024 × 640 | 23 filas locales antes del descarte. Cuatro filtros combinados, indicador, estado vacío, selección, validación del motivo, Enter acotado, descarte, limpieza y reintento. Apagar y reiniciar PostgreSQL mostró el aviso y permitió recuperar los datos. |
+
+Evidencias en [registro de ejecución](evidencias/F1-T04-T07-S3.txt) y capturas de [vista individual](evidencias/F1-inventario-individual.png), [Launcher a 1200 × 700](evidencias/F1-inventario-1200.png), [filtros y validación a 1024 × 640](evidencias/F1-inventario-1024.png), [descarte confirmado](evidencias/F1-inventario-descarte.png), [desconexión](evidencias/F1-inventario-sin-conexion.png) y [reintento](evidencias/F1-inventario-reintento.png).
+
+La asignación usada en S3 fue SQL desde otra sesión con la cuenta de aplicación. La prueba cruzada con el servicio de solicitudes se hará en F2. Los indicadores de Inicio y los contadores de la navegación quedan para H.
