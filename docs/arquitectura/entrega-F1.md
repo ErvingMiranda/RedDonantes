@@ -12,7 +12,9 @@ La tabla conserva el destino guardado. Una unidad vencida puede figurar como dis
 
 El servicio quita los espacios de los extremos del motivo y exige de 1 a 200 caracteres. El DAO abre una transacción con `DAOBase` y bloquea la fila con `PESSIMISTIC_WRITE`. Bajo el bloqueo, el servicio comprueba el destino y guarda `DESCARTADA`, el motivo y el instante del descarte. Si la fila desapareció o ya cambió de destino, informa el conflicto. `ck_unidad_destino_coherente` y `tg_unidad_proteger_destino` siguen comprobando la coherencia y la transición terminal. Los permisos de V002 alcanzan para esta operación.
 
-El controlador usa `TareaSegundoPlano` y encadena la lectura posterior al resultado del descarte. Una sola operación de Inventario puede estar en curso. Volver a la vista durante el descarte conserva esa secuencia y evita reutilizar una respuesta anterior a la escritura. Si la conexión se corta mientras se descarta, la pantalla pide recargar para comprobar el destino confirmado en la base.
+El controlador usa `TareaSegundoPlano` y encadena la lectura posterior al resultado del descarte. Una sola operación de Inventario puede estar en curso. Volver a la vista durante el descarte conserva esa secuencia y evita reutilizar una respuesta anterior a la escritura.
+
+Si se pierde la conexión al descartar o falla la recarga, el controlador vacía la tabla y conserva en memoria el borrador ligado al ID de la unidad. El descarte queda bloqueado hasta leer el destino persistido. Si la unidad sigue disponible, se puede continuar desde su fila con el motivo original. Si un filtro la oculta, el motivo queda visible y solo se activa al seleccionar esa fila. Si el destino es terminal, se muestra el estado leído incluso con la fila filtrada y se limpia el borrador. Seleccionar otra unidad también lo limpia. El reintento solo vuelve a consultar el inventario.
 
 ## Contrato para F2
 

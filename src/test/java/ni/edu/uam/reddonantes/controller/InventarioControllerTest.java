@@ -6,6 +6,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.StackPane;
 import ni.edu.uam.reddonantes.dao.UnidadSanguineaDAO.DatosUnidad;
 import ni.edu.uam.reddonantes.model.Componente;
 import ni.edu.uam.reddonantes.model.DestinoUnidad;
@@ -177,22 +178,115 @@ class InventarioControllerTest {
     void unCorteDuranteElDescartePideConsultarElDestinoAntesDeVolverAOperar() {
         Map<String, Object> vista = cargarConUnidades();
         seleccionar(vista, 2);
-        descartar(vista, "Bolsa dañada");
+        descartar(vista, "Mi motivo sin confirmar");
         servicio.escritura.completeExceptionally(new ServicioException("Conexión perdida", true, null));
 
         esperar("se perdió la conexión al descartar", () -> visible(vista, "boxDesconexion"));
         assertTrue(texto(vista, "lblError").contains("comprobar su destino"));
         assertEquals(List.of(), ids(vista));
+        assertEquals("Mi motivo sin confirmar", motivo(vista));
         assertTrue(deshabilitado(vista, "btnDescartar"));
         assertFalse(visible(vista, "lblResultado"));
 
         servicio.prepararCarga().complete(List.of(fila(2, Componente.PLASMA, GrupoAbo.O, DestinoUnidad.DESCARTADA, 0)));
-        enFx(() -> boton(vista, "btnReintentar").fire());
-        esperar("destino después de reconectar", () -> ids(vista).equals(List.of(2L)));
-        seleccionar(vista, 2);
+        reintentar(vista);
+        esperar("destino persistido después de reconectar",
+                () -> texto(vista, "lblUnidadSeleccionada").contains("está descartada. Motivo: Bolsa dañada"));
+        assertEquals("", motivo(vista));
         assertTrue(deshabilitado(vista, "btnDescartar"));
         assertEquals(1, servicio.descartes.get());
         assertFalse(visible(vista, "lblResultado"));
+    }
+
+    @Test
+    void recuperaElMotivoSiLaBaseConfirmaQueSigueDisponible() {
+        Map<String, Object> vista = cargarConUnidades();
+        seleccionar(vista, 2);
+        descartar(vista, "  Bolsa rota  ");
+        servicio.escritura.completeExceptionally(new ServicioException("Conexión perdida", true, null));
+        esperar("descarte incierto", () -> visible(vista, "boxDesconexion"));
+
+        CompletableFuture<List<Unidad>> recarga = servicio.prepararCarga();
+        reintentar(vista);
+        esperar("consulta de recuperación iniciada", () -> servicio.cargas.get() == 2);
+        assertEquals("  Bolsa rota  ", motivo(vista));
+        assertTrue(deshabilitado(vista, "btnDescartar"));
+        recarga.complete(List.of(fila(2, Componente.PLASMA, GrupoAbo.O, DestinoUnidad.DISPONIBLE, 0)));
+
+        esperar("disponibilidad confirmada", () -> !deshabilitado(vista, "btnDescartar"));
+        assertTrue(texto(vista, "lblUnidadSeleccionada").startsWith("U-002"));
+        assertEquals("  Bolsa rota  ", motivo(vista));
+        assertEquals(1, servicio.descartes.get());
+    }
+
+    @Test
+    void conservaElBorradorSiFallaLaRecargaYPierdeElMotivoAlElegirOtraUnidad() {
+        Map<String, Object> vista = cargarConUnidades();
+        seleccionar(vista, 2);
+        escribirMotivo(vista, "Revisar empaque");
+        servicio.prepararCarga().completeExceptionally(new ServicioException("Conexión perdida", true, null));
+        reintentar(vista);
+        esperar("recarga fallida", () -> visible(vista, "boxDesconexion"));
+        assertEquals("Revisar empaque", motivo(vista));
+        assertEquals(List.of(), ids(vista));
+        assertTrue(deshabilitado(vista, "btnDescartar"));
+
+        elegir(vista, "cmbFiltroComponente", "Plaquetas");
+        servicio.prepararCarga().complete(List.of(
+                fila(2, Componente.PLASMA, GrupoAbo.O, DestinoUnidad.DISPONIBLE, 0),
+                fila(4, Componente.PLAQUETAS, GrupoAbo.O, DestinoUnidad.DISPONIBLE, 1)));
+        reintentar(vista);
+        esperar("unidad disponible aunque la fila esté filtrada",
+                () -> texto(vista, "lblUnidadSeleccionada").contains("sigue disponible"));
+        assertEquals(List.of(4L), ids(vista));
+        assertTrue(deshabilitado(vista, "btnDescartar"));
+        assertEquals("Revisar empaque", motivo(vista));
+
+        limpiar(vista);
+        seleccionar(vista, 2);
+        assertFalse(deshabilitado(vista, "btnDescartar"));
+        assertEquals("Revisar empaque", motivo(vista));
+
+        seleccionar(vista, 4);
+        assertEquals("", motivo(vista));
+        seleccionar(vista, 2);
+        assertEquals("", motivo(vista));
+        assertEquals(0, servicio.descartes.get());
+    }
+
+    @Test
+    void unaRecargaAtrasadaNoHabilitaLaFilaAnteriorSiAhoraEstaAsignadaYOculta() {
+        Map<String, Object> vista = cargarConUnidades();
+        elegir(vista, "cmbFiltroDestino", "Disponible");
+        seleccionar(vista, 2);
+        descartar(vista, "Bolsa dañada");
+        servicio.escritura.completeExceptionally(new ServicioException("Conexión perdida", true, null));
+        esperar("descarte incierto", () -> visible(vista, "boxDesconexion"));
+
+        CompletableFuture<List<Unidad>> recarga = servicio.prepararCarga();
+        reintentar(vista);
+        esperar("consulta de recuperación pendiente", () -> servicio.cargas.get() == 2);
+        enFx(() -> {
+            var escena = tabla(vista).getScene();
+            var raiz = escena.getRoot();
+            escena.setRoot(new StackPane());
+            escena.setRoot(raiz);
+            boton(vista, "btnReintentar").fire();
+            boton(vista, "btnDescartar").fire();
+        });
+        assertEquals(List.of(), ids(vista));
+        assertTrue(deshabilitado(vista, "btnDescartar"));
+        assertEquals(2, servicio.cargas.get());
+        assertEquals(1, servicio.descartes.get());
+
+        recarga.complete(List.of(fila(2, Componente.PLASMA, GrupoAbo.O, DestinoUnidad.ASIGNADA, 0)));
+        esperar("destino asignado aunque la fila esté filtrada",
+                () -> texto(vista, "lblUnidadSeleccionada").contains("está asignada"));
+        assertEquals(List.of(), ids(vista));
+        assertEquals("", motivo(vista));
+        assertTrue(deshabilitado(vista, "btnDescartar"));
+        assertEquals(2, servicio.cargas.get());
+        assertEquals(1, servicio.descartes.get());
     }
 
     private Map<String, Object> cargar() {
@@ -248,9 +342,21 @@ class InventarioControllerTest {
 
     private static void descartar(Map<String, Object> vista, String motivo) {
         enFx(() -> {
-            ((TextField) vista.get("txtMotivo")).setText(motivo);
+            escribirMotivo(vista, motivo);
             boton(vista, "btnDescartar").fire();
         });
+    }
+
+    private static void escribirMotivo(Map<String, Object> vista, String motivo) {
+        enFx(() -> ((TextField) vista.get("txtMotivo")).setText(motivo));
+    }
+
+    private static String motivo(Map<String, Object> vista) {
+        return enFx(() -> ((TextField) vista.get("txtMotivo")).getText());
+    }
+
+    private static void reintentar(Map<String, Object> vista) {
+        enFx(() -> boton(vista, "btnReintentar").fire());
     }
 
     private static String texto(Map<String, Object> vista, String id) {

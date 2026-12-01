@@ -73,6 +73,10 @@ public class InventarioController {
     private final ObservableList<Unidad> unidades = FXCollections.observableArrayList();
     private final FilteredList<Unidad> unidadesFiltradas = new FilteredList<>(unidades);
     private boolean ocupado;
+    private BorradorDescarte borradorPendiente;
+
+    private record BorradorDescarte(long id, String motivo) {
+    }
 
     public InventarioController() {
         this(new InventarioService());
@@ -179,6 +183,10 @@ public class InventarioController {
             servicio.descartar(id, motivo);
             return null;
         }, resultado -> {
+            Unidad actual = tblUnidades.getSelectionModel().getSelectedItem();
+            if (actual != null && actual.datos().id() == id) {
+                txtMotivo.clear();
+            }
             lblResultado.setText(codigoUnidad(id) + " descartada.");
             mostrarNodo(lblResultado, true);
             cargarUnidades();
@@ -212,13 +220,11 @@ public class InventarioController {
         marcarOcupado(true);
         lblSinUnidades.setText("Cargando unidades…");
         tareas.ejecutarConIndicador(servicio::listar, resultado -> {
-            Unidad seleccionada = tblUnidades.getSelectionModel().getSelectedItem();
+            BorradorDescarte borrador = borradorActual();
             tblUnidades.getSelectionModel().clearSelection();
             unidades.setAll(resultado);
-            if (seleccionada != null) {
-                tblUnidades.getItems().stream()
-                        .filter(unidad -> unidad.datos().id().equals(seleccionada.datos().id()))
-                        .findFirst().ifPresent(tblUnidades.getSelectionModel()::select);
+            if (borrador != null) {
+                recuperarUnidad(borrador);
             }
             lblSinUnidades.setText("No hay unidades para mostrar.");
             mostrarExistencias();
@@ -227,9 +233,42 @@ public class InventarioController {
         }, this::mostrarFalloDeCarga);
     }
 
+    private BorradorDescarte borradorActual() {
+        Unidad seleccionada = tblUnidades.getSelectionModel().getSelectedItem();
+        return seleccionada == null ? borradorPendiente
+                : new BorradorDescarte(seleccionada.datos().id(), txtMotivo.getText());
+    }
+
+    private void recuperarUnidad(BorradorDescarte borrador) {
+        // Incluso si un filtro oculta la fila, se comprueba el destino en la lista recién cargada.
+        Unidad actual = unidades.stream().filter(unidad -> unidad.datos().id() == borrador.id())
+                .findFirst().orElse(null);
+        borradorPendiente = null;
+        if (actual == null) {
+            txtMotivo.clear();
+            lblUnidadSeleccionada.setText(codigoUnidad(borrador.id()) + " ya no figura en el inventario.");
+        } else if (tblUnidades.getItems().contains(actual)) {
+            borradorPendiente = borrador;
+            tblUnidades.getSelectionModel().select(actual);
+        } else if (disponible(actual)) {
+            borradorPendiente = borrador;
+            txtMotivo.setText(borrador.motivo());
+            lblUnidadSeleccionada.setText(codigoUnidad(borrador.id())
+                    + " sigue disponible. Ajuste los filtros para seleccionarla.");
+        } else {
+            mostrarEnDescarte(actual);
+        }
+    }
+
     private void mostrarFalloDeCarga(Throwable error) {
+        BorradorDescarte borrador = borradorActual();
         tblUnidades.getSelectionModel().clearSelection();
         unidades.clear();
+        borradorPendiente = borrador;
+        if (borrador != null) {
+            txtMotivo.setText(borrador.motivo());
+            lblUnidadSeleccionada.setText(codigoUnidad(borrador.id()) + " · Destino pendiente de comprobar.");
+        }
         mostrarNodo(lblExistencias, false);
         lblSinUnidades.setText("Inventario sin cargar.");
         lblDesconexion.setText(mensaje(error));
@@ -251,7 +290,12 @@ public class InventarioController {
 
     private void mostrarEnDescarte(Unidad unidad) {
         ocultarErrorMotivo();
-        txtMotivo.clear();
+        if (borradorPendiente != null && disponible(unidad) && unidad.datos().id() == borradorPendiente.id()) {
+            txtMotivo.setText(borradorPendiente.motivo());
+        } else {
+            txtMotivo.clear();
+        }
+        borradorPendiente = null;
         habilitarDescarte(unidad);
         if (unidad == null) {
             lblUnidadSeleccionada.setText("Seleccione una unidad disponible en la tabla.");

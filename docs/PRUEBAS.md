@@ -778,3 +778,20 @@ Observaciones:
 Evidencias en [registro de ejecución](evidencias/F1-T04-T07-S3.txt) y capturas de [vista individual](evidencias/F1-inventario-individual.png), [Launcher a 1200 × 700](evidencias/F1-inventario-1200.png), [filtros y validación a 1024 × 640](evidencias/F1-inventario-1024.png), [descarte confirmado](evidencias/F1-inventario-descarte.png), [desconexión](evidencias/F1-inventario-sin-conexion.png) y [reintento](evidencias/F1-inventario-reintento.png).
 
 La asignación usada en S3 fue SQL desde otra sesión con la cuenta de aplicación. La prueba cruzada con el servicio de solicitudes se hará en F2. Los indicadores de Inicio y los contadores de la navegación quedan para H.
+
+### F1 · Recuperación del borrador de descarte
+
+- **Fecha y entorno** 1 de diciembre de 2026. Windows 11, Microsoft OpenJDK 21.0.13.1, JavaFX 21.0.6 y PostgreSQL 18.3 desechable con V001–V005, S001 y TLS `verify-full` en localhost. La suite y la ventana usaron bases separadas. Todas las escrituras fueron locales.
+- **Regresiones JavaFX** `InventarioControllerTest` comprueba que se conserva el motivo durante un corte y hasta recuperar la conexión. Si la lectura devuelve `DESCARTADA`, se muestra el motivo persistido, que puede diferir del borrador. Si devuelve `DISPONIBLE`, se recupera el texto exacto. Una recarga fallida conserva el borrador aunque un filtro oculte la unidad al recuperarse. Cambiar de unidad lo limpia. Con una respuesta pendiente, volver a la vista o pulsar los botones no inicia otra operación. Si el destino leído es `ASIGNADA`, se muestra incluso con la fila filtrada y el descarte sigue bloqueado. Los casos de conexión se controlan con futuros del servicio falso.
+
+| Comprobación | Aprobadas | Fallidas | Errores | Omitidas |
+| --- | ---: | ---: | ---: | ---: |
+| Controlador y servicio de Inventario antes de corregir | 9 | 4 | 0 | 0 |
+| Controlador y servicio después de corregir | 13 | 0 | 0 | 0 |
+| `.\mvnw.cmd clean verify` sin variables de BD | 169 | 0 | 0 | 0 |
+| `.\mvnw.cmd '-Dtest=*Test,*IT' test` en PostgreSQL local | 207 | 0 | 0 | 0 |
+| `InventarioT04T07IT` dentro de la suite local | 7 | 0 | 0 | 0 |
+
+- **T04, T07 y S3** La suite confirmó filtros y conteos, descarte solo de disponibles, fecha y motivo persistidos y rechazo ante un cambio de destino. Confirmó los límites de caducidad (ayer, hoy, +1, +7 y +8), «Vence hoy» y el orden por vencimiento e ID sin cambiar el destino de las unidades vencidas. Las carreras de PostgreSQL confirmaron una sola transición, con conflicto para el descarte que pierde y sin consumo de saldo para la asignación rechazada.
+- **Recorrido con `Launcher` y JavaFX Robot** Con un descarte real de U-001 en espera por un bloqueo de fila, se cortó su sesión de PostgreSQL. La tabla quedó vacía, el motivo visible y la acción bloqueada. «Reintentar» leyó U-001 todavía disponible y conservó el motivo. El descarte se aplicó únicamente al pulsar de nuevo el botón. Una conexión independiente confirmó destino, fecha y motivo. En U-002 se apagó PostgreSQL antes de volver a Inventario. La recarga fallida conservó el motivo, el reinicio y reintento lo recuperaron y elegir U-003 limpió el campo. El escenario de confirmación sin respuesta al cliente se verificó con el servicio falso.
+- **Capturas del recorrido** [Borrador y acción bloqueada tras el corte](evidencias/F1-borrador-desconexion.png) y [borrador recuperado al confirmar la disponibilidad](evidencias/F1-borrador-recuperado.png).
