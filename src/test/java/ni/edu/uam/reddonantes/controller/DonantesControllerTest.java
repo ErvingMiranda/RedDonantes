@@ -8,13 +8,17 @@ import ni.edu.uam.reddonantes.model.Departamento;
 import ni.edu.uam.reddonantes.model.Donante;
 import ni.edu.uam.reddonantes.model.FactorRh;
 import ni.edu.uam.reddonantes.model.GrupoAbo;
+import ni.edu.uam.reddonantes.service.Aptitud;
 import ni.edu.uam.reddonantes.service.DonanteService;
 import ni.edu.uam.reddonantes.service.FichaDonante;
 import ni.edu.uam.reddonantes.service.ServicioException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -55,6 +59,16 @@ class DonantesControllerTest {
             @Override
             public FichaDonante consultarFicha(Long id) {
                 return resultadoDe(pendiente);
+            }
+
+            // Desde E la tabla pide la aptitud de todas las filas en un lote; aquí no se consulta la base.
+            @Override
+            public Map<Long, Aptitud> evaluarAptitudes(List<Donante> donantes, LocalDate fecha) {
+                Map<Long, Aptitud> aptitudes = new HashMap<>();
+                for (Donante donante : donantes) {
+                    aptitudes.put(donante.getId(), new Aptitud(Aptitud.Estado.PENDIENTE, ""));
+                }
+                return aptitudes;
             }
         };
         var vista = cargarVista("donantes-view.fxml", new DonantesController(servicio));
