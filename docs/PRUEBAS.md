@@ -556,3 +556,129 @@ Observaciones:
 - La regla del teléfono es la de Donantes, ahora en `Textos.esTelefonoValido`. `DonanteServiceTest` (24) pasa sin cambios.
 - No se aplicó la observación de limitar el largo mientras se escribe (`limitarLargo`): queda pospuesta. Los servicios siguen rechazando los textos más largos que su columna.
 - **Pendiente:** Scene Builder de `campanias-view.fxml` y `hospitales-view.fxml`, y la revisión visual de André con ratón y teclado. Este recorrido lo hizo el `Robot` de JavaFX, no una persona.
+
+## D-CLIENTES · Clientes de Open-Meteo y Nager.Date sin Internet
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar los dos clientes REST sin depender de los servicios públicos. Para Open-Meteo: la petición y su codificación, la lectura de resultados, la correspondencia con el catálogo y las coordenadas. Para Nager.Date: el intervalo con sus extremos, los años, la caché, el alcance y los tipos. En los dos: cada clase de falla. |
+| Datos | `ServidorHttpFalso`, un servidor HTTP mínimo sobre `ServerSocket` en `127.0.0.1`, con respuestas que copian la forma de las reales: anota cada petición y responde lo que indica cada prueba, incluso cortar la respuesta o no contestar. Un puerto cerrado simula la falta de conexión. |
+| Pasos | `.\mvnw.cmd clean verify` sin variables de conexión. |
+| Esperado | `ClienteLocalidadesTest` y `ClienteFeriadosTest` en verde, sin consultas a Internet. |
+| Obtenido | `ClienteLocalidadesTest` 17/17 y `ClienteFeriadosTest` 18/18, dentro de la suite completa: 132 pruebas, 0 fallos, 0 errores, 0 omitidas. |
+| Resultado | Pasa |
+| Fecha | 2026-11-30 (UTC−6) |
+| Entorno | Windows 11, Java 21.0.13.1 (Microsoft), Maven Wrapper. |
+| Autor | Erving Miranda |
+| Evidencia | [`evidencias/D-PRUEBAS.txt`](evidencias/D-PRUEBAS.txt) |
+
+| Prueba | Qué comprueba |
+|---|---|
+| `construyeLaPeticionConLosParametrosDocumentados` | `/v1/search?name=Le%C3%B3n&count=10&language=es&format=json&countryCode=NI`, sin los espacios sobrantes |
+| `codificaEspaciosTildesYCaracteresEspeciales` | Espacios como `%20`; `&`, `=`, `#`, `?`, `+` y `/` no alteran los demás parámetros |
+| `unTextoVacioOMuyLargoNoConsulta` | Vacío, `null` o más de 100 caracteres: no hay petición |
+| `leeLosResultadosEnElOrdenDelServicio`, `elTextoDeLaListaDistingueLocalidadesHomonimas` | Nombre, municipio, departamento y coordenadas; texto de la lista sin prefijos y detalle con coordenadas |
+| `sinCoincidenciasDevuelveUnaListaVacia` | Respuesta sin `results` |
+| `descartaResultadosConCoordenadasInvalidasOIncompletas`, `redondeaLasCoordenadasALaEscalaDeLaBase` | Sin longitud, fuera de rango, como texto, de otro país o sin nombre se descartan; los límites ±90/±180 se aceptan; 6 decimales |
+| `reconoceElDepartamentoConPrefijoAdministrativo`, `reconoceLasRegionesAutonomasPorSusNombresConocidos`, `unDepartamentoDesconocidoNoCorrespondeANinguno`, `cadaNombreDelCatalogoCorrespondeSoloASiMismo` | «Departamento de León» → León; 6 formas de cada región autónoma; «Guanacaste», «Zelaya», «Costa Caribe», «León Viejo», vacío y `null` → ninguno; cada nombre de V003 coincide solo consigo |
+| `unaRespuestaHttp400429O500EsUnErrorConMensaje`, `unaRespuestaQueNoLlegaATiempoEsUnError`, `unaRespuestaCortadaEsUnError`, `unJsonInvalidoEsUnErrorYNoUnaListaVacia`, `sinConexionEsUnError` (localidades) | Cada falla sale como `ServicioExternoException` con su mensaje, nunca como lista vacía |
+| `consultaElAnioDeNicaraguaEnLaVersion3` | `GET /api/v3/PublicHolidays/2026/NI` |
+| `unFeriadoDentroDelIntervalo`, `losExtremosDelIntervaloCuentan`, `sinCoincidenciasDevuelveUnaListaVacia`, `variosFeriadosEnOrdenDeFecha` | Inicio y fin incluidos, campaña de un día, ninguno y varios en orden |
+| `unIntervaloQueAtraviesaDosAniosConsultaAmbos`, `cadaAnioSeConsultaUnaSolaVez`, `unAnioQueFalloNoQuedaEnLaCacheYSeReintenta` | 2026 y 2027 consultados una vez cada uno en cuatro búsquedas; un 503 no se guarda en la caché |
+| `lasFechasIncompletasOInvertidasNoConsultan`, `unIntervaloDeMasAniosQueElLimiteNoConsulta` | Sin petición con fechas nulas o invertidas, ni con más de 3 años naturales |
+| `soloAvisaDeLosDiasDeDescanso`, `unFeriadoRegionalConservaSusRegiones`, `sinLocalNameUsaElNombreDelServicioSinTraducirlo` | `Observance` y `Authorities` fuera; `global: false` con sus `counties`; sin `global` se decide por `counties` |
+| `unErrorHttpEsUnErrorConMensaje`, `unaFallaEnUnoDeLosAniosNoDaUnaRespuestaParcial`, `sinConexionEsUnErrorYNoUnaListaVacia`, `unaRespuestaQueNoLlegaATiempoEsUnError`, `unaRespuestaIlegibleEsUnError` (feriados) | 404, 429, un año que falla de dos, conexión rechazada, tiempo agotado, objeto en lugar de lista, fecha ilegible o ausente y JSON cortado |
+
+## D-VISTA · Búsqueda y feriados en la vista de Campañas, sin Internet
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Comprobar en la vista real (FXML con su CSS) que las consultas no bloquean la ventana, que una respuesta tardía no altera una ficha que ya cambió y que las coordenadas y los avisos siguen las reglas de D; además, que las 9 regresiones de C2 sigan en verde. |
+| Datos | `CampaniasRestControllerTest`: un servicio de campañas y dos clientes REST falsos cuyas respuestas da cada prueba, en el orden que elige. Mientras una consulta espera, la prueba sigue usando la vista en el hilo de JavaFX. |
+| Pasos | 1) `.\mvnw.cmd clean verify`. 2) Introducir a propósito cinco defectos en `CampaniasController`, ejecutar las pruebas y restaurar el archivo. |
+| Esperado | Todo en verde con el código final; cada defecto introducido hace fallar al menos una prueba. |
+| Obtenido | `CampaniasRestControllerTest` 26/26 y `CampaniasControllerTest` 9/9 (C2). Con los cinco defectos juntos: 11 fallos. Solo sin `llenandoFicha`, cuyo fallo quedaba tapado por los otros: 1 fallo (7 revisiones de feriados en lugar de 3). |
+| Resultado | Pasa |
+| Fecha | 2026-11-30 (UTC−6) |
+| Entorno | El de D-CLIENTES, con JavaFX 21.0.6. |
+| Autor | Erving Miranda |
+| Evidencia | [`evidencias/D-PRUEBAS.txt`](evidencias/D-PRUEBAS.txt) |
+| Observaciones | `CampaniasControllerTest` (C2) solo cambió su constructor: pasa clientes falsos que responden vacío al momento, para que la suite no salga a Internet. Sus aserciones no cambiaron. |
+
+| Caso | Qué comprueba |
+|---|---|
+| Búsqueda | Vacía no consulta; indicador y «Buscar» deshabilitado mientras espera, con la ficha editable; resultados sin selección automática; sin resultados |
+| Elección | Lugar, departamento (también la región «Costa Caribe Sur») y coordenadas; otra localidad las sustituye; sin correspondencia, el departamento queda vacío y habilitado |
+| Coordenadas | La edición manual las borra; una búsqueda fallida pasa a manual si no había localidad y la conserva si la había; una campaña guardada con o sin coordenadas las mantiene al guardar |
+| Concurrencia de localidades | Una búsqueda antigua no reemplaza a la posterior (en los dos órdenes, también si falla); otra campaña, una ficha nueva o cambiar el texto descartan la pendiente |
+| Feriados | Aviso con fecha y nombre local; se retira sin coincidencias; error «No fue posible verificar…»; sin consulta con fechas incompletas, invertidas o más de 3 años; un feriado no impide guardar; texto de varios y de regionales |
+| Concurrencia de feriados | Una revisión antigua no reemplaza a la actual (también si falla); otra campaña o una ficha nueva la descartan; llenar la ficha revisa una sola vez |
+
+## D-BD · Suite completa contra PostgreSQL desechable
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Confirmar que D no altera la persistencia de C2 ni la regresión de C1 y A, con las IT activas. |
+| Datos | Contenedor Docker `reddonantes-d-prueba` (PostgreSQL 17.12), solo en `127.0.0.1:55434`, creado desde cero con V001–V004, `crear_cuenta_app.sql` (cuenta `rd_prueba`) y S001. TLS con una CA local y `sslmode=verify-full`, sin tocar `JPAUtil`. CA, claves y contraseñas quedaron fuera del repositorio. Nunca se escribió en Supabase. |
+| Pasos | `.\mvnw.cmd clean verify -Dtest=*IT,*Test` con `BD_*` y `BD_PRUEBA_*` apuntando a esa base. |
+| Esperado | Todas en verde y ninguna omitida. |
+| Obtenido | 155/155: las 94 de C2-ESTABILIZACIÓN y las 61 de D. Entre ellas, `CampaniasHospitalesIT` 7/7, que incluye guardar las coordenadas de una localidad (D4). |
+| Resultado | Pasa |
+| Fecha | 2026-11-30 (UTC−6) |
+| Entorno | Windows 11, Docker 29.9.3, Java 21.0.13.1 (Microsoft), Hibernate 6.6.59, pgjdbc 42.7.15. |
+| Autor | Erving Miranda |
+| Evidencia | [`evidencias/D-PRUEBAS.txt`](evidencias/D-PRUEBAS.txt) |
+
+## D-APIS · Comprobación puntual de los servicios públicos
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Confirmar antes de implementar que los dos endpoints responden y la forma real de sus respuestas. |
+| Datos | Consultas de solo lectura sin datos del proyecto: localidades «León», «Bluefields», «San José de los Remates» y «zzzqqq»; feriados de 2026 y 2027. |
+| Pasos | `curl` a los endpoints de [entrega-D.md](arquitectura/entrega-D.md), y a la documentación Swagger de Nager.Date. |
+| Esperado | HTTP 200 con los campos que usa la aplicación. |
+| Obtenido | Open-Meteo: `admin1` llega como «Departamento de León», «Departamento de Boaco» o «Costa Caribe Sur». Sin coincidencias responde 200 sin `results`. `count=999` responde 400 «Parameter count must be between 1 and 100.». Nager.Date v3: 200 con `api-supported-versions: 3.0`; todos los feriados de NI con `global: true` y `counties: null`; tipos `Public`, `Authorities` y `Observance`; el año 1900 responde 400. El Swagger lista «Community - API V3 (deprecated)» y una V4. |
+| Resultado | Pasa |
+| Fecha | 2026-11-30 (UTC−6) |
+| Entorno | Windows 11, `curl` de Git for Windows. |
+| Autor | Erving Miranda |
+| Evidencia | — (salidas resumidas aquí; las formas copiadas a las pruebas de D-CLIENTES) |
+| Observaciones | Depende de Internet y del estado de los servicios ese día. La fecha de fin de soporte de v3 (31/01/2027) y la falta de `localName` en v4 vienen del encargo de la entrega: no se encontraron en la documentación pública consultada. |
+
+## D-MANUAL · Campañas desde `Launcher` con las APIs reales y sin ellas
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Usar la búsqueda de localidades y el aviso de feriados como un operador, con la aplicación arrancada desde `Launcher` y conectada a la base: resultados reales, correspondencia de departamentos, feriados reales, guardado, reapertura, tamaños y trabajo sin Internet. |
+| Datos | La base de D-BD, recreada con S001 justo antes. Ejecución 1: Open-Meteo y Nager.Date reales. Ejecución 2: la JVM con `-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=9`, un proxy cerrado, para que fallen solo las APIs. |
+| Pasos | Programa temporal fuera del repositorio que llama a `Launcher.main()` y maneja la ventana con `javafx.scene.robot.Robot`, es decir, con el ratón y el teclado del sistema. El texto se escribe con Ctrl+A y Ctrl+V, y Tab confirma las fechas. Ver tabla. |
+| Esperado | Ver tabla. |
+| Obtenido | Ejecución 1: 17/17. Ejecución 2: 3/3. En PostgreSQL, la campaña de la ejecución 1 quedó con `12.435270, -86.878620` y la de la 2 sin coordenadas. |
+| Resultado | Pasa, con lo pendiente que se indica abajo |
+| Fecha | 2026-11-30 (UTC−6) |
+| Entorno | Windows 11 con escalado de pantalla fraccionario, Java 21.0.13.1 (Microsoft), JavaFX 21.0.6. |
+| Autor | Erving Miranda |
+| Evidencia | [`evidencias/D-MANUAL.txt`](evidencias/D-MANUAL.txt) y las capturas `D-campanias-*.png` |
+| Observaciones | Las ejecuciones anteriores se detuvieron por fallos del propio programa de recorrido, no de la aplicación: esperaba en el hilo de JavaFX desde ese mismo hilo, y buscó un desplegable antes de que se abriera. Además, una expectativa estaba mal planteada: N0 contaba también las campañas que habían creado las IT. Se corrigió el programa y se recreó la base antes de las ejecuciones registradas. A 1024 × 640 la escena mide 1009,3 × 602,7 por el escalado, como en C2. **Pendiente:** el mismo recorrido hecho por una persona, y la ayuda emergente con las coordenadas, que no aparece en las capturas de escena. |
+
+| Caso | Acción | Esperado | Obtenido |
+|---|---|---|---|
+| N0 | Campañas | Las 3 campañas de S001 y 17 departamentos | Igual |
+| E1–E2 | Abrir «Campaña de fin de año de demostración» (06–13/12/2026, sin coordenadas) | Lugar y departamento bloqueados, casilla manual desmarcada y «⚠ El 08/12/2026 es feriado: Día de la Purísima Concepción.» | Igual |
+| L1 | «+ Nueva campaña» y «Buscar» sin texto | «Escriba un municipio o un departamento para buscar.», sin indicador | Igual |
+| L2 | Buscar «León» | Indicador y «Buscar» deshabilitado; resultados sin ninguno elegido | 3 resultados; el hilo de JavaFX respondió en 0 ms durante la consulta |
+| L3 | Clic en «León · León» | Lugar León, departamento León (desde «Departamento de León»), bloqueados | Igual ([captura](evidencias/D-campanias-1200.png)) |
+| L4 | Buscar y elegir «Bluefields» | Departamento Costa Caribe Sur | Igual |
+| L5 | Buscar «zzzqqq» | «No se encontraron localidades con ese nombre.» y la localidad elegida se conserva | Igual ([captura](evidencias/D-campanias-sin-resultados.png)) |
+| L6 | Buscar y elegir «San José de los Remates» | Departamento Boaco | Igual |
+| F1 | Elegir «León», inicio 07/12/2026 y fin 09/12/2026 | «⚠ El 08/12/2026 es feriado: Día de la Purísima Concepción.» | Igual |
+| F2 | 10/12/2026–11/12/2026 | Se retira el aviso | Igual |
+| F3 | 20/12/2026–05/01/2027 | Navidad y Año Nuevo, sin «Fin de Año» (`Observance`) | Igual ([captura](evidencias/D-campanias-feriados-dos-anios.png)) |
+| F4 | 25/12/2026–25/12/2026 | «⚠ El 25/12/2026 es feriado: Navidad.» | Igual |
+| F5 | 01/01/2026–01/01/2030 | «No se revisaron los feriados: el intervalo abarca más de 3 años…» | Igual |
+| G1 | 08/12/2026, nombre, meta 30, Planificada y Guardar | Se guarda pese al aviso | Igual ([captura](evidencias/D-campanias-guardada.png)); en PostgreSQL, `12.435270, -86.878620` |
+| G2 | Otra fila y volver a la guardada | León, León, casilla manual desmarcada | Igual |
+| T1 | Buscar «León» y ventana a 1024 × 640 | Búsqueda, resultados y aviso caben; la ficha se desplaza | Igual ([captura](evidencias/D-campanias-1024.png)) |
+| O1 | Sin las APIs: buscar «León» | «No se pudo completar la consulta al servicio de localidades. Revise la conexión a Internet. Escriba el lugar y el departamento a mano.», con la edición manual activada | Igual |
+| O2 | Lugar y Masaya a mano; 07/12/2026–09/12/2026 | «No fue posible verificar los feriados. …», no un aviso vacío | Igual ([captura](evidencias/D-campanias-sin-internet.png)) |
+| O3 | Nombre, meta, estado y Guardar | Se guarda sin coordenadas | Igual; en PostgreSQL, latitud y longitud NULL |
