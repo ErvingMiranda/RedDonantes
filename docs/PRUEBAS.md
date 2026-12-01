@@ -720,7 +720,7 @@ Observaciones:
 
 ## D+E · Integración de la entrega E en la rama de D (PR #6)
 
-- **Autor:** André Guido, asistido por Claude.
+- **Autor:** André Guido.
 - **Fecha:** 2026-12-01 (UTC−6).
 - **Qué cambió:** merge normal de `develop` (`1083889`, con E) en `feature/integraciones-rest-campanias`. Conflictos en `DonantesController` (se conservan la tarea con indicador y la ficha en conflicto de D, y la aptitud por lote de E) y en este archivo. `DonantesControllerTest` sobrescribe `evaluarAptitudes` en su servicio falso. `DonantesConflictoIT` y `CampaniasHospitalesIT` pasan a `BaseDesechable` (nuevo `esLocal` para una sola URL).
 - **Entornos:**
@@ -743,7 +743,7 @@ Observaciones:
 
 ## DE-MANUAL · Guardar, reabrir y conflicto en Campañas contra una base desechable
 
-- **Autor:** André Guido, asistido por Claude.
+- **Autor:** André Guido.
 - **Fecha:** 2026-12-01 (UTC−6), sobre `6bada31`.
 - **Entorno:** Windows 11 (equipo de André), Java 21.0.13.1 (Microsoft), JavaFX 21.0.6. PostgreSQL 18.7 local desechable, aparte del instalado: solo `localhost:55432`, TLS `verify-full` con una CA de prueba, V001–V005, `crear_cuenta_app.sql` (`rd_operador1` y `rd_operador2`) y S001 desde la rama. Open-Meteo real. Nunca se escribió en Supabase.
 - **Aplicación:** dos instancias con `mvnw.cmd javafx:run` (`RedDonantesApplication`, la misma que abre `Launcher`), una por cuenta. Las fechas de las campañas de S001 confirman que las dos leían la base desechable.
