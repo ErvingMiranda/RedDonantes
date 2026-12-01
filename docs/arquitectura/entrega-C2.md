@@ -103,6 +103,8 @@ Se mantiene aparte: `TareaSegundoPlano` (C2) y el método privado `ejecutarEnSeg
 
 ## Contrato para la entrega D
 
+> Implementado en la entrega D: ver [entrega-D.md](entrega-D.md). Este contrato se conserva como registro de lo acordado en C2.
+
 C2 ya guarda campañas con o sin coordenadas, y nada en el guardado depende de un servicio externo. D solo añade la consulta y conecta su resultado en dos puntos de `CampaniasController`, marcados con «Punto de conexión de la entrega D».
 
 ### Búsqueda de localidades · `buscarLocalidad()`

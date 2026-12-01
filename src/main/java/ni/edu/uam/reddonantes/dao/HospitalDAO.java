@@ -27,8 +27,7 @@ public class HospitalDAO extends DAOBase {
                 .getResultList());
     }
 
-    // uq_hospital_nombre distingue mayúsculas; esta consulta no, para que «Hospital A» y «hospital a»
-    // cuenten como el mismo. Al editar se excluye el propio hospital.
+    /** Compara como el índice de nombre normalizado y permite excluir la ficha que se está editando. */
     public boolean existeNombre(String nombre, Long idExcluido) {
         return ejecutar(em -> {
             // El filtro por id se añade solo si hace falta: PostgreSQL no admite un parámetro nulo sin tipo.

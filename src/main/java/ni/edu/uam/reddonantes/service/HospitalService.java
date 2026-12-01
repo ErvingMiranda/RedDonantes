@@ -30,13 +30,15 @@ public class HospitalService {
     public Hospital guardar(Hospital hospital) {
         normalizar(hospital);
         validar(hospital);
-        if (conTraduccion(() -> hospitalDAO.existeNombre(hospital.getNombre(), hospital.getId()))) {
-            throw new NombreDuplicadoException(MENSAJE_DUPLICADO);
-        }
         if (hospital.getId() == null) {
             return conTraduccion(() -> hospitalDAO.guardar(hospital));
         }
-        return conTraduccion(() -> hospitalDAO.actualizar(hospital.getId(), actual -> copiarDatos(hospital, actual)))
+        return conTraduccion(() -> hospitalDAO.actualizar(hospital.getId(), actual -> {
+            if (actual.getVersion() != hospital.getVersion()) {
+                throw new ConflictoException("Otro operador modificó el hospital después de abrir la ficha.");
+            }
+            copiarDatos(hospital, actual);
+        }))
                 .orElseThrow(() -> new ConflictoException("El hospital ya no existe."));
     }
 
@@ -58,16 +60,15 @@ public class HospitalService {
         Textos.limitar(telefono, 20, "El teléfono");
     }
 
-    // Otro equipo pudo guardar el mismo nombre entre la consulta previa y el guardado: lo detiene
-    // uq_hospital_nombre. Un departamento que ya no existe lo rechaza fk_hospital_departamento. Lo demás
-    // (conexión incluida) lo traduce ErrorBaseDatos, igual que en Donantes.
+    // PostgreSQL comprueba el nombre incluso si dos equipos lo guardan al mismo tiempo.
     static RuntimeException traducir(RuntimeException error) {
         if (error instanceof ValidacionException || error instanceof ServicioException) {
             return error;
         }
         String estado = ErrorBaseDatos.sqlState(error);
         String restriccion = ErrorBaseDatos.restriccion(error);
-        if ("23505".equals(estado) && "uq_hospital_nombre".equals(restriccion)) {
+        if ("23505".equals(estado) && ("uq_hospital_nombre".equals(restriccion)
+                || "uq_hospital_nombre_normalizado".equals(restriccion))) {
             return new NombreDuplicadoException(MENSAJE_DUPLICADO);
         }
         if ("23503".equals(estado) && "fk_hospital_departamento".equals(restriccion)) {

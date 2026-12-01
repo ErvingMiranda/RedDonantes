@@ -23,7 +23,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
-import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -37,8 +36,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DonantesConflictoIT {
 
-    private static final Pattern URL_LOCAL =
-            Pattern.compile("jdbc:postgresql://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?/.+");
     // Cédula ficticia reservada para esta prueba. La cuenta de aplicación no puede borrar: el donante se
     // reutiliza en cada ejecución y antes de cada prueba vuelve a sus datos base.
     private static final String CEDULA = "999-010101-0002Z";
@@ -50,8 +47,10 @@ class DonantesConflictoIT {
     @BeforeAll
     void abrirFabrica() {
         String url = System.getenv("BD_PRUEBA_URL");
-        assertTrue(URL_LOCAL.matcher(url).matches(),
-                "BD_PRUEBA_URL debe apuntar a un PostgreSQL local (localhost o 127.0.0.1), no a Supabase.");
+        // Misma guarda que T03: un solo host local exacto y, como parámetros, solo los de TLS (pgjdbc cambia
+        // el host real con ?host=, ?PGHOST= o ?service=).
+        assertTrue(BaseDesechable.esLocal(url),
+                "BD_PRUEBA_URL debe apuntar sin duda a un PostgreSQL local (localhost o 127.0.0.1), no a Supabase.");
         String usuario = System.getenv("BD_PRUEBA_USER");
         assertNotNull(usuario, "Falta BD_PRUEBA_USER (la cuenta creada con crear_cuenta_app.sql).");
         Map<String, Object> propiedades = new HashMap<>();

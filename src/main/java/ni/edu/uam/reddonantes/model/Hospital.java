@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 // No se borra nunca (la cuenta de aplicación no tiene DELETE): se desactiva y sus solicitudes conservan la referencia.
 @Entity
@@ -18,6 +19,9 @@ public class Hospital {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Version
+    private long version;
 
     @Column(name = "nombre", nullable = false, length = 120)
     private String nombre;
@@ -41,6 +45,14 @@ public class Hospital {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public long getVersion() {
+        return version;
+    }
+
+    public void setVersion(long version) {
+        this.version = version;
     }
 
     public String getNombre() {

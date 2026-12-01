@@ -1,0 +1,57 @@
+RedDonantes · Entrega D · Pruebas automáticas de las integraciones REST
+Fecha: 2026-11-30 (UTC-6). Autor: Erving Miranda. Windows 11, Java 21.0.13.1 (Microsoft), JavaFX 21.0.6, Maven Wrapper.
+Las pruebas de los clientes usan un servidor HTTP local (127.0.0.1) y las de la vista, clientes falsos: ninguna sale a Internet.
+Base para la ejecución 2: contenedor Docker reddonantes-d-prueba (PostgreSQL 17.12, 127.0.0.1:55434, verify-full con CA local),
+creado con V001–V004, crear_cuenta_app.sql (cuenta rd_prueba) y S001. No se escribió en Supabase. Este archivo no contiene credenciales.
+
+== 1. .\mvnw.cmd clean verify, sin variables de conexión
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.046 s -- in ni.edu.uam.reddonantes.controller.CampaniasControllerTest
+[INFO] Tests run: 26, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.903 s -- in ni.edu.uam.reddonantes.controller.CampaniasRestControllerTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.130 s -- in ni.edu.uam.reddonantes.controller.HospitalesControllerTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.054 s -- in ni.edu.uam.reddonantes.dao.JPAUtilTest
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.729 s -- in ni.edu.uam.reddonantes.integration.ClienteFeriadosTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.652 s -- in ni.edu.uam.reddonantes.integration.ClienteLocalidadesTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.069 s -- in ni.edu.uam.reddonantes.service.CampaniaServiceTest
+[INFO] Tests run: 24, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.074 s -- in ni.edu.uam.reddonantes.service.DonanteServiceTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in ni.edu.uam.reddonantes.service.HospitalServiceTest
+[INFO] Tests run: 132, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+== 2. .\mvnw.cmd clean verify -Dtest=*IT,*Test, contra la base desechable
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.038 s -- in ni.edu.uam.reddonantes.controller.CampaniasControllerTest
+[INFO] Tests run: 26, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.910 s -- in ni.edu.uam.reddonantes.controller.CampaniasRestControllerTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.112 s -- in ni.edu.uam.reddonantes.controller.HospitalesControllerTest
+Conectado como rd_prueba a PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.732 s -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.633 s -- in ni.edu.uam.reddonantes.dao.DonanteDAOIT
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.122 s -- in ni.edu.uam.reddonantes.dao.JPAUtilTest
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.773 s -- in ni.edu.uam.reddonantes.integration.ClienteFeriadosTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.645 s -- in ni.edu.uam.reddonantes.integration.ClienteLocalidadesTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.026 s -- in ni.edu.uam.reddonantes.service.CampaniaServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.398 s -- in ni.edu.uam.reddonantes.service.CampaniasHospitalesIT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.316 s -- in ni.edu.uam.reddonantes.service.DonantesConflictoIT
+[INFO] Tests run: 24, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.069 s -- in ni.edu.uam.reddonantes.service.DonanteServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.362 s -- in ni.edu.uam.reddonantes.service.DonantesT01IT
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in ni.edu.uam.reddonantes.service.HospitalServiceTest
+[INFO] Tests run: 155, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+== 3. Defectos introducidos a propósito en CampaniasController (después se restauró el archivo)
+-- 3a. Los cinco juntos: sin descartar búsquedas antiguas, sin descartar revisiones antiguas, sin la marca llenandoFicha,
+--     combo de departamento siempre bloqueado al elegir una localidad, y edición manual forzada tras un fallo aunque
+--     hubiera una localidad elegida.
+[ERROR] Tests run: 26, Failures: 11, Errors: 0, Skipped: 0, Time elapsed: 7.157 s <<< FAILURE! -- in ni.edu.uam.reddonantes.controller.CampaniasRestControllerTest
+[ERROR]   CampaniasRestControllerTest.cambiarDeCampaniaDescartaLaBusquedaPendiente:266 expected: <false> but was: <true>
+[ERROR]   CampaniasRestControllerTest.cambiarDeCampaniaDescartaLaRevisionPendienteYRevisaUnaSolaVez:426 El feriado de la ficha anterior no debe aparecer ==> expected: <false> but was: <true>
+[ERROR]   CampaniasRestControllerTest.cambiarElTextoBuscadoDescartaLaBusquedaPendiente:296 expected: <false> but was: <true>
+[ERROR]   CampaniasRestControllerTest.sinCorrespondenciaElDepartamentoQuedaParaElOperador:151 El operador debe poder elegirlo ==> expected: <false> but was: <true>
+[ERROR]   CampaniasRestControllerTest.unaBusquedaAntiguaNoReemplazaALaPosterior:231 La respuesta antigua no debe mostrarse ==> expected: <false> but was: <true>
+[ERROR]   CampaniasRestControllerTest.unaBusquedaAntiguaQueTerminaDespuesTampocoReemplazaLosResultados:252 El fallo antiguo no debe avisar ==> expected: <false> but was: <true>
+[ERROR]   CampaniasRestControllerTest.unaBusquedaFallidaNoBorraLaLocalidadYaElegida:200 expected: <false> but was: <true>
+[ERROR]   CampaniasRestControllerTest.unaFichaNuevaDescartaLaBusquedaPendiente:281 expected: <false> but was: <true>
+[ERROR]   CampaniasRestControllerTest.unaFichaNuevaRetiraElAvisoYDescartaLaRevisionPendiente:446 expected: <false> but was: <true>
+[ERROR]   CampaniasRestControllerTest.unaRevisionAntiguaNoReemplazaALaDeLasFechasActuales:399 El feriado de las fechas anteriores no debe aparecer ==> expected: <false> but was: <true>
+[ERROR]   CampaniasRestControllerTest.unaRevisionAntiguaQueFallaNoContradiceALaActual:414 expected: <⚠ El 08/12/2026 es feriado: Día de la Purísima Concepción.> but was: <No fue posible verificar los feriados. No se pudo completar la consulta al servicio de localidades. Revise la conexión a Internet.>
+-- 3b. Solo sin la marca llenandoFicha, cuyo fallo quedaba tapado en 3a (los DatePicker lanzan revisiones intermedias).
+[ERROR] Tests run: 26, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 7.873 s <<< FAILURE! -- in ni.edu.uam.reddonantes.controller.CampaniasRestControllerTest
+[ERROR]   CampaniasRestControllerTest.cambiarDeCampaniaDescartaLaRevisionPendienteYRevisaUnaSolaVez:432 expected: <3> but was: <7>

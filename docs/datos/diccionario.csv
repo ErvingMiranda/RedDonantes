@@ -11,6 +11,7 @@ banco_sangre,tabla,campania,estado,8,character varying(12),f,'PLANIFICADA'::char
 banco_sangre,tabla,campania,latitud,9,"numeric(9,6)",t,,,ck_campania_coordenadas (CHECK),,Latitud del resultado de geocodificación elegido; vacía si se editó a mano.,f
 banco_sangre,tabla,campania,longitud,10,"numeric(9,6)",t,,,ck_campania_coordenadas (CHECK),,Longitud del resultado de geocodificación elegido; vacía si se editó a mano.,f
 banco_sangre,tabla,campania,creado_en,11,timestamp with time zone,f,now(),,,,Momento del alta en la base.,f
+banco_sangre,tabla,campania,version,12,bigint,f,0,,,,Versión de edición que Hibernate comprueba al guardar la ficha.,f
 banco_sangre,tabla,departamento,,0,,,,,,,"Catálogo de departamentos y regiones autónomas de Nicaragua, usado por donantes, campañas y hospitales.",f
 banco_sangre,tabla,departamento,id,1,integer,f,,ALWAYS,pk_departamento (PK),pk_departamento,Identificador estable del departamento.,f
 banco_sangre,tabla,departamento,nombre,2,character varying(60),f,,,"ck_departamento_nombre (CHECK), uq_departamento_nombre (UNIQUE)",uq_departamento_nombre,Nombre oficial del departamento o región autónoma.,f
@@ -45,6 +46,7 @@ banco_sangre,tabla,hospital,nombre,2,character varying(120),f,,,"ck_hospital_nom
 banco_sangre,tabla,hospital,departamento_id,3,integer,f,,,fk_hospital_departamento (FK),ix_hospital_departamento,Departamento del hospital; referencia para ordenar candidatos.,f
 banco_sangre,tabla,hospital,telefono,4,character varying(20),t,,,,,"Teléfono ficticio, opcional.",f
 banco_sangre,tabla,hospital,activo,5,boolean,f,true,,,,Falso si el hospital ya no recibe solicitudes nuevas; conserva su historial.,f
+banco_sangre,tabla,hospital,version,6,bigint,f,0,,,,Versión de edición que Hibernate comprueba al guardar la ficha.,f
 banco_sangre,tabla,solicitud,,0,,,,,,,Solicitud de un hospital por componente y grupo receptor. Saldo y estado se derivan de las unidades asignadas (vista v_solicitud_saldo).,f
 banco_sangre,tabla,solicitud,id,1,bigint,f,,ALWAYS,"pk_solicitud (PK), uq_solicitud_id_componente (UNIQUE)","pk_solicitud, uq_solicitud_id_componente",Identificador estable de la solicitud.,f
 banco_sangre,tabla,solicitud,hospital_id,2,bigint,f,,,fk_solicitud_hospital (FK),ix_solicitud_hospital,Hospital que emite la solicitud.,f

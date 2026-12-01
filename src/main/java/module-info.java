@@ -4,6 +4,8 @@ module ni.edu.uam.reddonantes {
     requires jakarta.persistence;
     requires org.hibernate.orm.core;
     requires java.sql;
+    requires java.net.http;
+    requires com.fasterxml.jackson.databind;
 
     opens ni.edu.uam.reddonantes to javafx.fxml;
     opens ni.edu.uam.reddonantes.controller to javafx.fxml;

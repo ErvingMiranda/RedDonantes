@@ -6,7 +6,6 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.SortedList;
-import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -52,7 +51,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
-import java.util.function.Consumer;
 
 public class DonantesController {
     private static final System.Logger REGISTRO = System.getLogger(DonantesController.class.getName());
@@ -110,9 +108,10 @@ public class DonantesController {
     @FXML private Button btnDarBaja;
     @FXML private Button btnReactivar;
     @FXML private Label lblResultado;
+    @FXML private Button btnNuevo;
     @FXML private Button btnGuardar;
 
-    private final DonanteService servicio = new DonanteService();
+    private final DonanteService servicio;
     private final ObservableList<FilaDonante> filas = FXCollections.observableArrayList();
     private final Map<CampoDonante, Control> campos = new EnumMap<>(CampoDonante.class);
     private final Map<CampoDonante, Label> mensajes = new EnumMap<>(CampoDonante.class);
@@ -121,12 +120,22 @@ public class DonantesController {
 
     private Donante donanteCargado;
     private Control campoConError;
-    private int tareasEnCurso;
+    private final TareaSegundoPlano tareasBD = new TareaSegundoPlano(this::mostrarCarga);
     private long ultimaConsulta;
+    private long revisionFicha;
     private boolean actualizandoTabla;
     // Cambiar el valor de un combo dispara su onAction; mientras se ajustan varios a la vez no se consulta.
     private boolean cambiandoFiltros;
     private boolean guardando;
+    private boolean fichaEnConflicto;
+
+    public DonantesController() {
+        this(new DonanteService());
+    }
+
+    DonantesController(DonanteService servicio) {
+        this.servicio = servicio;
+    }
 
     @FXML
     private void initialize() {
@@ -231,15 +240,23 @@ public class DonantesController {
     private void cargarDatos() {
         FiltroDonantes filtro = filtroActual();
         long consulta = ++ultimaConsulta;
-        ejecutarEnSegundoPlano(() -> new DatosIniciales(servicio.listarDepartamentos(), consultarFilas(filtro)),
+        boolean cargarCatalogo = cmbDepartamento.getItems().isEmpty();
+        tareasBD.ejecutarConIndicador(() -> new DatosIniciales(
+                        cargarCatalogo ? servicio.listarDepartamentos() : List.of(), consultarFilas(filtro)),
                 datos -> {
-                    mostrarDepartamentos(datos.departamentos());
                     if (consulta == ultimaConsulta) {
+                        if (cargarCatalogo) {
+                            mostrarDepartamentos(datos.departamentos());
+                        }
                         mostrarFilas(datos.filas(), donanteCargado);
+                        mostrarNodo(boxDesconexion, false);
                     }
-                    ocultarAvisos();
                 },
-                this::mostrarFallo);
+                error -> {
+                    if (consulta == ultimaConsulta) {
+                        mostrarFallo(error);
+                    }
+                });
     }
 
     @FXML
@@ -248,7 +265,7 @@ public class DonantesController {
             return;
         }
         pausaFiltroNombre.stop();
-        recargarTabla(donanteCargado);
+        cargarDatos();
     }
 
     @FXML
@@ -344,18 +361,18 @@ public class DonantesController {
         cargarDatos();
     }
 
-    // Si el guardado falla, la ficha conserva lo escrito; solo un conflicto vuelve a cargar los datos actuales.
+    // Si el guardado falla, la ficha conserva lo escrito.
     private void guardarEnSegundoPlano(Callable<Donante> operacion, String mensajeExito) {
         guardando = true;
         actualizarBotones();
         lblResultado.setText("Guardando…");
-        ejecutarEnSegundoPlano(operacion,
+        tareasBD.ejecutarConIndicador(operacion,
                 guardado -> {
                     guardando = false;
                     ocultarAvisos();
                     mostrarEnFicha(guardado);
                     lblResultado.setText(mensajeExito);
-                    recargarTabla(guardado);
+                    cargarDatos();
                 },
                 error -> {
                     guardando = false;
@@ -363,19 +380,6 @@ public class DonantesController {
                     lblResultado.setText("");
                     mostrarFallo(error);
                 });
-    }
-
-    private void recargarTabla(Donante aSeleccionar) {
-        FiltroDonantes filtro = filtroActual();
-        long consulta = ++ultimaConsulta;
-        ejecutarEnSegundoPlano(() -> consultarFilas(filtro),
-                lista -> {
-                    if (consulta == ultimaConsulta) {
-                        mostrarFilas(lista, aSeleccionar);
-                        ocultarAvisos();
-                    }
-                },
-                this::mostrarFallo);
     }
 
     // Corre en segundo plano: la aptitud de las filas la decide el servicio con su última donación real.
@@ -393,7 +397,7 @@ public class DonantesController {
         try {
             filas.setAll(lista);
             tblDonantes.getSelectionModel().clearSelection();
-            if (aSeleccionar != null) {
+            if (aSeleccionar != null && !fichaEnConflicto) {
                 for (int i = 0; i < tblDonantes.getItems().size(); i++) {
                     if (tblDonantes.getItems().get(i).donante().getId().equals(aSeleccionar.getId())) {
                         tblDonantes.getSelectionModel().select(i);
@@ -426,6 +430,11 @@ public class DonantesController {
     }
 
     private void mostrarEnFicha(Donante donante) {
+        revisionFicha++;
+        if (fichaEnConflicto) {
+            mostrarNodo(lblError, false);
+        }
+        fichaEnConflicto = false;
         donanteCargado = donante;
         limpiarErrores();
         mostrarNodo(boxBaja, false);
@@ -470,14 +479,18 @@ public class DonantesController {
         lblUltimaDonacion.setText("Última donación: cargando…");
         lblTotalDonaciones.setText("Donaciones: …");
         lblAptitud.setText("Aptitud: …");
+        long revision = revisionFicha;
         Long id = donante.getId();
-        ejecutarEnSegundoPlano(() -> servicio.consultarFicha(id),
+        tareasBD.ejecutarConIndicador(() -> servicio.consultarFicha(id),
                 ficha -> {
-                    if (donanteCargado != null && id.equals(donanteCargado.getId())) {
+                    if (revision == revisionFicha) {
                         mostrarResumen(ficha);
                     }
                 },
                 error -> {
+                    if (revision != revisionFicha) {
+                        return;
+                    }
                     lblUltimaDonacion.setText("Última donación: no disponible");
                     lblTotalDonaciones.setText("Donaciones: no disponible");
                     lblAptitud.setText("Aptitud: no disponible");
@@ -493,13 +506,16 @@ public class DonantesController {
     }
 
     private void actualizarBotones() {
+        boxFicha.setDisable(guardando);
+        tblDonantes.setDisable(guardando);
+        btnNuevo.setDisable(guardando);
         boolean inactivo = donanteCargado != null && !donanteCargado.isActivo();
         mostrarNodo(btnDarBaja, !inactivo);
         mostrarNodo(btnReactivar, inactivo);
-        btnDarBaja.setDisable(guardando || donanteCargado == null);
-        btnReactivar.setDisable(guardando);
-        btnConfirmarBaja.setDisable(guardando);
-        btnGuardar.setDisable(guardando);
+        btnDarBaja.setDisable(guardando || fichaEnConflicto || donanteCargado == null);
+        btnReactivar.setDisable(guardando || fichaEnConflicto);
+        btnConfirmarBaja.setDisable(guardando || fichaEnConflicto);
+        btnGuardar.setDisable(guardando || fichaEnConflicto);
     }
 
     private DatosDonante leerFicha() {
@@ -522,8 +538,10 @@ public class DonantesController {
         if (error instanceof DonanteInvalidoException invalido) {
             marcarErrores(invalido.getErrores());
         } else if (error instanceof ConflictoException conflicto) {
-            mostrarError(conflicto.getMessage() + " Se muestran los datos actuales.");
-            recargarDespuesDeConflicto();
+            fichaEnConflicto = true;
+            actualizarBotones();
+            mostrarError(conflicto.getMessage() + " Se conserva el borrador. Seleccione el registro para abrir la ficha actual.");
+            cargarDatos();
         } else if (error instanceof ServicioException servicioError && servicioError.isSinConexion()) {
             mostrarDesconexion(servicioError.getMessage());
         } else if (error instanceof ServicioException servicioError) {
@@ -532,56 +550,6 @@ public class DonantesController {
             REGISTRO.log(System.Logger.Level.ERROR, "Error inesperado en Donantes", error);
             mostrarError("Ocurrió un error inesperado. Intente de nuevo; si el problema sigue, avise al equipo.");
         }
-    }
-
-    private void recargarDespuesDeConflicto() {
-        if (donanteCargado == null) {
-            recargarTabla(null);
-            return;
-        }
-        Long id = donanteCargado.getId();
-        ejecutarEnSegundoPlano(() -> servicio.consultarFicha(id),
-                ficha -> {
-                    mostrarEnFicha(ficha.donante());
-                    recargarTabla(ficha.donante());
-                },
-                error -> {
-                    if (error instanceof ConflictoException) {
-                        // Ya no existe: la ficha vuelve a «Nuevo donante» y la lista se actualiza.
-                        mostrarEnFicha(null);
-                        recargarTabla(null);
-                    } else {
-                        mostrarFallo(error);
-                    }
-                });
-    }
-
-    private <T> void ejecutarEnSegundoPlano(Callable<T> operacion, Consumer<T> alTerminar,
-                                            Consumer<Throwable> alFallar) {
-        Task<T> tarea = new Task<>() {
-            @Override
-            protected T call() throws Exception {
-                return operacion.call();
-            }
-        };
-        tarea.setOnSucceeded(evento -> {
-            terminarTarea();
-            alTerminar.accept(tarea.getValue());
-        });
-        tarea.setOnFailed(evento -> {
-            terminarTarea();
-            alFallar.accept(tarea.getException());
-        });
-        tareasEnCurso++;
-        mostrarCarga(true);
-        Thread hilo = new Thread(tarea, "donantes-bd");
-        hilo.setDaemon(true);
-        hilo.start();
-    }
-
-    private void terminarTarea() {
-        tareasEnCurso--;
-        mostrarCarga(tareasEnCurso > 0);
     }
 
     private void registrarCampo(CampoDonante campo, Control control, Label mensaje) {
