@@ -134,8 +134,13 @@ public class DonanteService {
     // Pendiente de la entrega E (Donaciones): aplicará la regla simulada para una donación en «fecha»
     // (edad de 18 a 65 años, 3 o 4 meses desde la última donación según el sexo, impedimento vigente).
     public Aptitud evaluarAptitud(Donante donante, LocalDate ultimaDonacion, LocalDate fecha) {
-        return Aptitud.pendiente();
+        return DonacionService.evaluarAptitud(donante, ultimaDonacion, fecha);
     }
+    /*
+    Nota: si DonantesController pasa null en consultarFilas porque en la tabla general no carga el historial de cada donante,
+    la tabla mostrará la aptitud por estado/impedimento/edad y al hacer clic en un donante consultarFicha cargará su
+    ultimaDonacion real y mostrará el detalle exacto.
+     */
 
     public static Map<CampoDonante, String> validar(DatosDonante datos, LocalDate hoy) {
         Map<CampoDonante, String> errores = new EnumMap<>(CampoDonante.class);
