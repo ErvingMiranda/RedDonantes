@@ -5,6 +5,10 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import ni.edu.uam.reddonantes.integration.ClienteFeriados;
+import ni.edu.uam.reddonantes.integration.ClienteLocalidades;
+import ni.edu.uam.reddonantes.integration.Feriado;
+import ni.edu.uam.reddonantes.integration.Localidad;
 import ni.edu.uam.reddonantes.model.Campania;
 import ni.edu.uam.reddonantes.model.Departamento;
 import ni.edu.uam.reddonantes.model.EstadoCampania;
@@ -47,7 +51,8 @@ class CampaniasControllerTest {
     @BeforeEach
     void abrirVista() {
         servicio = new ServicioFalso();
-        vista = PruebasFx.cargarVista("campanias-view.fxml", new CampaniasController(servicio));
+        vista = PruebasFx.cargarVista("campanias-view.fxml",
+                new CampaniasController(servicio, new SinLocalidades(), new SinFeriados()));
     }
 
     // ------------------------------------------------------------------ borrador de la ficha
@@ -267,6 +272,21 @@ class CampaniasControllerTest {
 
     private static ServicioException sinConexion() {
         return new ServicioException("No hay conexión con la base de datos. Revise la red e intente de nuevo.", true, null);
+    }
+
+    // Las pruebas de este archivo no usan los servicios REST: responden al momento y sin Internet.
+    private static final class SinLocalidades extends ClienteLocalidades {
+        @Override
+        public List<Localidad> buscar(String texto) {
+            return List.of();
+        }
+    }
+
+    private static final class SinFeriados extends ClienteFeriados {
+        @Override
+        public List<Feriado> feriadosEntre(LocalDate inicio, LocalDate fin) {
+            return List.of();
+        }
     }
 
     // Cada consulta espera la respuesta que le dé la prueba; guardar responde al momento y anota lo recibido.

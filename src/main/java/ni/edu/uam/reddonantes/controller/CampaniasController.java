@@ -14,13 +14,20 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Control;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import ni.edu.uam.reddonantes.integration.ClienteFeriados;
+import ni.edu.uam.reddonantes.integration.ClienteLocalidades;
+import ni.edu.uam.reddonantes.integration.Feriado;
+import ni.edu.uam.reddonantes.integration.Localidad;
+import ni.edu.uam.reddonantes.integration.ServicioExternoException;
 import ni.edu.uam.reddonantes.model.Campania;
 import ni.edu.uam.reddonantes.model.Departamento;
 import ni.edu.uam.reddonantes.model.EstadoCampania;
@@ -41,10 +48,15 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 public class CampaniasController {
     private static final System.Logger REGISTRO = System.getLogger(CampaniasController.class.getName());
     private static final String TODOS_LOS_ESTADOS = "Todos";
+    private static final int FERIADOS_EN_EL_AVISO = 3;
+    // Compartidos entre aperturas de la vista: la caché de feriados dura toda la sesión.
+    private static final ClienteLocalidades LOCALIDADES = new ClienteLocalidades();
+    private static final ClienteFeriados FERIADOS = new ClienteFeriados();
 
     @FXML private ProgressIndicator pgrCarga;
     @FXML private HBox boxDesconexion;
@@ -86,6 +98,8 @@ public class CampaniasController {
     @FXML private Button btnGuardar;
 
     private final CampaniaService campaniaService;
+    private final ClienteLocalidades clienteLocalidades;
+    private final ClienteFeriados clienteFeriados;
     private final ObservableList<Campania> campanias = FXCollections.observableArrayList();
     private final FilteredList<Campania> campaniasFiltradas = new FilteredList<>(campanias);
     private Control campoConError;
@@ -100,14 +114,23 @@ public class CampaniasController {
     // consulta más reciente llena la tabla o muestra su error.
     private int tareasEnCurso;
     private long ultimaConsulta;
+    // El mismo criterio para los servicios REST: solo la búsqueda y la revisión de feriados más recientes tocan
+    // la ficha. Cambiar el texto buscado, las fechas o la ficha deja sin efecto las respuestas pendientes.
+    private long ultimaBusquedaLocalidad;
+    private long ultimaRevisionFeriados;
+    // Mientras se llena la ficha, los DatePicker cambian uno por uno; los feriados se revisan una vez al final.
+    private boolean llenandoFicha;
 
     public CampaniasController() {
-        this(new CampaniaService());
+        this(new CampaniaService(), LOCALIDADES, FERIADOS);
     }
 
-    // Las pruebas de la vista pasan un servicio cuyas respuestas controlan.
-    CampaniasController(CampaniaService campaniaService) {
+    // Las pruebas de la vista pasan un servicio y clientes REST cuyas respuestas controlan.
+    CampaniasController(CampaniaService campaniaService, ClienteLocalidades clienteLocalidades,
+                        ClienteFeriados clienteFeriados) {
         this.campaniaService = campaniaService;
+        this.clienteLocalidades = clienteLocalidades;
+        this.clienteFeriados = clienteFeriados;
     }
 
     @FXML
@@ -132,6 +155,8 @@ public class CampaniasController {
         });
         lstLocalidades.getSelectionModel().selectedItemProperty()
                 .addListener((propiedad, antes, localidad) -> elegirLocalidad(localidad));
+        lstLocalidades.setCellFactory(lista -> new CeldaLocalidad());
+        txtBuscarLocalidad.textProperty().addListener((propiedad, antes, ahora) -> descartarBusquedaLocalidad());
 
         cmbDepartamento.setButtonCell(new CeldaBotonCombo<>(cmbDepartamento));
         cmbEstado.setButtonCell(new CeldaBotonCombo<>(cmbEstado));
@@ -228,16 +253,59 @@ public class CampaniasController {
         txtNombre.requestFocus();
     }
 
-    // Punto de conexión de la entrega D (docs/arquitectura/entrega-C2.md): aquí irá la consulta a Open-Meteo
-    // en segundo plano. Mientras no exista, no se muestran resultados simulados y se pasa a la edición manual.
+    // Consulta Open-Meteo en segundo plano. Los resultados solo se muestran: el operador elige uno.
     @FXML
     private void buscarLocalidad() {
+        descartarBusquedaLocalidad();
+        String texto = txtBuscarLocalidad.getText().strip();
+        if (texto.isEmpty()) {
+            mostrarErrorLocalidad("Escriba un municipio o un departamento para buscar.");
+            return;
+        }
+        if (texto.length() > ClienteLocalidades.LARGO_MAXIMO) {
+            mostrarErrorLocalidad("Escriba como máximo " + ClienteLocalidades.LARGO_MAXIMO + " caracteres para buscar.");
+            return;
+        }
+        long busqueda = ultimaBusquedaLocalidad;
+        mostrarCargaLocalidad(true);
+        TareaSegundoPlano.ejecutar(() -> clienteLocalidades.buscar(texto),
+                localidades -> {
+                    if (busqueda == ultimaBusquedaLocalidad) {
+                        mostrarCargaLocalidad(false);
+                        if (localidades.isEmpty()) {
+                            mostrarLocalidadesVacias();
+                        } else {
+                            mostrarLocalidades(localidades);
+                        }
+                    }
+                },
+                error -> {
+                    if (busqueda == ultimaBusquedaLocalidad) {
+                        mostrarCargaLocalidad(false);
+                        avisarFalloLocalidad(error);
+                    }
+                });
+    }
+
+    // Una búsqueda pendiente deja de valer y sus resultados se retiran. Se llama al buscar otra vez, al cambiar
+    // el texto buscado y al cambiar de ficha.
+    private void descartarBusquedaLocalidad() {
+        ultimaBusquedaLocalidad++;
+        mostrarCargaLocalidad(false);
         ocultarResultadosLocalidad();
-        mostrarErrorLocalidad("La búsqueda de localidades todavía no está disponible. "
-                + "Escriba el lugar y el departamento a mano.");
-        chkEdicionManual.setSelected(true);
-        cambiarEdicionManual();
-        txtLugar.requestFocus();
+    }
+
+    // Sin el servicio se sigue pudiendo guardar con el lugar escrito a mano. Si la ficha ya tiene una localidad
+    // elegida, se conserva con sus coordenadas: una búsqueda fallida no la borra.
+    private void avisarFalloLocalidad(Throwable error) {
+        String motivo = mensajeDeServicioExterno(error);
+        if (latitud == null) {
+            mostrarErrorLocalidad(motivo + " Escriba el lugar y el departamento a mano.");
+            chkEdicionManual.setSelected(true);
+            cambiarEdicionManual();
+        } else {
+            mostrarErrorLocalidad(motivo + " Se conserva la localidad ya elegida.");
+        }
     }
 
     // Un lugar escrito a mano no tiene coordenadas: las de una localidad elegida antes ya no le corresponden.
@@ -249,14 +317,79 @@ public class CampaniasController {
         if (manual) {
             latitud = null;
             longitud = null;
+            // Así la misma localidad se puede volver a elegir de la lista.
+            lstLocalidades.getSelectionModel().clearSelection();
         }
     }
 
-    // Punto de conexión de la entrega D: aquí irá la consulta a Nager.Date. Un feriado solo avisa y nunca
-    // impide guardar. Mientras no exista, no se muestra ningún aviso.
+    // Consulta Nager.Date en segundo plano con las fechas de la ficha. Un feriado solo avisa: guardarCampania no
+    // lo consulta y nunca se bloquea por él.
     @FXML
     private void revisarFeriados() {
-        ocultarFeriado();
+        if (llenandoFicha) {
+            return;
+        }
+        long revision = ++ultimaRevisionFeriados;
+        LocalDate inicio = dpInicio.getValue();
+        LocalDate fin = dpFin.getValue();
+        // Fechas incompletas o invertidas: no se consulta; la validación lo señala al guardar.
+        if (inicio == null || fin == null || fin.isBefore(inicio)) {
+            ocultarFeriado();
+            return;
+        }
+        if (fin.getYear() - inicio.getYear() >= ClienteFeriados.MAXIMO_ANIOS) {
+            mostrarFeriado("No se revisaron los feriados: el intervalo abarca más de " + ClienteFeriados.MAXIMO_ANIOS
+                    + " años. Revise las fechas.", "texto-secundario");
+            return;
+        }
+        mostrarCargaFeriado(true);
+        TareaSegundoPlano.ejecutar(() -> clienteFeriados.feriadosEntre(inicio, fin),
+                feriados -> {
+                    if (revision == ultimaRevisionFeriados) {
+                        if (feriados.isEmpty()) {
+                            ocultarFeriado();
+                        } else {
+                            mostrarAvisoFeriado(textoFeriados(feriados));
+                        }
+                    }
+                },
+                error -> {
+                    if (revision == ultimaRevisionFeriados) {
+                        mostrarErrorFeriado("No fue posible verificar los feriados. " + mensajeDeServicioExterno(error));
+                    }
+                });
+    }
+
+    // Un feriado regional se presenta con sus regiones y no como si fuera de toda Nicaragua.
+    static String textoFeriados(List<Feriado> feriados) {
+        if (feriados.size() == 1) {
+            Feriado feriado = feriados.get(0);
+            return "⚠ El " + FormatoFecha.formatear(feriado.fecha()) + " es feriado: " + descripcion(feriado) + ".";
+        }
+        String lista = feriados.stream()
+                .limit(FERIADOS_EN_EL_AVISO)
+                .map(feriado -> FormatoFecha.formatear(feriado.fecha()) + ", " + descripcion(feriado))
+                .collect(Collectors.joining("; "));
+        int restantes = feriados.size() - FERIADOS_EN_EL_AVISO;
+        return "⚠ Hay " + feriados.size() + " feriados en las fechas elegidas: " + lista
+                + (restantes > 0 ? "; y " + restantes + " más." : ".");
+    }
+
+    private static String descripcion(Feriado feriado) {
+        if (feriado.nacional()) {
+            return feriado.nombreLocal();
+        }
+        return feriado.nombreLocal() + " (feriado regional"
+                + (feriado.regiones().isEmpty() ? "" : ": " + String.join(", ", feriado.regiones())) + ")";
+    }
+
+    // Los clientes REST dan un mensaje listo para el operador; lo demás es inesperado y se registra.
+    private static String mensajeDeServicioExterno(Throwable error) {
+        if (error instanceof ServicioExternoException) {
+            return error.getMessage();
+        }
+        REGISTRO.log(System.Logger.Level.ERROR, "Error inesperado al consultar un servicio externo", error);
+        return "Ocurrió un error inesperado al consultar el servicio.";
     }
 
     @FXML
@@ -363,10 +496,11 @@ public class CampaniasController {
 
     private void mostrarEnFicha(Campania campania) {
         limpiarErrores();
-        ocultarResultadosLocalidad();
         txtBuscarLocalidad.clear();
+        descartarBusquedaLocalidad();
         chkEdicionManual.setSelected(false);
         cambiarEdicionManual();
+        llenandoFicha = true;
         idEnEdicion = campania == null ? null : campania.getId();
         if (campania == null) {
             lblTituloFicha.setText("Nueva campaña");
@@ -391,6 +525,7 @@ public class CampaniasController {
             latitud = campania.getLatitud();
             longitud = campania.getLongitud();
         }
+        llenandoFicha = false;
         revisarFeriados();
     }
 
@@ -420,17 +555,22 @@ public class CampaniasController {
         }
     }
 
-    // La localidad llega de la búsqueda (entrega D) con el nombre del departamento tal como lo da el servicio;
-    // se busca en el catálogo y, si no coincide, el operador lo elige.
+    // Elegir una localidad sale de la edición manual: lugar y coordenadas vienen juntos de la búsqueda y
+    // sustituyen a los anteriores. El departamento se busca en el catálogo; si no hay una correspondencia segura,
+    // queda vacío y habilitado para que lo elija el operador.
     private void elegirLocalidad(Localidad localidad) {
         if (localidad == null) {
             return;
         }
+        chkEdicionManual.setSelected(false);
+        txtLugar.setDisable(true);
         txtLugar.setText(localidad.nombre());
-        cmbDepartamento.setValue(cmbDepartamento.getItems().stream()
-                .filter(departamento -> departamento.getNombre().equalsIgnoreCase(localidad.departamento()))
+        Departamento departamento = cmbDepartamento.getItems().stream()
+                .filter(candidato -> ClienteLocalidades.mismoDepartamento(localidad.departamento(), candidato.getNombre()))
                 .findFirst()
-                .orElse(null));
+                .orElse(null);
+        cmbDepartamento.setValue(departamento);
+        cmbDepartamento.setDisable(departamento != null);
         latitud = localidad.latitud();
         longitud = localidad.longitud();
     }
@@ -555,11 +695,13 @@ public class CampaniasController {
     private record DatosVista(List<Departamento> departamentos, List<Campania> campanias) {
     }
 
-    // Resultado de la búsqueda de localidades. Lo llenará el cliente REST de la entrega D.
-    private record Localidad(String nombre, String departamento, BigDecimal latitud, BigDecimal longitud) {
+    // La lista muestra el texto corto; las coordenadas, en la ayuda emergente, distinguen lugares homónimos.
+    private static final class CeldaLocalidad extends ListCell<Localidad> {
         @Override
-        public String toString() {
-            return nombre + " · " + departamento;
+        protected void updateItem(Localidad localidad, boolean vacia) {
+            super.updateItem(localidad, vacia);
+            setText(vacia || localidad == null ? null : localidad.toString());
+            setTooltip(vacia || localidad == null ? null : new Tooltip(localidad.detalle()));
         }
     }
 }
