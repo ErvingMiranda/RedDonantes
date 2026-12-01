@@ -101,7 +101,7 @@
                <children>
                   <Label fx:id="lblUltimaDonacion" styleClass="texto-secundario" text="Última donación: nunca" />
                   <Label fx:id="lblTotalDonaciones" styleClass="texto-secundario" text="Donaciones: 0" />
-                  <Label fx:id="lblAptitud" styleClass="texto-secundario" text="Aptitud: se calcula al integrar Donaciones (E)" />
+                  <Label fx:id="lblAptitud" styleClass="texto-secundario" text="Aptitud: …" />
                </children>
             </HBox>
             <GridPane hgap="12.0" vgap="8.0">
