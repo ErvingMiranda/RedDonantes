@@ -7,10 +7,6 @@
     <persistence-unit name="RedDonantesPU" transaction-type="RESOURCE_LOCAL">
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
 
-        <!--
-            Cada entrega añade aquí su entidad al crearla (E, F2):
-            Donacion, UnidadSanguinea, Solicitud.
-        -->
         <class>ni.edu.uam.reddonantes.model.Departamento</class>
         <class>ni.edu.uam.reddonantes.model.Donante</class>
         <class>ni.edu.uam.reddonantes.model.ResumenDonaciones</class>
@@ -18,6 +14,8 @@
         <class>ni.edu.uam.reddonantes.model.Hospital</class>
         <class>ni.edu.uam.reddonantes.model.Donacion</class>
         <class>ni.edu.uam.reddonantes.model.UnidadSanguinea</class>
+        <class>ni.edu.uam.reddonantes.model.Solicitud</class>
+        <class>ni.edu.uam.reddonantes.model.SaldoSolicitud</class>
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
 
         <properties>
