@@ -17,6 +17,27 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
+import ni.edu.uam.reddonantes.dao.SolicitudDAO.DatosSolicitud;
+import ni.edu.uam.reddonantes.dao.SolicitudDAO.UnidadAsignada;
+import ni.edu.uam.reddonantes.model.Componente;
+import ni.edu.uam.reddonantes.model.EstadoSolicitud;
+import ni.edu.uam.reddonantes.model.FactorRh;
+import ni.edu.uam.reddonantes.model.GrupoAbo;
+import ni.edu.uam.reddonantes.model.Hospital;
+import ni.edu.uam.reddonantes.model.PrioridadSolicitud;
+import ni.edu.uam.reddonantes.service.Aptitud;
+import ni.edu.uam.reddonantes.service.ConflictoException;
+import ni.edu.uam.reddonantes.service.InventarioService.Unidad;
+import ni.edu.uam.reddonantes.service.ServicioException;
+import ni.edu.uam.reddonantes.service.SolicitudService;
+import ni.edu.uam.reddonantes.service.SolicitudService.CampoSolicitud;
+import ni.edu.uam.reddonantes.service.SolicitudService.Candidato;
+import ni.edu.uam.reddonantes.service.SolicitudService.DetalleSolicitud;
+import ni.edu.uam.reddonantes.service.SolicitudService.NuevaSolicitud;
+import ni.edu.uam.reddonantes.service.SolicitudService.ResultadoAsignacion;
+import ni.edu.uam.reddonantes.service.ValidacionException;
+import ni.edu.uam.reddonantes.ui.BotonPredeterminado;
 import ni.edu.uam.reddonantes.ui.CeldaBotonCombo;
 import ni.edu.uam.reddonantes.ui.CeldaEtiqueta;
 import ni.edu.uam.reddonantes.ui.CeldaFecha;
@@ -25,30 +46,36 @@ import ni.edu.uam.reddonantes.ui.FormatoFecha;
 import ni.edu.uam.reddonantes.ui.VarianteEtiqueta;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 public class SolicitudesController {
-    private static final String URGENTE = "Urgente";
-    private static final String NORMAL = "Normal";
-    private static final String PENDIENTE = "Pendiente";
-    private static final String PARCIAL = "Parcial";
-    private static final String COMPLETA = "Completa";
+
+    private static final DateTimeFormatter FECHA_Y_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final String AYUDA_PROPUESTAS = "Se preseleccionan las que vencen antes y cubren el saldo. "
+            + "Mostrarlas no las reserva.";
 
     @FXML private ProgressIndicator pgrCarga;
+    @FXML private Button btnNuevaSolicitud;
     @FXML private HBox boxDesconexion;
     @FXML private Label lblDesconexion;
+    @FXML private Button btnReintentar;
     @FXML private Label lblError;
-    @FXML private TableView<Solicitud> tblSolicitudes;
-    @FXML private TableColumn<Solicitud, String> colCodigo;
-    @FXML private TableColumn<Solicitud, LocalDate> colFecha;
-    @FXML private TableColumn<Solicitud, String> colHospital;
-    @FXML private TableColumn<Solicitud, String> colComponente;
-    @FXML private TableColumn<Solicitud, String> colGrupo;
-    @FXML private TableColumn<Solicitud, Integer> colCantidad;
-    @FXML private TableColumn<Solicitud, Etiqueta> colPrioridad;
-    @FXML private TableColumn<Solicitud, Integer> colSaldo;
-    @FXML private TableColumn<Solicitud, Etiqueta> colEstado;
+    @FXML private Label lblResultado;
+    @FXML private TableView<DatosSolicitud> tblSolicitudes;
+    @FXML private Label lblSinSolicitudes;
+    @FXML private TableColumn<DatosSolicitud, String> colCodigo;
+    @FXML private TableColumn<DatosSolicitud, LocalDate> colFecha;
+    @FXML private TableColumn<DatosSolicitud, String> colHospital;
+    @FXML private TableColumn<DatosSolicitud, String> colComponente;
+    @FXML private TableColumn<DatosSolicitud, String> colGrupo;
+    @FXML private TableColumn<DatosSolicitud, Integer> colCantidad;
+    @FXML private TableColumn<DatosSolicitud, Etiqueta> colPrioridad;
+    @FXML private TableColumn<DatosSolicitud, Integer> colSaldo;
+    @FXML private TableColumn<DatosSolicitud, Etiqueta> colEstado;
     @FXML private VBox boxDetalle;
     @FXML private Label lblTituloDetalle;
     @FXML private Label lblHospitalDetalle;
@@ -56,10 +83,12 @@ public class SolicitudesController {
     @FXML private Label lblSaldoDetalle;
     @FXML private Label lblObservacionesDetalle;
     @FXML private Label lblUnidadesAsignadas;
-    @FXML private TableView<UnidadSolicitud> tblPropuestas;
-    @FXML private TableColumn<UnidadSolicitud, String> colPropuestaUnidad;
-    @FXML private TableColumn<UnidadSolicitud, String> colPropuestaGrupo;
-    @FXML private TableColumn<UnidadSolicitud, LocalDate> colPropuestaVence;
+    @FXML private Label lblAyudaPropuestas;
+    @FXML private TableView<Unidad> tblPropuestas;
+    @FXML private Label lblSinPropuestas;
+    @FXML private TableColumn<Unidad, String> colPropuestaUnidad;
+    @FXML private TableColumn<Unidad, String> colPropuestaGrupo;
+    @FXML private TableColumn<Unidad, LocalDate> colPropuestaVence;
     @FXML private Button btnVerCandidatos;
     @FXML private Button btnConfirmar;
     @FXML private TableView<Candidato> tblCandidatos;
@@ -69,232 +98,411 @@ public class SolicitudesController {
     @FXML private TableColumn<Candidato, Etiqueta> colCandidatoAptitud;
     @FXML private Label lblSinCandidatos;
     @FXML private VBox boxNuevaSolicitud;
-    @FXML private ComboBox<String> cmbHospital;
+    @FXML private ComboBox<Hospital> cmbHospital;
     @FXML private Label lblErrorHospital;
-    @FXML private ComboBox<String> cmbComponente;
+    @FXML private ComboBox<Componente> cmbComponente;
     @FXML private Label lblErrorComponente;
-    @FXML private ComboBox<String> cmbGrupoReceptor;
+    @FXML private ComboBox<GrupoReceptor> cmbGrupoReceptor;
     @FXML private Label lblErrorGrupoReceptor;
     @FXML private TextField txtCantidad;
     @FXML private Label lblErrorCantidad;
-    @FXML private ComboBox<String> cmbPrioridad;
+    @FXML private ComboBox<PrioridadSolicitud> cmbPrioridad;
+    @FXML private Label lblErrorPrioridad;
     @FXML private DatePicker dpFechaSolicitud;
     @FXML private Label lblErrorFechaSolicitud;
     @FXML private TextField txtObservaciones;
+    @FXML private Label lblErrorObservaciones;
     @FXML private Button btnGuardarSolicitud;
 
+    private final SolicitudService servicio;
+    private final TareaSegundoPlano tareas = new TareaSegundoPlano(cargando -> mostrarNodo(pgrCarga, cargando));
+    // Una sola escritura o recarga de la lista a la vez: así un segundo clic no confirma dos veces.
+    private boolean ocupado;
+    private DetalleSolicitud detalle;
+    private Long solicitudEnPantalla;
+    // Cada selección pide su detalle; si el operador ya eligió otra, la respuesta anterior se descarta.
+    private long consultaDetalle;
     private Control campoConError;
+
+    private record GrupoReceptor(GrupoAbo abo, FactorRh rh) {
+        @Override
+        public String toString() {
+            return SolicitudService.textoGrupo(abo, rh);
+        }
+    }
+
+    public SolicitudesController() {
+        this(new SolicitudService());
+    }
+
+    SolicitudesController(SolicitudService servicio) {
+        this.servicio = servicio;
+    }
 
     @FXML
     private void initialize() {
+        configurarTablas();
+        configurarFormulario();
+        BotonPredeterminado.soloDentroDe(btnGuardarSolicitud, boxNuevaSolicitud);
+        mostrarDetalle(null);
+        tblSolicitudes.sceneProperty().addListener((propiedad, antes, escena) -> {
+            if (escena != null) {
+                reintentar();
+            }
+        });
+    }
+
+    private void configurarTablas() {
         tblSolicitudes.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
-        colCodigo.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().codigo()));
+        colCodigo.setCellValueFactory(fila -> new SimpleStringProperty(SolicitudService.codigoSolicitud(fila.getValue().id())));
         colFecha.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().fecha()));
         colFecha.setCellFactory(columna -> new CeldaFecha<>());
         colHospital.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().hospital()));
-        colComponente.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().componente()));
-        colGrupo.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().grupo()));
+        colComponente.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().componente().toString()));
+        colGrupo.setCellValueFactory(fila -> new SimpleStringProperty(
+                SolicitudService.textoGrupo(fila.getValue().grupoAbo(), fila.getValue().factorRh())));
         colCantidad.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().cantidad()));
         colPrioridad.setCellValueFactory(fila -> new SimpleObjectProperty<>(etiquetaPrioridad(fila.getValue().prioridad())));
         colPrioridad.setCellFactory(columna -> new CeldaEtiqueta<>());
         colSaldo.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().saldo()));
         colEstado.setCellValueFactory(fila -> new SimpleObjectProperty<>(etiquetaEstado(fila.getValue().estado())));
         colEstado.setCellFactory(columna -> new CeldaEtiqueta<>());
-
-        tblPropuestas.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
-        colPropuestaUnidad.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().codigo()));
-        colPropuestaGrupo.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().grupo()));
-        colPropuestaVence.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().vence()));
-        colPropuestaVence.setCellFactory(columna -> new CeldaFecha<>());
-        tblPropuestas.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-        tblPropuestas.getSelectionModel().getSelectedItems()
-                .addListener((ListChangeListener<UnidadSolicitud>) cambio -> actualizarBotonConfirmar());
-
-        tblCandidatos.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
-        colCandidatoNombre.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().nombre()));
-        colCandidatoGrupo.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().grupo()));
-        colCandidatoDepartamento.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().departamento()));
-        colCandidatoAptitud.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().aptitud()));
-        colCandidatoAptitud.setCellFactory(columna -> new CeldaEtiqueta<>());
-
-        cmbHospital.setButtonCell(new CeldaBotonCombo<>(cmbHospital));
-        cmbComponente.setButtonCell(new CeldaBotonCombo<>(cmbComponente));
-        cmbGrupoReceptor.setButtonCell(new CeldaBotonCombo<>(cmbGrupoReceptor));
-        FormatoFecha.aplicarA(dpFechaSolicitud);
         tblSolicitudes.getSelectionModel().selectedItemProperty()
                 .addListener((propiedad, antes, solicitud) -> mostrarDetalle(solicitud));
 
-        // Enter guarda solo con el foco en el formulario de nueva solicitud.
-        btnGuardarSolicitud.defaultButtonProperty().bind(boxNuevaSolicitud.focusWithinProperty());
+        tblPropuestas.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+        colPropuestaUnidad.setCellValueFactory(fila -> new SimpleStringProperty(
+                SolicitudService.codigoUnidad(fila.getValue().datos().id())));
+        colPropuestaGrupo.setCellValueFactory(fila -> new SimpleStringProperty(
+                SolicitudService.textoGrupo(fila.getValue().datos().grupoAbo(), fila.getValue().datos().factorRh())));
+        colPropuestaVence.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().datos().fechaVencimiento()));
+        colPropuestaVence.setCellFactory(columna -> new CeldaFecha<>());
+        tblPropuestas.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        tblPropuestas.getSelectionModel().getSelectedItems()
+                .addListener((ListChangeListener<Unidad>) cambio -> actualizarAcciones());
 
-        cargarMuestras();
-        tblSolicitudes.getSelectionModel().selectFirst();
+        tblCandidatos.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+        colCandidatoNombre.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().nombre()));
+        colCandidatoGrupo.setCellValueFactory(fila -> new SimpleStringProperty(
+                SolicitudService.textoGrupo(fila.getValue().grupoAbo(), fila.getValue().factorRh())));
+        colCandidatoDepartamento.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().departamento()
+                + (fila.getValue().mismoDepartamento() ? " (del hospital)" : "")));
+        colCandidatoAptitud.setCellValueFactory(fila -> new SimpleObjectProperty<>(etiquetaAptitud(fila.getValue().aptitud())));
+        colCandidatoAptitud.setCellFactory(columna -> new CeldaEtiqueta<>());
     }
 
-    private void cargarMuestras() {
-        cmbHospital.getItems().setAll("Hospital de demostración A", "Hospital de demostración B",
-                "Hospital de demostración C", "Hospital de demostración D");
-        cmbComponente.getItems().setAll("Glóbulos rojos", "Plasma", "Plaquetas");
-        cmbGrupoReceptor.getItems().setAll("O−", "O+", "A−", "A+", "B−", "B+", "AB−", "AB+");
-        cmbPrioridad.getItems().setAll(NORMAL, URGENTE);
+    private void configurarFormulario() {
+        cmbHospital.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(Hospital hospital) {
+                return hospital == null ? "" : hospital.getNombre();
+            }
 
-        // La compatibilidad, las unidades propuestas, el saldo, el estado y los candidatos son de muestra:
-        // los calculará el servicio (entrega E).
-        tblSolicitudes.getItems().setAll(
-                new Solicitud("SOL-014", LocalDate.of(2026, 11, 28), "Hospital de demostración A", "Glóbulos rojos",
-                        "O−", 3, URGENTE, "Observación de demostración.", 2, PARCIAL,
-                        List.of(new UnidadSolicitud("U-029", "O−", LocalDate.of(2026, 12, 8))),
-                        List.of(new UnidadSolicitud("U-031", "O−", LocalDate.of(2026, 11, 30))),
-                        List.of(new Candidato("Carla Demostración Tres", "O−", "Granada",
-                                new Etiqueta("Apto", VarianteEtiqueta.OK)))),
-                new Solicitud("SOL-015", LocalDate.of(2026, 11, 28), "Hospital de demostración B", "Glóbulos rojos",
-                        "AB−", 1, URGENTE, "", 1, PENDIENTE,
-                        List.of(), List.of(), List.of()),
-                new Solicitud("SOL-013", LocalDate.of(2026, 11, 27), "Hospital de demostración C", "Plaquetas",
-                        "O+", 2, NORMAL, "", 2, PENDIENTE,
-                        List.of(),
-                        List.of(new UnidadSolicitud("U-024", "O+", LocalDate.of(2026, 11, 29))),
-                        List.of(new Candidato("Ana Demostración Uno", "O+", "Managua",
-                                new Etiqueta("Apto", VarianteEtiqueta.OK)))),
-                new Solicitud("SOL-012", LocalDate.of(2026, 11, 20), "Hospital de demostración A", "Glóbulos rojos",
-                        "O+", 1, NORMAL, "", 0, COMPLETA,
-                        List.of(new UnidadSolicitud("U-022", "O+", LocalDate.of(2026, 12, 20))),
-                        List.of(), List.of()));
+            @Override
+            public Hospital fromString(String texto) {
+                return null;
+            }
+        });
+        cmbHospital.setButtonCell(new CeldaBotonCombo<>(cmbHospital));
+        cmbComponente.getItems().setAll(Componente.values());
+        cmbComponente.setButtonCell(new CeldaBotonCombo<>(cmbComponente));
+        List<GrupoReceptor> grupos = new ArrayList<>();
+        for (GrupoAbo abo : GrupoAbo.values()) {
+            grupos.add(new GrupoReceptor(abo, FactorRh.NEGATIVO));
+            grupos.add(new GrupoReceptor(abo, FactorRh.POSITIVO));
+        }
+        cmbGrupoReceptor.getItems().setAll(grupos);
+        cmbGrupoReceptor.setButtonCell(new CeldaBotonCombo<>(cmbGrupoReceptor));
+        cmbPrioridad.getItems().setAll(PrioridadSolicitud.values());
+        FormatoFecha.aplicarA(dpFechaSolicitud);
+    }
+
+    @FXML
+    private void reintentar() {
+        if (!ocupado) {
+            ocultarAvisos();
+            cargarSolicitudes(solicitudEnPantalla, null);
+        }
+    }
+
+    // Lee la lista con su saldo derivado y los hospitales activos del formulario en una sola tarea.
+    private void cargarSolicitudes(Long seleccionar, String resultado) {
+        marcarOcupado(true);
+        lblSinSolicitudes.setText("Cargando solicitudes…");
+        tareas.ejecutarConIndicador(() -> new Carga(servicio.listar(), servicio.listarHospitalesActivos()), carga -> {
+            Hospital elegido = cmbHospital.getValue();
+            cmbHospital.getItems().setAll(carga.hospitales());
+            cmbHospital.setValue(elegido == null ? null : carga.hospitales().stream()
+                    .filter(hospital -> hospital.getId().equals(elegido.getId())).findFirst().orElse(null));
+            tblSolicitudes.getItems().setAll(carga.solicitudes());
+            lblSinSolicitudes.setText("No hay solicitudes registradas. Use «+ Nueva solicitud» para crear la primera.");
+            marcarOcupado(false);
+            if (resultado != null) {
+                lblResultado.setText(resultado);
+                mostrarNodo(lblResultado, true);
+            }
+            if (!boxNuevaSolicitud.isVisible()) {
+                seleccionar(seleccionar);
+            }
+        }, this::mostrarFalloDeCarga);
+    }
+
+    private void seleccionar(Long id) {
+        DatosSolicitud fila = id == null ? null : tblSolicitudes.getItems().stream()
+                .filter(solicitud -> solicitud.id() == id).findFirst().orElse(null);
+        if (fila != null) {
+            tblSolicitudes.getSelectionModel().select(fila);
+            tblSolicitudes.scrollTo(fila);
+        } else {
+            tblSolicitudes.getSelectionModel().selectFirst();
+        }
+    }
+
+    private void mostrarFalloDeCarga(Throwable error) {
+        tblSolicitudes.getItems().clear();
+        lblSinSolicitudes.setText("Solicitudes sin cargar.");
+        mostrarDesconexion(mensaje(error));
+        marcarOcupado(false);
+    }
+
+    private void mostrarDetalle(DatosSolicitud solicitud) {
+        consultaDetalle++;
+        detalle = null;
+        tblPropuestas.getItems().clear();
+        tblCandidatos.getItems().clear();
+        mostrarNodo(boxDetalle, solicitud != null);
+        if (solicitud == null) {
+            actualizarAcciones();
+            return;
+        }
+        solicitudEnPantalla = solicitud.id();
+        mostrarNodo(boxNuevaSolicitud, false);
+        mostrarEncabezado(solicitud);
+        lblUnidadesAsignadas.setText("Cargando…");
+        lblSinPropuestas.setText("Cargando unidades propuestas…");
+        lblSinCandidatos.setText("Cargando…");
+        actualizarAcciones();
+
+        long consulta = consultaDetalle;
+        tareas.ejecutarConIndicador(() -> servicio.consultarDetalle(solicitud.id()), resultado -> {
+            if (consulta == consultaDetalle) {
+                aplicarDetalle(resultado);
+            }
+        }, error -> {
+            if (consulta == consultaDetalle) {
+                lblUnidadesAsignadas.setText("Sin cargar.");
+                lblSinPropuestas.setText("No se pudieron cargar las unidades propuestas.");
+                lblSinCandidatos.setText("Sin cargar.");
+                mostrarErrorDeOperacion(error);
+            }
+        });
+    }
+
+    private void mostrarEncabezado(DatosSolicitud solicitud) {
+        lblTituloDetalle.setText(SolicitudService.codigoSolicitud(solicitud.id()) + " · " + solicitud.prioridad());
+        lblHospitalDetalle.setText(solicitud.hospital() + " · " + solicitud.departamento());
+        lblPedidoDetalle.setText(solicitud.componente() + " " + SolicitudService.textoGrupo(solicitud.grupoAbo(),
+                solicitud.factorRh()) + " · " + solicitud.cantidad() + (solicitud.cantidad() == 1 ? " solicitada" : " solicitadas")
+                + " el " + FormatoFecha.formatear(solicitud.fecha()));
+        String observaciones = solicitud.observaciones();
+        lblObservacionesDetalle.setText("Observaciones: " + observaciones);
+        mostrarNodo(lblObservacionesDetalle, observaciones != null && !observaciones.isBlank());
+        etiquetaSaldo(solicitud).aplicarA(lblSaldoDetalle);
+    }
+
+    private void aplicarDetalle(DetalleSolicitud nuevo) {
+        detalle = nuevo;
+        mostrarEncabezado(nuevo.solicitud());
+        lblUnidadesAsignadas.setText(nuevo.asignadas().isEmpty() ? "Ninguna todavía."
+                : nuevo.asignadas().stream().map(SolicitudesController::textoAsignada).collect(Collectors.joining("\n")));
+        lblSinPropuestas.setText(nuevo.solicitud().estado() == EstadoSolicitud.COMPLETA
+                ? "La solicitud está completa." : "No hay unidades compatibles y elegibles en el inventario.");
+        tblPropuestas.getItems().setAll(nuevo.propuestas());
+        tblPropuestas.getSelectionModel().clearSelection();
+        if (nuevo.sugeridas() > 0) {
+            tblPropuestas.getSelectionModel().selectRange(0, nuevo.sugeridas());
+        }
+        lblSinCandidatos.setText(nuevo.admiteCandidatos()
+                ? (nuevo.faltante() == 1 ? "Falta 1 unidad" : "Faltan " + nuevo.faltante() + " unidades")
+                        + " que el inventario elegible no cubre. Pulse «Ver candidatos»."
+                : nuevo.motivoSinCandidatos());
+        actualizarAcciones();
+    }
+
+    private static String textoAsignada(UnidadAsignada unidad) {
+        return SolicitudService.codigoUnidad(unidad.id()) + " · " + SolicitudService.textoGrupo(unidad.grupoAbo(),
+                unidad.factorRh()) + " · asignada " + FECHA_Y_HORA.format(unidad.fechaAsignacion()
+                .atZoneSameInstant(SolicitudService.ZONA)) + " · vence " + FormatoFecha.formatear(unidad.fechaVencimiento());
+    }
+
+    private void actualizarAcciones() {
+        int seleccionadas = tblPropuestas.getSelectionModel().getSelectedItems().size();
+        int saldo = detalle == null ? 0 : detalle.solicitud().saldo();
+        btnConfirmar.setText(seleccionadas == 0 ? "Confirmar"
+                : "Confirmar " + seleccionadas + (seleccionadas == 1 ? " unidad" : " unidades"));
+        btnConfirmar.setDisable(ocupado || detalle == null || seleccionadas == 0 || seleccionadas > saldo);
+        lblAyudaPropuestas.setText(detalle != null && seleccionadas > saldo
+                ? "Seleccionó " + seleccionadas + " unidades y solo " + (saldo == 1 ? "falta 1." : "faltan " + saldo + ".")
+                : AYUDA_PROPUESTAS);
+        btnVerCandidatos.setDisable(ocupado || detalle == null || !detalle.admiteCandidatos());
+        btnNuevaSolicitud.setDisable(ocupado);
+        btnGuardarSolicitud.setDisable(ocupado);
+        btnReintentar.setDisable(ocupado);
+    }
+
+    @FXML
+    private void confirmarUnidades() {
+        if (ocupado || detalle == null) {
+            return;
+        }
+        List<Long> ids = tblPropuestas.getSelectionModel().getSelectedItems().stream()
+                .map(unidad -> unidad.datos().id()).toList();
+        if (ids.isEmpty() || ids.size() > detalle.solicitud().saldo()) {
+            return;
+        }
+        long id = detalle.solicitud().id();
+        ocultarAvisos();
+        marcarOcupado(true);
+        tareas.ejecutarConIndicador(() -> servicio.asignar(id, ids), resultado -> {
+            marcarOcupado(false);
+            cargarSolicitudes(id, textoResultado(resultado));
+        }, error -> {
+            marcarOcupado(false);
+            if (sinConexion(error)) {
+                // La respuesta se perdió: la asignación pudo confirmarse o no. Se lee la base antes de reenviar.
+                tblSolicitudes.getItems().clear();
+                lblSinSolicitudes.setText("Solicitudes sin cargar.");
+                mostrarDesconexion("No se pudo confirmar la asignación a " + SolicitudService.codigoSolicitud(id)
+                        + ". Pulse «Reintentar» para comprobar si quedó registrada antes de volver a confirmar.");
+            } else {
+                mostrarError(mensaje(error));
+                if (error instanceof ConflictoException) {
+                    // Otro operador cambió los datos: se refrescan saldo y propuesta y se pide una nueva confirmación.
+                    cargarSolicitudes(id, null);
+                }
+            }
+        });
+    }
+
+    private static String textoResultado(ResultadoAsignacion resultado) {
+        return SolicitudService.codigoSolicitud(resultado.solicitudId()) + ": "
+                + (resultado.asignadas() == 1 ? "1 unidad asignada. " : resultado.asignadas() + " unidades asignadas. ")
+                + (resultado.saldo() == 0 ? "Solicitud completa."
+                : resultado.saldo() == 1 ? "Falta 1." : "Faltan " + resultado.saldo() + ".");
+    }
+
+    @FXML
+    private void verCandidatos() {
+        if (ocupado || detalle == null || !detalle.admiteCandidatos()) {
+            return;
+        }
+        long consulta = consultaDetalle;
+        long id = detalle.solicitud().id();
+        btnVerCandidatos.setDisable(true);
+        lblSinCandidatos.setText("Buscando candidatos…");
+        tareas.ejecutarConIndicador(() -> servicio.consultarCandidatos(id), candidatos -> {
+            if (consulta == consultaDetalle) {
+                tblCandidatos.getItems().setAll(candidatos);
+                lblSinCandidatos.setText("No hay donantes aptos y compatibles para este faltante.");
+                actualizarAcciones();
+            }
+        }, error -> {
+            if (consulta == consultaDetalle) {
+                lblSinCandidatos.setText("No se pudieron consultar los candidatos.");
+                mostrarErrorDeOperacion(error);
+                actualizarAcciones();
+            }
+        });
     }
 
     @FXML
     private void nuevaSolicitud() {
+        if (ocupado) {
+            return;
+        }
         tblSolicitudes.getSelectionModel().clearSelection();
+        ocultarAvisos();
         limpiarErrores();
         cmbHospital.setValue(null);
         cmbComponente.setValue(null);
         cmbGrupoReceptor.setValue(null);
         txtCantidad.clear();
-        cmbPrioridad.setValue(NORMAL);
-        dpFechaSolicitud.setValue(LocalDate.now());
+        cmbPrioridad.setValue(PrioridadSolicitud.NORMAL);
+        dpFechaSolicitud.setValue(servicio.hoy());
         txtObservaciones.clear();
         mostrarNodo(boxNuevaSolicitud, true);
         cmbHospital.requestFocus();
+        if (cmbHospital.getItems().isEmpty()) {
+            lblErrorHospital.setText("No hay hospitales activos. Active uno en Hospitales o pulse «Reintentar».");
+            mostrarNodo(lblErrorHospital, true);
+        }
     }
 
     @FXML
     private void cancelarSolicitud() {
         mostrarNodo(boxNuevaSolicitud, false);
-        tblSolicitudes.getSelectionModel().selectFirst();
+        limpiarErrores();
+        seleccionar(solicitudEnPantalla);
     }
 
     @FXML
     private void guardarSolicitud() {
-        limpiarErrores();
-        if (cmbHospital.getValue() == null) {
-            marcarError(cmbHospital, lblErrorHospital, "Elija el hospital.");
-        }
-        if (cmbComponente.getValue() == null) {
-            marcarError(cmbComponente, lblErrorComponente, "Elija el componente.");
-        }
-        if (cmbGrupoReceptor.getValue() == null) {
-            marcarError(cmbGrupoReceptor, lblErrorGrupoReceptor, "Elija el grupo del receptor.");
-        }
-        if (!esCantidadValida(txtCantidad.getText())) {
-            marcarError(txtCantidad, lblErrorCantidad, "Escriba una cantidad entera mayor que cero.");
-        }
-        LocalDate fecha = dpFechaSolicitud.getValue();
-        if (fecha == null) {
-            marcarError(dpFechaSolicitud, lblErrorFechaSolicitud, "Elija la fecha de la solicitud.");
-        } else if (fecha.isAfter(LocalDate.now())) {
-            marcarError(dpFechaSolicitud, lblErrorFechaSolicitud, "La fecha no puede ser posterior a hoy.");
-        }
-        if (campoConError != null) {
+        if (ocupado) {
             return;
         }
-        // El servicio registrará la solicitud con su saldo inicial.
-    }
-
-    @FXML
-    private void verCandidatos() {
-        Solicitud solicitud = tblSolicitudes.getSelectionModel().getSelectedItem();
-        if (solicitud == null) {
-            return;
-        }
-        lblSinCandidatos.setText("No hay candidatos de demostración para esta solicitud.");
-        tblCandidatos.getItems().setAll(solicitud.candidatos());
-    }
-
-    @FXML
-    private void confirmarUnidades() {
-        if (tblPropuestas.getSelectionModel().getSelectedItems().isEmpty()) {
-            return;
-        }
-        // El servicio asignará las unidades y actualizará el saldo en una sola operación atómica,
-        // para que una unidad no pueda asignarse dos veces.
-    }
-
-    @FXML
-    private void reintentar() {
         ocultarAvisos();
-        cargarMuestras();
-        tblSolicitudes.getSelectionModel().selectFirst();
-    }
-
-    private void mostrarDetalle(Solicitud solicitud) {
-        tblCandidatos.getItems().clear();
-        lblSinCandidatos.setText("Pulse «Ver candidatos» para listar donantes de demostración.");
-        mostrarNodo(boxDetalle, solicitud != null);
-        if (solicitud == null) {
-            tblPropuestas.getItems().clear();
+        limpiarErrores();
+        NuevaSolicitud datos = datosDelFormulario();
+        Map<CampoSolicitud, String> errores = SolicitudService.validar(datos, servicio.hoy());
+        if (!errores.isEmpty()) {
+            errores.forEach(this::marcarError);
             return;
         }
-        mostrarNodo(boxNuevaSolicitud, false);
-        lblTituloDetalle.setText(solicitud.codigo() + " · " + solicitud.prioridad());
-        lblHospitalDetalle.setText(solicitud.hospital());
-        lblPedidoDetalle.setText(solicitud.componente() + " " + solicitud.grupo() + " · " + solicitud.cantidad()
-                + (solicitud.cantidad() == 1 ? " solicitada" : " solicitadas") + " el "
-                + FormatoFecha.formatear(solicitud.fecha()));
-        lblObservacionesDetalle.setText("Observaciones: " + solicitud.observaciones());
-        mostrarNodo(lblObservacionesDetalle, !solicitud.observaciones().isBlank());
-        etiquetaSaldo(solicitud).aplicarA(lblSaldoDetalle);
-        lblUnidadesAsignadas.setText(solicitud.asignadas().isEmpty() ? "Ninguna todavía."
-                : solicitud.asignadas().stream()
-                        .map(unidad -> unidad.codigo() + " · " + unidad.grupo() + " · vence el " + FormatoFecha.formatear(unidad.vence()))
-                        .collect(Collectors.joining("\n")));
-        tblPropuestas.getItems().setAll(solicitud.propuestas());
-        tblPropuestas.getSelectionModel().selectAll();
-        btnVerCandidatos.setDisable(solicitud.estado().equals(COMPLETA));
-        actualizarBotonConfirmar();
+        marcarOcupado(true);
+        tareas.ejecutarConIndicador(() -> servicio.registrar(datos), id -> {
+            marcarOcupado(false);
+            mostrarNodo(boxNuevaSolicitud, false);
+            cargarSolicitudes(id, SolicitudService.codigoSolicitud(id) + " registrada.");
+        }, error -> {
+            marcarOcupado(false);
+            if (sinConexion(error)) {
+                // Sin respuesta no se sabe si se guardó: se conservan los datos y se revisa la lista antes de repetir.
+                mostrarDesconexion("No se pudo confirmar el registro de la solicitud. Los datos siguen en el formulario: "
+                        + "pulse «Reintentar» y revise la lista antes de guardar de nuevo.");
+            } else {
+                mostrarError(mensaje(error));
+                if (error instanceof ConflictoException) {
+                    cargarSolicitudes(null, null);
+                }
+            }
+        });
     }
 
-    private void actualizarBotonConfirmar() {
-        int seleccionadas = tblPropuestas.getSelectionModel().getSelectedItems().size();
-        btnConfirmar.setText(seleccionadas == 0 ? "Confirmar"
-                : "Confirmar " + seleccionadas + (seleccionadas == 1 ? " unidad" : " unidades"));
-        btnConfirmar.setDisable(seleccionadas == 0);
+    private NuevaSolicitud datosDelFormulario() {
+        Hospital hospital = cmbHospital.getValue();
+        GrupoReceptor grupo = cmbGrupoReceptor.getValue();
+        return new NuevaSolicitud(hospital == null ? null : hospital.getId(), cmbComponente.getValue(),
+                grupo == null ? null : grupo.abo(), grupo == null ? null : grupo.rh(), cantidad(txtCantidad.getText()),
+                cmbPrioridad.getValue(), dpFechaSolicitud.getValue(), txtObservaciones.getText());
     }
 
-    private static Etiqueta etiquetaPrioridad(String prioridad) {
-        return new Etiqueta(prioridad, prioridad.equals(URGENTE) ? VarianteEtiqueta.ERROR : VarianteEtiqueta.NEUTRA);
-    }
-
-    private static Etiqueta etiquetaEstado(String estado) {
-        return switch (estado) {
-            case COMPLETA -> new Etiqueta(estado, VarianteEtiqueta.OK);
-            case PARCIAL -> new Etiqueta(estado, VarianteEtiqueta.AVISO);
-            default -> new Etiqueta(estado, VarianteEtiqueta.NEUTRA);
-        };
-    }
-
-    private static Etiqueta etiquetaSaldo(Solicitud solicitud) {
-        if (solicitud.estado().equals(COMPLETA)) {
-            return new Etiqueta(COMPLETA, VarianteEtiqueta.OK);
-        }
-        String texto = solicitud.saldo() == 1 ? "Falta 1" : "Faltan " + solicitud.saldo();
-        return new Etiqueta(texto, VarianteEtiqueta.AVISO);
-    }
-
-    private static boolean esCantidadValida(String texto) {
+    private static Integer cantidad(String texto) {
         try {
-            return Integer.parseInt(texto.trim()) > 0;
+            return Integer.valueOf(texto.trim());
         } catch (NumberFormatException e) {
-            return false;
+            return null;
+        }
+    }
+
+    private void marcarError(CampoSolicitud campo, String texto) {
+        switch (campo) {
+            case HOSPITAL -> marcarError(cmbHospital, lblErrorHospital, texto);
+            case COMPONENTE -> marcarError(cmbComponente, lblErrorComponente, texto);
+            case GRUPO -> marcarError(cmbGrupoReceptor, lblErrorGrupoReceptor, texto);
+            case CANTIDAD -> marcarError(txtCantidad, lblErrorCantidad, texto);
+            case PRIORIDAD -> marcarError(cmbPrioridad, lblErrorPrioridad, texto);
+            case FECHA -> marcarError(dpFechaSolicitud, lblErrorFechaSolicitud, texto);
+            case OBSERVACIONES -> marcarError(txtObservaciones, lblErrorObservaciones, texto);
         }
     }
 
@@ -310,17 +518,66 @@ public class SolicitudesController {
 
     private void limpiarErrores() {
         campoConError = null;
-        for (Control campo : List.of(cmbHospital, cmbComponente, cmbGrupoReceptor, txtCantidad, dpFechaSolicitud)) {
+        for (Control campo : List.of(cmbHospital, cmbComponente, cmbGrupoReceptor, txtCantidad, cmbPrioridad,
+                dpFechaSolicitud, txtObservaciones)) {
             campo.getStyleClass().remove("campo-error");
         }
         for (Label mensaje : List.of(lblErrorHospital, lblErrorComponente, lblErrorGrupoReceptor, lblErrorCantidad,
-                lblErrorFechaSolicitud)) {
+                lblErrorPrioridad, lblErrorFechaSolicitud, lblErrorObservaciones)) {
             mostrarNodo(mensaje, false);
         }
     }
 
-    private void mostrarCarga(boolean cargando) {
-        mostrarNodo(pgrCarga, cargando);
+    private void marcarOcupado(boolean valor) {
+        ocupado = valor;
+        actualizarAcciones();
+    }
+
+    private static Etiqueta etiquetaPrioridad(PrioridadSolicitud prioridad) {
+        return new Etiqueta(prioridad.toString(),
+                prioridad == PrioridadSolicitud.URGENTE ? VarianteEtiqueta.ERROR : VarianteEtiqueta.NEUTRA);
+    }
+
+    private static Etiqueta etiquetaEstado(EstadoSolicitud estado) {
+        VarianteEtiqueta variante = switch (estado) {
+            case COMPLETA -> VarianteEtiqueta.OK;
+            case PARCIAL -> VarianteEtiqueta.AVISO;
+            case PENDIENTE -> VarianteEtiqueta.NEUTRA;
+        };
+        return new Etiqueta(estado.toString(), variante);
+    }
+
+    // Mismos textos y colores que la columna de aptitud de Donantes.
+    private static Etiqueta etiquetaAptitud(Aptitud aptitud) {
+        return switch (aptitud.estado()) {
+            case APTO -> new Etiqueta("Apto", VarianteEtiqueta.OK);
+            case NO_APTO -> new Etiqueta("No apto", VarianteEtiqueta.ERROR);
+            case PENDIENTE -> new Etiqueta("Pendiente", VarianteEtiqueta.NEUTRA);
+        };
+    }
+
+    private static Etiqueta etiquetaSaldo(DatosSolicitud solicitud) {
+        if (solicitud.estado() == EstadoSolicitud.COMPLETA) {
+            return new Etiqueta(EstadoSolicitud.COMPLETA.toString(), VarianteEtiqueta.OK);
+        }
+        return new Etiqueta(solicitud.saldo() == 1 ? "Falta 1" : "Faltan " + solicitud.saldo(), VarianteEtiqueta.AVISO);
+    }
+
+    private static boolean sinConexion(Throwable error) {
+        return error instanceof ServicioException servicioError && servicioError.isSinConexion();
+    }
+
+    private static String mensaje(Throwable error) {
+        return error instanceof ServicioException || error instanceof ValidacionException ? error.getMessage()
+                : "No se pudo completar la operación. Intente de nuevo.";
+    }
+
+    private void mostrarErrorDeOperacion(Throwable error) {
+        if (sinConexion(error)) {
+            mostrarDesconexion(mensaje(error));
+        } else {
+            mostrarError(mensaje(error));
+        }
     }
 
     private void mostrarDesconexion(String mensaje) {
@@ -333,13 +590,10 @@ public class SolicitudesController {
         mostrarNodo(lblError, true);
     }
 
-    private void mostrarVacio() {
-        tblSolicitudes.getItems().clear();
-    }
-
     private void ocultarAvisos() {
         mostrarNodo(boxDesconexion, false);
         mostrarNodo(lblError, false);
+        mostrarNodo(lblResultado, false);
     }
 
     private static void mostrarNodo(Node nodo, boolean visible) {
@@ -347,15 +601,6 @@ public class SolicitudesController {
         nodo.setManaged(visible);
     }
 
-    private record Solicitud(String codigo, LocalDate fecha, String hospital, String componente, String grupo,
-                             int cantidad, String prioridad, String observaciones, int saldo, String estado,
-                             List<UnidadSolicitud> asignadas, List<UnidadSolicitud> propuestas,
-                             List<Candidato> candidatos) {
-    }
-
-    private record UnidadSolicitud(String codigo, String grupo, LocalDate vence) {
-    }
-
-    private record Candidato(String nombre, String grupo, String departamento, Etiqueta aptitud) {
+    private record Carga(List<DatosSolicitud> solicitudes, List<Hospital> hospitales) {
     }
 }
