@@ -13,7 +13,7 @@
 ![Etapa](https://img.shields.io/badge/etapa-prototipo%20acad%C3%A9mico-6D28D9)
 ![Instalador](https://img.shields.io/badge/instalador%20Windows-pendiente-F59E0B)
 
-**[Explorar arquitectura](https://app.eraser.io/workspace/b7blp4H88CKVS6VMaj0o?diagram=1qJvdsRbFDV1L86LwrVf&layout=canvas) · [Matriz de pruebas](docs/requisitos/matriz-pruebas.md) · [Historial de verificaciones](docs/PRUEBAS.md) · [Pull requests](../../pulls?q=is%3Apr)**
+**[Explorar arquitectura](https://app.eraser.io/workspace/b7blp4H88CKVS6VMaj0o?diagram=1qJvdsRbFDV1L86LwrVf&layout=canvas) · [Matriz de pruebas](docs/requisitos/matriz-pruebas.md) · [Historial de verificaciones](docs/PRUEBAS.md) · [Pull requests](https://github.com/ErvingMiranda/RedDonantes/pulls?q=is%3Apr)**
 
 </div>
 
@@ -45,12 +45,12 @@ flowchart LR
 | Módulo | Aporta | Evidencia de desarrollo |
 | --- | --- | --- |
 | Donantes | Registro, filtros, aptitud simulada e historial | [Pruebas T01](docs/PRUEBAS.md) |
-| Campañas y hospitales | Catálogos, fechas, estados y búsqueda de localidades | [Entrega C2](../../pull/5) |
-| Servicios web | Localidades de Nicaragua y alertas por feriados | [Entrega D](../../pull/6) |
+| Campañas y hospitales | Catálogos, fechas, estados y búsqueda de localidades | [Entrega C2](https://github.com/ErvingMiranda/RedDonantes/pull/5) |
+| Servicios web | Localidades de Nicaragua y alertas por feriados | [Entrega D](https://github.com/ErvingMiranda/RedDonantes/pull/6) |
 | Donaciones | Registro transaccional y generación de unidades | [Pruebas T03](docs/PRUEBAS.md) |
-| Inventario | Caducidad, filtros, conteos y descartes | [Entrega F1](../../pull/8) |
-| Solicitudes | Propuestas, candidatos y asignaciones parciales | [Entrega F2](../../pull/10) |
-| Informes | Carnet, constancia con parámetro e informe complejo por vencimiento | [Entrega G](../../pull/9) |
+| Inventario | Caducidad, filtros, conteos y descartes | [Entrega F1](https://github.com/ErvingMiranda/RedDonantes/pull/8) |
+| Solicitudes | Propuestas, candidatos y asignaciones parciales | [Entrega F2](https://github.com/ErvingMiranda/RedDonantes/pull/10) |
+| Informes | Carnet, constancia con parámetro e informe complejo por vencimiento | [Entrega G](https://github.com/ErvingMiranda/RedDonantes/pull/9) |
 
 ## Arquitectura
 
@@ -96,7 +96,7 @@ El punto de entrada de la app completa es `ni.edu.uam.reddonantes.Launcher`. Con
 | André Guido | Estructura visual y reportes JasperReports |
 | Moisés Valle | Donantes, campañas y hospitales |
 
-El equipo utilizó ramas `feature/*`, PR hacia `develop`, revisiones cruzadas, correcciones y merge commits. **[Explorar PR y revisiones](../../pulls?q=is%3Apr)**. Las autorías y el detalle definitivo deben contrastarse con los commits y revisiones de GitHub, no con el número de líneas.
+El equipo utilizó ramas `feature/*`, PR hacia `develop`, revisiones cruzadas, correcciones y merge commits. **[Explorar PR y revisiones](https://github.com/ErvingMiranda/RedDonantes/pulls?q=is%3Apr)**. Las autorías y el detalle definitivo deben contrastarse con los commits y revisiones de GitHub, no con el número de líneas.
 
 ## Alcance responsable
 
