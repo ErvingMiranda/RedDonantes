@@ -9,6 +9,7 @@ import ni.edu.uam.reddonantes.model.Departamento;
 import ni.edu.uam.reddonantes.model.EstadoCampania;
 import ni.edu.uam.reddonantes.model.Hospital;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
@@ -26,12 +27,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // Integración de la entrega C2. Sin BD_URL se omite entera.
 // Las pruebas de lectura sirven contra Supabase. Las de escritura dejan filas que la cuenta de aplicación
-// no puede borrar (no tiene DELETE), así que solo corren si BD_URL apunta a un PostgreSQL local desechable
-// (localhost o 127.0.0.1, la misma guarda que DonantesConflictoIT): nunca contra Supabase.
+// no puede borrar (no tiene DELETE), así que solo corren contra un PostgreSQL local desechable, con la guarda
+// de T03 (BaseDesechable): BD_URL apunta sin duda a localhost o 127.0.0.1 y BD_PRUEBA_URL declara esa misma
+// base. Nunca contra Supabase.
 @EnabledIfEnvironmentVariable(named = "BD_URL", matches = ".+")
 class CampaniasHospitalesIT {
-
-    private static final String BD_LOCAL = "jdbc:postgresql://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?/.+";
 
     private final CampaniaService campaniaService = new CampaniaService();
     private final HospitalService hospitalService = new HospitalService();
@@ -39,6 +39,12 @@ class CampaniasHospitalesIT {
     @AfterAll
     static void cerrarFabrica() {
         JPAUtil.cerrar();
+    }
+
+    private static void soloEnBaseDesechable() {
+        Assumptions.assumeTrue(BaseDesechable.permiteEscrituras(System.getenv("BD_URL"), System.getenv("BD_PRUEBA_URL")),
+                "Prueba de escritura omitida: BD_URL no apunta sin duda a un PostgreSQL local "
+                        + "o BD_PRUEBA_URL no declara esa misma base como desechable.");
     }
 
     // Crear la fábrica ya valida Campania y Hospital contra el esquema (hbm2ddl.auto=validate).
@@ -55,8 +61,8 @@ class CampaniasHospitalesIT {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
     void creaYEditaUnaCampaniaConservandoSuId() {
+        soloEnBaseDesechable();
         Campania nueva = campania("Campaña IT " + System.nanoTime(), 10, 11);
         Long id = campaniaService.guardar(nueva).getId();
         assertNotNull(id);
@@ -74,8 +80,8 @@ class CampaniasHospitalesIT {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
     void rechazaUnaCampaniaConFechasInvertidasSinGuardarla() {
+        soloEnBaseDesechable();
         int antes = campaniaService.listar().size();
         Campania campania = campania("Campaña invertida " + System.nanoTime(), 5, 4);
 
@@ -84,8 +90,8 @@ class CampaniasHospitalesIT {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
     void guardaLasCoordenadasDeUnaLocalidadElegida() {
+        soloEnBaseDesechable();
         Campania campania = campania("Campaña con coordenadas " + System.nanoTime(), 3, 3);
         campania.setLatitud(new BigDecimal("12.136389"));
         campania.setLongitud(new BigDecimal("-86.251389"));
@@ -99,8 +105,8 @@ class CampaniasHospitalesIT {
     // Un departamento que no existe lo rechaza PostgreSQL con fk_campania_departamento (o fk_hospital_departamento),
     // y el servicio traduce esa violación al mensaje para el operador sin guardar nada.
     @Test
-    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
     void rechazaUnDepartamentoQueNoExiste() throws ReflectiveOperationException {
+        soloEnBaseDesechable();
         Departamento inexistente = new Departamento() {
         };
         Field id = Departamento.class.getDeclaredField("id");
@@ -120,8 +126,8 @@ class CampaniasHospitalesIT {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
     void rechazaNombresDeHospitalDuplicados() {
+        soloEnBaseDesechable();
         String nombre = "Hospital IT " + System.nanoTime();
         hospitalService.guardar(hospital(nombre));
 
@@ -132,8 +138,8 @@ class CampaniasHospitalesIT {
 
     // Hospital de demostración A tiene solicitudes en S001: desactivarlo no debe tocarlas.
     @Test
-    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
     void desactivarUnHospitalConservaSuIdYSusSolicitudes() {
+        soloEnBaseDesechable();
         Hospital hospital = hospitalService.listar().stream()
                 .filter(h -> h.getNombre().equals("Hospital de demostración A"))
                 .findFirst()
@@ -152,8 +158,8 @@ class CampaniasHospitalesIT {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
     void unaFichaAntiguaNoSobrescribeLaMetaDeCampania() {
+        soloEnBaseDesechable();
         Campania primera = campaniaService.guardar(campania("Campaña compartida " + System.nanoTime(), 1, 2));
         Campania segunda = buscarCampania(primera.getId());
         primera.setMetaUnidades(45);
@@ -165,8 +171,8 @@ class CampaniasHospitalesIT {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
     void unaFichaAntiguaNoReactivaUnHospital() {
+        soloEnBaseDesechable();
         Hospital primero = hospitalService.guardar(hospital("Hospital compartido " + System.nanoTime()));
         Hospital segundo = buscarHospital(primero.getId());
         primero.setActivo(false);
@@ -178,8 +184,8 @@ class CampaniasHospitalesIT {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
     void laBaseRechazaDosAltasQueYaHabianComprobadoElNombre() {
+        soloEnBaseDesechable();
         HospitalDAO dao = new HospitalDAO();
         String nombre = "Hospital simultáneo " + System.nanoTime();
         String variante = nombre.toUpperCase(java.util.Locale.ROOT);
@@ -191,8 +197,8 @@ class CampaniasHospitalesIT {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = "BD_URL", matches = BD_LOCAL)
     void unaEdicionDesdeSqlTambienInvalidaLaFichaAbierta() {
+        soloEnBaseDesechable();
         Hospital abierto = hospitalService.guardar(hospital("Hospital SQL " + System.nanoTime()));
         try (EntityManager em = JPAUtil.crearEntityManager()) {
             em.getTransaction().begin();

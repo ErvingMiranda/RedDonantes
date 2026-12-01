@@ -23,6 +23,11 @@ final class BaseDesechable {
         return base != null && base.equals(baseLocal(bdPruebaUrl));
     }
 
+    // Para las pruebas que abren su propia conexión solo con BD_PRUEBA_URL (DonantesConflictoIT): la misma regla.
+    static boolean esLocal(String url) {
+        return baseLocal(url) != null;
+    }
+
     // «host:puerto/base» si la URL apunta sin duda a una base local; null en cualquier otro caso.
     private static String baseLocal(String url) {
         if (url == null) {
