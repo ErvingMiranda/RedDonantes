@@ -124,7 +124,6 @@
                   </VBox>
                   <HBox alignment="CENTER_RIGHT" spacing="8.0">
                      <children>
-                        <Button fx:id="btnConstanciaPdf" disable="true" mnemonicParsing="false" onAction="#generarConstanciaPdf" styleClass="boton-secundario" text="Constancia PDF" />
                         <Button fx:id="btnRegistrar" defaultButton="true" disable="true" mnemonicParsing="false" onAction="#registrarDonacion" styleClass="boton-primario" text="Registrar donación" />
                      </children>
                      <VBox.margin>
@@ -141,6 +140,7 @@
                   <Label styleClass="titulo-seccion" text="Historial del donante" />
                   <TableView fx:id="tblHistorial" prefHeight="200.0" styleClass="tabla-en-tarjeta" VBox.vgrow="ALWAYS">
                      <columns>
+                        <TableColumn fx:id="colNumero" prefWidth="50.0" text="N.º" />
                         <TableColumn fx:id="colFecha" prefWidth="90.0" text="Fecha" />
                         <TableColumn fx:id="colCampania" prefWidth="170.0" text="Campaña" />
                         <TableColumn fx:id="colUnidades" prefWidth="150.0" text="Unidades" />
@@ -149,6 +149,15 @@
                         <Label text="No hay donaciones para mostrar." />
                      </placeholder>
                   </TableView>
+                  <HBox alignment="CENTER_LEFT" spacing="8.0">
+                     <children>
+                        <Label fx:id="lblNumeroDonacion" styleClass="etiqueta-campo" text="N.º de donación" />
+                        <TextField fx:id="txtNumeroDonacion" prefWidth="90.0" promptText="Ej. 12" />
+                        <Button fx:id="btnConstanciaPdf" disable="true" mnemonicParsing="false" onAction="#generarConstanciaPdf" styleClass="boton-secundario" text="Constancia PDF" />
+                     </children>
+                  </HBox>
+                  <Label fx:id="lblErrorNumero" managed="false" styleClass="mensaje-error" visible="false" wrapText="true" />
+                  <Label fx:id="lblResultadoConstancia" managed="false" maxWidth="1.7976931348623157E308" styleClass="texto-secundario" visible="false" wrapText="true" />
                </children>
                <padding>
                   <Insets bottom="12.0" left="14.0" right="14.0" top="12.0" />

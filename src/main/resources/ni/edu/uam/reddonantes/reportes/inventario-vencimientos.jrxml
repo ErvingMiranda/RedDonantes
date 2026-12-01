@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- RedDonantes · Unidades próximas a vencer (JasperReports 7.0, editable en Jaspersoft Studio 7.0.x).
+     Recibe las unidades disponibles ya consultadas y clasificadas por InformeService para P_FECHA_CORTE,
+     ordenadas por componente, vencimiento e ID. El filtro repite los parámetros para que el PDF nunca muestre
+     una fila fuera del rango, componente o grupo impresos en el encabezado. -->
+<jasperReport name="inventario-vencimientos" language="java" pageWidth="595" pageHeight="842" whenNoDataType="AllSectionsNoDetail" columnWidth="523" leftMargin="36" rightMargin="36" topMargin="30" bottomMargin="30" uuid="3a692370-e1bb-4fd6-9128-30631498cc2e">
+	<style name="Base" default="true" forecolor="#1C2230" fontName="DejaVu Sans" fontSize="9.0"/>
+	<style name="Secundario" forecolor="#667085" fontName="DejaVu Sans" fontSize="7.5"/>
+	<style name="Caducidad" fontName="DejaVu Sans" fontSize="9.0">
+		<conditionalStyle forecolor="#B3261E" bold="true">
+			<conditionExpression><![CDATA[$F{vencida}]]></conditionExpression>
+		</conditionalStyle>
+		<conditionalStyle forecolor="#9A5B0C" bold="true">
+			<conditionExpression><![CDATA[$F{porVencer}]]></conditionExpression>
+		</conditionalStyle>
+	</style>
+	<parameter name="P_FECHA_INICIO" class="java.time.LocalDate">
+		<description><![CDATA[Primer día del rango de vencimiento (incluido).]]></description>
+	</parameter>
+	<parameter name="P_FECHA_FIN" class="java.time.LocalDate">
+		<description><![CDATA[Último día del rango de vencimiento (incluido).]]></description>
+	</parameter>
+	<parameter name="P_COMPONENTE" class="java.lang.String">
+		<description><![CDATA[Componente como se muestra en Inventario (por ejemplo, Plasma); vacío para todos.]]></description>
+	</parameter>
+	<parameter name="P_GRUPO" class="java.lang.String">
+		<description><![CDATA[Grupo ABO/Rh como se muestra en Inventario (por ejemplo, O−); vacío para todos.]]></description>
+	</parameter>
+	<parameter name="P_FECHA_CORTE" class="java.time.LocalDate">
+		<description><![CDATA[Fecha con la que se calcularon los días restantes, la caducidad y la elegibilidad.]]></description>
+	</parameter>
+	<parameter name="P_GENERADO_EN" class="java.time.LocalDateTime"/>
+	<parameter name="P_MARCA" class="java.io.InputStream">
+		<description><![CDATA[Imagen de marca (Storage o copia local); la entrega MotorInformes.]]></description>
+	</parameter>
+	<field name="codigo" class="java.lang.String"/>
+	<field name="componente" class="java.lang.String"/>
+	<field name="grupo" class="java.lang.String"/>
+	<field name="fechaVencimiento" class="java.time.LocalDate"/>
+	<field name="diasRestantes" class="java.lang.Integer"/>
+	<field name="caducidad" class="java.lang.String"/>
+	<field name="vencida" class="java.lang.Boolean"/>
+	<field name="porVencer" class="java.lang.Boolean"/>
+	<field name="elegible" class="java.lang.Boolean"/>
+	<variable name="V_ELEGIBLES_GRUPO" resetType="Group" calculation="Sum" resetGroup="grupoComponente" class="java.lang.Integer">
+		<expression><![CDATA[Integer.valueOf($F{elegible} ? 1 : 0)]]></expression>
+		<initialValueExpression><![CDATA[0]]></initialValueExpression>
+	</variable>
+	<variable name="V_POR_VENCER_GRUPO" resetType="Group" calculation="Sum" resetGroup="grupoComponente" class="java.lang.Integer">
+		<expression><![CDATA[Integer.valueOf($F{porVencer} ? 1 : 0)]]></expression>
+		<initialValueExpression><![CDATA[0]]></initialValueExpression>
+	</variable>
+	<variable name="V_VENCIDAS_GRUPO" resetType="Group" calculation="Sum" resetGroup="grupoComponente" class="java.lang.Integer">
+		<expression><![CDATA[Integer.valueOf($F{vencida} ? 1 : 0)]]></expression>
+		<initialValueExpression><![CDATA[0]]></initialValueExpression>
+	</variable>
+	<variable name="V_ELEGIBLES" calculation="Sum" class="java.lang.Integer">
+		<expression><![CDATA[Integer.valueOf($F{elegible} ? 1 : 0)]]></expression>
+		<initialValueExpression><![CDATA[0]]></initialValueExpression>
+	</variable>
+	<variable name="V_POR_VENCER" calculation="Sum" class="java.lang.Integer">
+		<expression><![CDATA[Integer.valueOf($F{porVencer} ? 1 : 0)]]></expression>
+		<initialValueExpression><![CDATA[0]]></initialValueExpression>
+	</variable>
+	<variable name="V_VENCIDAS" calculation="Sum" class="java.lang.Integer">
+		<expression><![CDATA[Integer.valueOf($F{vencida} ? 1 : 0)]]></expression>
+		<initialValueExpression><![CDATA[0]]></initialValueExpression>
+	</variable>
+	<filterExpression><![CDATA[Boolean.valueOf(!$F{fechaVencimiento}.isBefore($P{P_FECHA_INICIO})
+	&& !$F{fechaVencimiento}.isAfter($P{P_FECHA_FIN})
+	&& ($P{P_COMPONENTE} == null || $P{P_COMPONENTE}.equals($F{componente}))
+	&& ($P{P_GRUPO} == null || $P{P_GRUPO}.equals($F{grupo})))]]></filterExpression>
+	<group name="grupoComponente" minHeightToStartNewPage="70">
+		<expression><![CDATA[$F{componente}]]></expression>
+		<groupHeader>
+			<band height="26">
+				<printWhenExpression><![CDATA[$F{componente} != null]]></printWhenExpression>
+				<element kind="textField" uuid="5f2d449d-68d9-4a5b-8939-47abb7f94128" x="0" y="8" width="300" height="14" fontSize="10.0" bold="true">
+					<expression><![CDATA[$F{componente}]]></expression>
+				</element>
+				<element kind="textField" uuid="858ade59-29c3-4e26-9f8a-2dd68a4996b0" x="300" y="8" width="223" height="14" evaluationTime="Group" evaluationGroup="grupoComponente" style="Secundario" fontSize="8.0" hTextAlign="Right" vTextAlign="Middle">
+					<expression><![CDATA[$V{grupoComponente_COUNT} + ($V{grupoComponente_COUNT} == 1 ? " unidad" : " unidades")]]></expression>
+				</element>
+				<element kind="line" uuid="0c15f651-fd87-445b-8ba3-91da5995c33e" x="0" y="23" width="523" height="1">
+					<pen lineWidth="1.0" lineColor="#B0161E"/>
+				</element>
+			</band>
+		</groupHeader>
+		<groupFooter>
+			<band height="22">
+				<printWhenExpression><![CDATA[$F{componente} != null]]></printWhenExpression>
+				<element kind="textField" uuid="68160250-b01a-458f-91d0-68b5efcfa53b" x="0" y="4" width="523" height="13" style="Secundario" fontSize="8.0">
+					<expression><![CDATA["Subtotal " + $F{componente} + ": " + $V{grupoComponente_COUNT}
+	+ ($V{grupoComponente_COUNT} == 1 ? " unidad" : " unidades")
+	+ " \u00b7 " + $V{V_ELEGIBLES_GRUPO} + ($V{V_ELEGIBLES_GRUPO} == 1 ? " elegible" : " elegibles")
+	+ " \u00b7 " + $V{V_POR_VENCER_GRUPO} + " por vencer"
+	+ " \u00b7 " + $V{V_VENCIDAS_GRUPO} + ($V{V_VENCIDAS_GRUPO} == 1 ? " vencida" : " vencidas")]]></expression>
+				</element>
+			</band>
+		</groupFooter>
+	</group>
+	<title height="118">
+		<element kind="image" uuid="9d059eb4-cc6d-435a-8676-8bffb2343a3d" x="0" y="0" width="22" height="29" scaleImage="RetainShape" hImageAlign="Center" vImageAlign="Middle" onErrorType="Blank">
+			<expression><![CDATA[$P{P_MARCA}]]></expression>
+		</element>
+		<element kind="staticText" uuid="556798fe-d930-4435-b387-971a53d2dbe8" x="30" y="1" width="250" height="14" fontSize="11.0" bold="true">
+			<text><![CDATA[RedDonantes]]></text>
+		</element>
+		<element kind="staticText" uuid="e50c2bab-bb38-40d5-9d90-48805489de5c" x="30" y="15" width="250" height="11" style="Secundario">
+			<text><![CDATA[Simulación académica de un banco de sangre]]></text>
+		</element>
+		<element kind="textField" uuid="6a9d6de5-cb9f-4a2e-a48f-bd61ea3fc61d" x="283" y="1" width="240" height="11" style="Secundario" hTextAlign="Right">
+			<expression><![CDATA["Generado el " + java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").format($P{P_GENERADO_EN})]]></expression>
+		</element>
+		<element kind="rectangle" uuid="7c99d6b4-aa81-48b0-be86-e5ce316d4d05" x="0" y="36" width="523" height="3" backcolor="#B0161E">
+			<pen lineWidth="0.0"/>
+		</element>
+		<element kind="staticText" uuid="263c62b9-ea9c-48ac-9b88-cef4cf695fdb" x="0" y="46" width="523" height="20" fontSize="15.0" bold="true">
+			<text><![CDATA[Unidades próximas a vencer]]></text>
+		</element>
+		<element kind="staticText" uuid="e85c9c6c-565d-4a7b-b3d2-74b68c9de6d3" x="0" y="67" width="523" height="12" style="Secundario" fontSize="8.0">
+			<text><![CDATA[Unidades disponibles por destino, agrupadas por componente y ordenadas por fecha de vencimiento.]]></text>
+		</element>
+		<element kind="frame" uuid="e6bf34f9-8c44-4265-bb12-bde51115eb1f" x="0" y="84" width="523" height="30" backcolor="#F4F5F7" mode="Opaque">
+			<box>
+				<pen lineWidth="0.5" lineColor="#E1E4EA"/>
+			</box>
+			<element kind="textField" uuid="5f248b84-4237-4566-b66a-a06cc93bbbed" x="8" y="4" width="507" height="11" fontSize="8.0">
+				<expression><![CDATA["Vencimiento del " + java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format($P{P_FECHA_INICIO})
+	+ " al " + java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format($P{P_FECHA_FIN})
+	+ "   \u00b7   Componente: " + ($P{P_COMPONENTE} == null ? "Todos" : $P{P_COMPONENTE})
+	+ "   \u00b7   Grupo: " + ($P{P_GRUPO} == null ? "Todos" : $P{P_GRUPO})]]></expression>
+			</element>
+			<element kind="textField" uuid="16dcd013-1f1e-497d-b130-a5580696dc08" x="8" y="16" width="507" height="11" style="Secundario">
+				<expression><![CDATA["Fecha de corte: " + java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format($P{P_FECHA_CORTE})
+	+ "   \u00b7   Por vencer: vence entre la fecha de corte y 7 d\u00edas despu\u00e9s"
+	+ "   \u00b7   Elegible: disponible y no vencida"]]></expression>
+			</element>
+		</element>
+	</title>
+	<columnHeader height="18">
+		<printWhenExpression><![CDATA[$F{componente} != null]]></printWhenExpression>
+		<element kind="staticText" uuid="33a6e593-a799-465c-97be-12cef7fda956" x="0" y="0" width="70" height="18" backcolor="#F0F2F5" mode="Opaque" style="Secundario" bold="true" vTextAlign="Middle">
+			<box leftPadding="4"/>
+			<text><![CDATA[Unidad]]></text>
+		</element>
+		<element kind="staticText" uuid="a77b55a8-1140-4fec-966d-c05665adaa97" x="70" y="0" width="50" height="18" backcolor="#F0F2F5" mode="Opaque" style="Secundario" bold="true" vTextAlign="Middle">
+			<text><![CDATA[Grupo]]></text>
+		</element>
+		<element kind="staticText" uuid="12200adf-551f-4076-9736-bd4563c035f3" x="120" y="0" width="80" height="18" backcolor="#F0F2F5" mode="Opaque" style="Secundario" bold="true" vTextAlign="Middle">
+			<text><![CDATA[Vencimiento]]></text>
+		</element>
+		<element kind="staticText" uuid="af78fc3c-0b3b-427c-8362-ac0b2ecdf3ad" x="200" y="0" width="120" height="18" backcolor="#F0F2F5" mode="Opaque" style="Secundario" bold="true" vTextAlign="Middle">
+			<text><![CDATA[Días restantes]]></text>
+		</element>
+		<element kind="staticText" uuid="03941f93-ca6c-4e1a-9917-a0797b3d7f38" x="320" y="0" width="100" height="18" backcolor="#F0F2F5" mode="Opaque" style="Secundario" bold="true" vTextAlign="Middle">
+			<text><![CDATA[Caducidad]]></text>
+		</element>
+		<element kind="staticText" uuid="b76903c2-9a89-44e0-8921-c7e43c9e8bdf" x="420" y="0" width="103" height="18" backcolor="#F0F2F5" mode="Opaque" style="Secundario" bold="true" vTextAlign="Middle">
+			<text><![CDATA[Elegible]]></text>
+		</element>
+	</columnHeader>
+	<detail>
+		<band height="17" splitType="Prevent">
+			<element kind="textField" uuid="44ab79ea-0219-4da9-8ce9-b750d43307a2" x="0" y="0" width="70" height="16" vTextAlign="Middle">
+				<box leftPadding="4"/>
+				<expression><![CDATA[$F{codigo}]]></expression>
+			</element>
+			<element kind="textField" uuid="2f158912-8e85-4dee-81d0-3466e0110cb1" x="70" y="0" width="50" height="16" vTextAlign="Middle">
+				<expression><![CDATA[$F{grupo}]]></expression>
+			</element>
+			<element kind="textField" uuid="f167e218-8909-4d1e-a484-4892365a8dbf" x="120" y="0" width="80" height="16" vTextAlign="Middle">
+				<expression><![CDATA[java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format($F{fechaVencimiento})]]></expression>
+			</element>
+			<element kind="textField" uuid="a0912230-ea13-485c-b01e-ff79df58f334" x="200" y="0" width="120" height="16" style="Caducidad" vTextAlign="Middle">
+				<expression><![CDATA[$F{diasRestantes} < 0
+	? "Vencida hace " + (-$F{diasRestantes}) + ($F{diasRestantes} == -1 ? " d\u00eda" : " d\u00edas")
+	: $F{diasRestantes} == 0 ? "Vence hoy"
+	: $F{diasRestantes} + ($F{diasRestantes} == 1 ? " d\u00eda" : " d\u00edas")]]></expression>
+			</element>
+			<element kind="textField" uuid="52e62556-1c2f-446a-8225-e1881ddd135c" x="320" y="0" width="100" height="16" style="Caducidad" vTextAlign="Middle">
+				<expression><![CDATA[$F{caducidad}]]></expression>
+			</element>
+			<element kind="textField" uuid="5561e82f-3bd2-4e9a-88b3-750f2d6a2bde" x="420" y="0" width="103" height="16" vTextAlign="Middle">
+				<expression><![CDATA[$F{elegible} ? "S\u00ed" : "No"]]></expression>
+			</element>
+			<element kind="line" uuid="fa3dd8f6-2591-4588-af74-e6d197685067" x="0" y="16" width="523" height="1">
+				<pen lineWidth="0.5" lineColor="#EEF0F3"/>
+			</element>
+		</band>
+	</detail>
+	<pageFooter height="20">
+		<element kind="textField" uuid="1dc3489f-f58e-468c-8290-58635463a91a" x="0" y="6" width="400" height="11" style="Secundario">
+			<expression><![CDATA["RedDonantes \u00b7 simulaci\u00f3n acad\u00e9mica, sin validez cl\u00ednica ni legal"]]></expression>
+		</element>
+		<element kind="textField" uuid="23b0304a-6093-4a1b-bada-6fcecc8efc6c" x="400" y="6" width="95" height="11" style="Secundario" hTextAlign="Right">
+			<expression><![CDATA["P\u00e1gina " + $V{PAGE_NUMBER} + " de"]]></expression>
+		</element>
+		<element kind="textField" uuid="9d35e658-1321-431a-bebc-d5c46d930deb" x="495" y="6" width="28" height="11" evaluationTime="Report" style="Secundario">
+			<expression><![CDATA[" " + $V{PAGE_NUMBER}]]></expression>
+		</element>
+	</pageFooter>
+	<summary height="66">
+		<element kind="textField" uuid="63b38b85-e534-453d-bbe7-0920489517e5" x="0" y="8" width="523" height="16" removeLineWhenBlank="true" forecolor="#9A5B0C" bold="true">
+			<printWhenExpression><![CDATA[$V{REPORT_COUNT} == 0]]></printWhenExpression>
+			<expression><![CDATA["No hay unidades disponibles que venzan en el rango y con los filtros elegidos."]]></expression>
+		</element>
+		<element kind="frame" uuid="6c1f7b9f-7f4f-472e-8359-02bc34854cf5" positionType="Float" x="0" y="28" width="523" height="34" backcolor="#F4F5F7" mode="Opaque">
+			<box>
+				<pen lineWidth="0.5" lineColor="#E1E4EA"/>
+			</box>
+			<element kind="textField" uuid="ba712601-1442-48dc-aa21-3f7b36fcafcd" x="8" y="4" width="507" height="13" bold="true">
+				<expression><![CDATA["Total: " + $V{REPORT_COUNT} + ($V{REPORT_COUNT} == 1 ? " unidad disponible" : " unidades disponibles")]]></expression>
+			</element>
+			<element kind="textField" uuid="dc3af839-652e-49fd-bd47-aa890f2c7a92" x="8" y="18" width="507" height="12" fontSize="8.0">
+				<expression><![CDATA[$V{V_ELEGIBLES} + ($V{V_ELEGIBLES} == 1 ? " elegible" : " elegibles")
+	+ " \u00b7 " + $V{V_POR_VENCER} + " por vencer"
+	+ " \u00b7 " + $V{V_VENCIDAS} + ($V{V_VENCIDAS} == 1 ? " vencida sin descartar" : " vencidas sin descartar")]]></expression>
+			</element>
+		</element>
+	</summary>
+</jasperReport>

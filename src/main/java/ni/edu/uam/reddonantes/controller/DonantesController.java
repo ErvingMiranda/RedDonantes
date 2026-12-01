@@ -36,7 +36,9 @@ import ni.edu.uam.reddonantes.service.DatosDonante;
 import ni.edu.uam.reddonantes.service.DonanteInvalidoException;
 import ni.edu.uam.reddonantes.service.DonanteService;
 import ni.edu.uam.reddonantes.service.FichaDonante;
+import ni.edu.uam.reddonantes.service.InformeService;
 import ni.edu.uam.reddonantes.service.ServicioException;
+import ni.edu.uam.reddonantes.service.ValidacionException;
 import ni.edu.uam.reddonantes.ui.BotonPredeterminado;
 import ni.edu.uam.reddonantes.ui.CeldaBotonCombo;
 import ni.edu.uam.reddonantes.ui.CeldaEtiqueta;
@@ -105,6 +107,7 @@ public class DonantesController {
     @FXML private TextField txtMotivoBaja;
     @FXML private Label lblErrorMotivoBaja;
     @FXML private Button btnConfirmarBaja;
+    @FXML private Button btnCarnetPdf;
     @FXML private Button btnDarBaja;
     @FXML private Button btnReactivar;
     @FXML private Label lblResultado;
@@ -112,6 +115,8 @@ public class DonantesController {
     @FXML private Button btnGuardar;
 
     private final DonanteService servicio;
+    private final InformeService informes;
+    private final GeneracionPdf.SelectorArchivo selectorArchivo;
     private final ObservableList<FilaDonante> filas = FXCollections.observableArrayList();
     private final Map<CampoDonante, Control> campos = new EnumMap<>(CampoDonante.class);
     private final Map<CampoDonante, Label> mensajes = new EnumMap<>(CampoDonante.class);
@@ -128,13 +133,20 @@ public class DonantesController {
     private boolean cambiandoFiltros;
     private boolean guardando;
     private boolean fichaEnConflicto;
+    private boolean generandoPdf;
 
     public DonantesController() {
         this(new DonanteService());
     }
 
     DonantesController(DonanteService servicio) {
+        this(servicio, new InformeService(), GeneracionPdf.FILE_CHOOSER);
+    }
+
+    DonantesController(DonanteService servicio, InformeService informes, GeneracionPdf.SelectorArchivo selectorArchivo) {
         this.servicio = servicio;
+        this.informes = informes;
+        this.selectorArchivo = selectorArchivo;
     }
 
     @FXML
@@ -350,9 +362,29 @@ public class DonantesController {
         guardarEnSegundoPlano(() -> servicio.reactivar(id), "Donante reactivado.");
     }
 
+    // El carnet sale del registro guardado del donante seleccionado, no de lo que esté escrito sin guardar.
     @FXML
     private void generarCarnetPdf() {
-        // Pendiente: el carnet en PDF se generará con JasperReports.
+        if (generandoPdf || guardando || donanteCargado == null) {
+            return;
+        }
+        ocultarAvisos();
+        Long id = donanteCargado.getId();
+        lblResultado.setText("Generando el carnet…");
+        GeneracionPdf.generar(btnCarnetPdf, tareasBD, informes, selectorArchivo, () -> informes.prepararCarnet(id),
+                ocupado -> {
+                    generandoPdf = ocupado;
+                    actualizarBotones();
+                },
+                lblResultado::setText,
+                error -> {
+                    lblResultado.setText("");
+                    if (error instanceof ValidacionException) {
+                        mostrarError(error.getMessage());
+                    } else {
+                        mostrarFallo(error);
+                    }
+                });
     }
 
     @FXML
@@ -516,6 +548,7 @@ public class DonantesController {
         btnReactivar.setDisable(guardando || fichaEnConflicto);
         btnConfirmarBaja.setDisable(guardando || fichaEnConflicto);
         btnGuardar.setDisable(guardando || fichaEnConflicto);
+        btnCarnetPdf.setDisable(generandoPdf || guardando || fichaEnConflicto || donanteCargado == null || inactivo);
     }
 
     private DatosDonante leerFicha() {

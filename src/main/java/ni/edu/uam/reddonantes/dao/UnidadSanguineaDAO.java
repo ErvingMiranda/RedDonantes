@@ -2,6 +2,7 @@ package ni.edu.uam.reddonantes.dao;
 
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.Tuple;
+import jakarta.persistence.TypedQuery;
 import ni.edu.uam.reddonantes.model.Componente;
 import ni.edu.uam.reddonantes.model.DestinoUnidad;
 import ni.edu.uam.reddonantes.model.FactorRh;
@@ -35,6 +36,35 @@ public class UnidadSanguineaDAO extends DAOBase {
                 .setParameter("destino", DestinoUnidad.DISPONIBLE)
                 .setParameter("fechaReferencia", fechaReferencia)
                 .getResultList()));
+    }
+
+    // Existencias para el informe de vencimientos: solo DISPONIBLE, con el rango de vencimiento incluido en ambos
+    // extremos. Un componente o un grupo nulo no filtra.
+    public List<DatosUnidad> listarDisponiblesPorVencimiento(LocalDate desde, LocalDate hasta, Componente componente,
+                                                            GrupoAbo grupoAbo, FactorRh factorRh) {
+        return ejecutar(em -> {
+            StringBuilder jpql = new StringBuilder(CONSULTA_UNIDADES).append("""
+                    WHERE u.destino = :destino AND u.fechaVencimiento BETWEEN :desde AND :hasta
+                    """);
+            if (componente != null) {
+                jpql.append(" AND u.componente = :componente");
+            }
+            if (grupoAbo != null) {
+                jpql.append(" AND u.grupoAbo = :grupoAbo AND u.factorRh = :factorRh");
+            }
+            TypedQuery<Tuple> consulta = em.createQuery(jpql.append(" ORDER BY u.fechaVencimiento, u.id").toString(),
+                            Tuple.class)
+                    .setParameter("destino", DestinoUnidad.DISPONIBLE)
+                    .setParameter("desde", desde)
+                    .setParameter("hasta", hasta);
+            if (componente != null) {
+                consulta.setParameter("componente", componente);
+            }
+            if (grupoAbo != null) {
+                consulta.setParameter("grupoAbo", grupoAbo).setParameter("factorRh", factorRh);
+            }
+            return datosDe(consulta.getResultList());
+        });
     }
 
     private static List<DatosUnidad> datosDe(List<Tuple> filas) {

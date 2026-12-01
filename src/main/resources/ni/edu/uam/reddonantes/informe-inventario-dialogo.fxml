@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.ButtonType?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.DialogPane?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.VBox?>
+
+<DialogPane fx:id="panel" prefWidth="460.0" stylesheets="@css/estilos.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="ni.edu.uam.reddonantes.controller.InformeInventarioDialogoController">
+   <content>
+      <VBox spacing="12.0">
+         <children>
+            <Label styleClass="titulo-seccion" text="Unidades próximas a vencer" />
+            <Label maxWidth="1.7976931348623157E308" styleClass="texto-secundario" text="Incluye las unidades disponibles por destino cuyo vencimiento cae en el rango. Las asignadas y las descartadas no forman parte del informe." wrapText="true" />
+            <GridPane hgap="12.0" vgap="4.0">
+               <columnConstraints>
+                  <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" percentWidth="50.0" />
+                  <ColumnConstraints hgrow="ALWAYS" minWidth="10.0" percentWidth="50.0" />
+               </columnConstraints>
+               <children>
+                  <Label fx:id="lblDesde" styleClass="etiqueta-campo" text="Vence desde" />
+                  <Label fx:id="lblHasta" styleClass="etiqueta-campo" text="Vence hasta" GridPane.columnIndex="1" />
+                  <DatePicker fx:id="dpDesde" maxWidth="1.7976931348623157E308" promptText="dd/mm/aaaa" GridPane.rowIndex="1" />
+                  <DatePicker fx:id="dpHasta" maxWidth="1.7976931348623157E308" promptText="dd/mm/aaaa" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                  <Label fx:id="lblComponente" styleClass="etiqueta-campo" text="Componente" GridPane.rowIndex="2">
+                     <GridPane.margin>
+                        <Insets top="8.0" />
+                     </GridPane.margin>
+                  </Label>
+                  <Label fx:id="lblGrupo" styleClass="etiqueta-campo" text="Grupo" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                     <GridPane.margin>
+                        <Insets top="8.0" />
+                     </GridPane.margin>
+                  </Label>
+                  <ComboBox fx:id="cmbComponente" maxWidth="1.7976931348623157E308" GridPane.rowIndex="3" />
+                  <ComboBox fx:id="cmbGrupo" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+               </children>
+            </GridPane>
+            <Label fx:id="lblErrorRango" managed="false" maxWidth="1.7976931348623157E308" styleClass="mensaje-error" visible="false" wrapText="true" />
+         </children>
+         <padding>
+            <Insets bottom="4.0" left="4.0" right="4.0" top="4.0" />
+         </padding>
+      </VBox>
+   </content>
+   <buttonTypes>
+      <ButtonType fx:id="tipoGenerar" buttonData="OK_DONE" text="Generar PDF" />
+      <ButtonType fx:constant="CANCEL" />
+   </buttonTypes>
+</DialogPane>
