@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- RedDonantes · Carnet de donante (JasperReports 7.0, editable en Jaspersoft Studio 7.0.x).
+     Tamaño de tarjeta CR80 (85,6 × 54 mm). Imprime solo la fila cuyo ID coincide con P_ID_DONANTE. -->
+<jasperReport name="carnet-donante" language="java" pageWidth="243" pageHeight="153" whenNoDataType="NoDataSection" columnWidth="243" leftMargin="0" rightMargin="0" topMargin="0" bottomMargin="0" uuid="685c9a04-9f68-4dec-b002-26a4da86eb84">
+	<style name="Base" default="true" forecolor="#1C2230" fontName="DejaVu Sans" fontSize="8.5"/>
+	<style name="Etiqueta" forecolor="#667085" fontName="DejaVu Sans" fontSize="6.0"/>
+	<parameter name="P_ID_DONANTE" class="java.lang.Long">
+		<description><![CDATA[ID del donante seleccionado en Donantes.]]></description>
+	</parameter>
+	<parameter name="P_FECHA_EMISION" class="java.time.LocalDate"/>
+	<parameter name="P_MARCA" class="java.io.InputStream">
+		<description><![CDATA[Imagen de marca (Storage o copia local); la entrega MotorInformes.]]></description>
+	</parameter>
+	<field name="idDonante" class="java.lang.Long"/>
+	<field name="nombreCompleto" class="java.lang.String"/>
+	<field name="cedula" class="java.lang.String"/>
+	<field name="grupo" class="java.lang.String"/>
+	<field name="departamento" class="java.lang.String"/>
+	<filterExpression><![CDATA[Boolean.valueOf($P{P_ID_DONANTE} != null && $P{P_ID_DONANTE}.equals($F{idDonante}))]]></filterExpression>
+	<detail>
+		<band height="153" splitType="Prevent">
+			<element kind="rectangle" uuid="f0158f65-1b71-4a93-a0c9-d8f2eac4a0a5" x="1" y="1" width="241" height="151" radius="8">
+				<pen lineWidth="0.75" lineColor="#C7CCD5"/>
+			</element>
+			<element kind="image" uuid="fb1418db-76da-4ae5-a693-fd2fc17d3cc3" x="14" y="12" width="15" height="20" scaleImage="RetainShape" hImageAlign="Center" vImageAlign="Middle" onErrorType="Blank">
+				<expression><![CDATA[$P{P_MARCA}]]></expression>
+			</element>
+			<element kind="staticText" uuid="add5a98d-03bc-4b66-9ebc-e5c8dabdb800" x="34" y="12" width="140" height="12" fontSize="10.0" bold="true">
+				<text><![CDATA[RedDonantes]]></text>
+			</element>
+			<element kind="staticText" uuid="56d6d7b1-8df6-4640-883a-36e1c2569cc1" x="34" y="24" width="140" height="9" style="Etiqueta" fontSize="7.0">
+				<text><![CDATA[Carnet de donante]]></text>
+			</element>
+			<element kind="rectangle" uuid="e064b371-6a25-4a84-b2f4-cdddc1bb03bb" x="181" y="12" width="48" height="36" backcolor="#B0161E" radius="6">
+				<pen lineWidth="0.0"/>
+			</element>
+			<element kind="staticText" uuid="4cab5626-7a6e-4e5f-a72a-7bd2a8c3a47d" x="181" y="15" width="48" height="8" forecolor="#FFFFFF" fontSize="5.5" hTextAlign="Center">
+				<text><![CDATA[GRUPO]]></text>
+			</element>
+			<element kind="textField" uuid="6d66fc17-ed4b-44cd-b981-72e311ba61e3" x="181" y="23" width="48" height="22" forecolor="#FFFFFF" fontSize="16.0" bold="true" hTextAlign="Center" vTextAlign="Middle">
+				<expression><![CDATA[$F{grupo}]]></expression>
+			</element>
+			<element kind="textField" uuid="332f81eb-2142-425f-8ad4-01deed171c06" x="14" y="54" width="215" height="16" textAdjust="ScaleFont" fontSize="11.5" bold="true" vTextAlign="Middle">
+				<expression><![CDATA[$F{nombreCompleto}]]></expression>
+			</element>
+			<element kind="staticText" uuid="5ec42176-908f-4ec3-b058-f25cd77850c0" x="14" y="76" width="105" height="8" style="Etiqueta">
+				<text><![CDATA[Cédula]]></text>
+			</element>
+			<element kind="textField" uuid="4046b2ef-b703-4d27-b887-320ec4229c1a" x="14" y="84" width="105" height="11" textAdjust="ScaleFont">
+				<expression><![CDATA[$F{cedula}]]></expression>
+			</element>
+			<element kind="staticText" uuid="44db7f37-b5aa-44d5-b5d5-e5f946cbd7e5" x="124" y="76" width="105" height="8" style="Etiqueta">
+				<text><![CDATA[Departamento]]></text>
+			</element>
+			<element kind="textField" uuid="8118863a-4d9f-49ac-9d57-16afbf9dfe09" x="124" y="84" width="105" height="11" textAdjust="ScaleFont">
+				<expression><![CDATA[$F{departamento}]]></expression>
+			</element>
+			<element kind="staticText" uuid="56b9aa2b-8490-4b2c-83a7-431c9f814bd8" x="14" y="100" width="105" height="8" style="Etiqueta">
+				<text><![CDATA[N.º de donante]]></text>
+			</element>
+			<element kind="textField" uuid="f1e8cdef-ba6e-4474-aa46-1a633774e899" x="14" y="108" width="105" height="11">
+				<expression><![CDATA[String.valueOf($F{idDonante})]]></expression>
+			</element>
+			<element kind="staticText" uuid="810e9ac6-46ac-4e52-ad45-990f5c407076" x="124" y="100" width="105" height="8" style="Etiqueta">
+				<text><![CDATA[Emitido]]></text>
+			</element>
+			<element kind="textField" uuid="b32aa5f6-65b4-4be1-89b5-89e3d2aa1f94" x="124" y="108" width="105" height="11">
+				<expression><![CDATA[java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format($P{P_FECHA_EMISION})]]></expression>
+			</element>
+			<element kind="line" uuid="90386de0-aac9-4ec4-9863-ab0477a50797" x="14" y="125" width="215" height="1">
+				<pen lineWidth="0.5" lineColor="#E1E4EA"/>
+			</element>
+			<element kind="staticText" uuid="575e2bb1-0ec9-4dcd-bcd0-44a40f04cb4a" x="14" y="128" width="215" height="17" style="Etiqueta">
+				<text><![CDATA[Simulación académica, sin validez clínica ni legal. La aptitud para donar se revisa en cada donación.]]></text>
+			</element>
+		</band>
+	</detail>
+	<noData height="153">
+		<element kind="textField" uuid="8fca284b-0f9e-4c22-bf54-e764c194be8c" x="14" y="60" width="215" height="30" hTextAlign="Center" vTextAlign="Middle">
+			<expression><![CDATA["No se encontr\u00f3 el donante N.\u00ba " + $P{P_ID_DONANTE} + "."]]></expression>
+		</element>
+	</noData>
+</jasperReport>

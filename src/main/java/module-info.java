@@ -6,9 +6,14 @@ module ni.edu.uam.reddonantes {
     requires java.sql;
     requires java.net.http;
     requires com.fasterxml.jackson.databind;
+    requires net.sf.jasperreports.core;
+    // JasperReports compila las expresiones de los JRXML con javac (com.sun.tools.javac.Main) al primer uso.
+    requires jdk.compiler;
 
     opens ni.edu.uam.reddonantes to javafx.fxml;
     opens ni.edu.uam.reddonantes.controller to javafx.fxml;
     opens ni.edu.uam.reddonantes.model to org.hibernate.orm.core;
     exports ni.edu.uam.reddonantes;
+    // JRBeanCollectionDataSource lee las filas de los informes por sus getters públicos.
+    exports ni.edu.uam.reddonantes.informes;
 }

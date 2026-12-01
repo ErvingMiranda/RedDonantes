@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- RedDonantes · Constancia de donación (JasperReports 7.0, editable en Jaspersoft Studio 7.0.x).
+     Imprime solo la fila cuyo ID coincide con P_ID_DONACION. La fecha de donación viene del registro;
+     P_FECHA_EMISION es el día en que se genera el PDF. -->
+<jasperReport name="constancia-donacion" language="java" pageWidth="595" pageHeight="842" whenNoDataType="NoDataSection" columnWidth="499" leftMargin="48" rightMargin="48" topMargin="40" bottomMargin="36" uuid="d9224b29-9613-4da6-bacb-a3d379ee1059">
+	<style name="Base" default="true" forecolor="#1C2230" fontName="DejaVu Sans" fontSize="10.0"/>
+	<style name="Etiqueta" forecolor="#667085" fontName="DejaVu Sans" fontSize="8.5"/>
+	<parameter name="P_ID_DONACION" class="java.lang.Long">
+		<description><![CDATA[N.º de la donación elegida en el historial de Donaciones.]]></description>
+	</parameter>
+	<parameter name="P_FECHA_EMISION" class="java.time.LocalDate"/>
+	<parameter name="P_MARCA" class="java.io.InputStream">
+		<description><![CDATA[Imagen de marca (Storage o copia local); la entrega MotorInformes.]]></description>
+	</parameter>
+	<field name="idDonacion" class="java.lang.Long"/>
+	<field name="fechaDonacion" class="java.time.LocalDate"/>
+	<field name="donante" class="java.lang.String"/>
+	<field name="cedula" class="java.lang.String"/>
+	<field name="grupo" class="java.lang.String"/>
+	<field name="campania" class="java.lang.String"/>
+	<field name="unidades" class="java.lang.String"/>
+	<field name="cantidadUnidades" class="java.lang.Integer"/>
+	<field name="observaciones" class="java.lang.String"/>
+	<filterExpression><![CDATA[Boolean.valueOf($P{P_ID_DONACION} != null && $P{P_ID_DONACION}.equals($F{idDonacion}))]]></filterExpression>
+	<title height="52">
+		<element kind="image" uuid="878fa737-8782-4800-b302-e823f878e7d6" x="0" y="0" width="24" height="32" scaleImage="RetainShape" hImageAlign="Center" vImageAlign="Middle" onErrorType="Blank">
+			<expression><![CDATA[$P{P_MARCA}]]></expression>
+		</element>
+		<element kind="staticText" uuid="211b6b48-94cd-4f8d-a79c-c681b1b7b576" x="32" y="2" width="300" height="16" fontSize="12.0" bold="true">
+			<text><![CDATA[RedDonantes]]></text>
+		</element>
+		<element kind="staticText" uuid="de1c66a2-b9df-4a37-8f9a-87b2e1ea7391" x="32" y="18" width="300" height="12" style="Etiqueta">
+			<text><![CDATA[Simulación académica de un banco de sangre]]></text>
+		</element>
+		<element kind="rectangle" uuid="6164aed1-c9a4-4967-adcd-b21684963fa0" x="0" y="42" width="499" height="3" backcolor="#B0161E">
+			<pen lineWidth="0.0"/>
+		</element>
+	</title>
+	<detail>
+		<band height="330" splitType="Prevent">
+			<element kind="staticText" uuid="e5731ee1-42c3-4a64-92ca-91c50f7fdbe6" x="0" y="8" width="330" height="26" fontSize="19.0" bold="true">
+				<text><![CDATA[Constancia de donación]]></text>
+			</element>
+			<element kind="frame" uuid="e9039510-61e8-44ec-b3d0-0615e240a02c" x="359" y="4" width="140" height="38" backcolor="#F4F5F7" mode="Opaque">
+				<box>
+					<pen lineWidth="0.5" lineColor="#E1E4EA"/>
+				</box>
+				<element kind="staticText" uuid="27756f4a-b353-4146-8e2d-d11f27f8d441" x="8" y="4" width="124" height="11" style="Etiqueta" hTextAlign="Right">
+					<text><![CDATA[N.º de donación]]></text>
+				</element>
+				<element kind="textField" uuid="798ae3eb-b529-4709-8ada-d00e4c80f146" x="8" y="16" width="124" height="18" fontSize="14.0" bold="true" hTextAlign="Right">
+					<expression><![CDATA[String.valueOf($F{idDonacion})]]></expression>
+				</element>
+			</element>
+			<element kind="textField" uuid="438a8bb4-7d55-4294-8e89-c0b4fbbea9f5" x="0" y="56" width="499" height="44" textAdjust="StretchHeight" fontSize="11.0">
+				<paragraph lineSpacing="Proportional" lineSpacingSize="1.3"/>
+				<expression><![CDATA["Se hace constar que " + $F{donante} + ", c\u00e9dula " + $F{cedula}
+	+ ", grupo sangu\u00edneo " + $F{grupo} + ", realiz\u00f3 una donaci\u00f3n de sangre el "
+	+ java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format($F{fechaDonacion})
+	+ ", registrada en RedDonantes con el n\u00famero " + $F{idDonacion} + "."]]></expression>
+			</element>
+			<element kind="staticText" uuid="ca4f7642-2469-4d4b-9b96-2ade9e3d92ae" positionType="Float" x="0" y="116" width="150" height="16" style="Etiqueta" vTextAlign="Middle">
+				<text><![CDATA[Fecha de donación]]></text>
+			</element>
+			<element kind="textField" uuid="d0add277-9cd4-4d34-bce1-ac675eefff90" positionType="Float" x="150" y="116" width="349" height="16" bold="true" vTextAlign="Middle">
+				<expression><![CDATA[java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format($F{fechaDonacion})]]></expression>
+			</element>
+			<element kind="staticText" uuid="cad99e92-30f5-4d0c-b7e3-a8dba3b67043" positionType="Float" x="0" y="138" width="150" height="16" style="Etiqueta" vTextAlign="Middle">
+				<text><![CDATA[Campaña]]></text>
+			</element>
+			<element kind="textField" uuid="6f7e2cbc-2716-4602-997e-68dc70e8c7f5" positionType="Float" x="150" y="138" width="349" height="16" textAdjust="StretchHeight" vTextAlign="Middle">
+				<expression><![CDATA[$F{campania}]]></expression>
+			</element>
+			<element kind="staticText" uuid="8e154e6b-1942-4663-b35f-9050b513b34f" positionType="Float" x="0" y="160" width="150" height="16" style="Etiqueta" vTextAlign="Middle">
+				<text><![CDATA[Unidades obtenidas]]></text>
+			</element>
+			<element kind="textField" uuid="8d8a6e62-2d43-4a67-bc78-3aac7c30f63e" positionType="Float" x="150" y="160" width="349" height="16" textAdjust="StretchHeight" vTextAlign="Middle">
+				<expression><![CDATA[$F{cantidadUnidades} + " \u00b7 " + $F{unidades}]]></expression>
+			</element>
+			<element kind="staticText" uuid="3f4e21f1-1cb7-43ce-a5a7-c5530f20b717" positionType="Float" x="0" y="182" width="150" height="16" style="Etiqueta" vTextAlign="Middle">
+				<text><![CDATA[Observaciones]]></text>
+			</element>
+			<element kind="textField" uuid="81a791ec-dc8c-4df0-b156-dcba598e38ed" positionType="Float" x="150" y="182" width="349" height="16" textAdjust="StretchHeight" vTextAlign="Middle">
+				<expression><![CDATA[$F{observaciones} == null || $F{observaciones}.isBlank() ? "Sin observaciones" : $F{observaciones}]]></expression>
+			</element>
+			<element kind="staticText" uuid="ece1f451-a541-4cc1-bbfa-9177e78831d8" positionType="Float" x="0" y="204" width="150" height="16" style="Etiqueta" vTextAlign="Middle">
+				<text><![CDATA[Fecha de emisión]]></text>
+			</element>
+			<element kind="textField" uuid="d773b8e3-72a6-4627-b1bb-828aedab25ee" positionType="Float" x="150" y="204" width="349" height="16" vTextAlign="Middle">
+				<expression><![CDATA[java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format($P{P_FECHA_EMISION})]]></expression>
+			</element>
+			<element kind="line" uuid="a78466d3-f963-47d2-b944-f2909b2ff5e1" positionType="Float" x="0" y="232" width="499" height="1">
+				<pen lineWidth="0.5" lineColor="#E1E4EA"/>
+			</element>
+			<element kind="frame" uuid="5f5dd3a2-adf4-42c4-bebf-99cc15c02354" positionType="Float" x="0" y="246" width="499" height="36" backcolor="#FCEFD8" mode="Opaque">
+				<box>
+					<pen lineWidth="0.5" lineColor="#E8C98F"/>
+				</box>
+				<element kind="staticText" uuid="716c7b96-f1b0-4465-941e-1294139847b3" x="10" y="6" width="479" height="24" forecolor="#9A5B0C" fontSize="8.5">
+					<text><![CDATA[Documento de una simulación académica. No tiene validez clínica ni legal y no sustituye el registro de un banco de sangre. Los datos de donantes son ficticios.]]></text>
+				</element>
+			</element>
+		</band>
+	</detail>
+	<pageFooter height="18">
+		<element kind="textField" uuid="2db31387-cda8-49fa-b0a7-7f1a7bd72db0" x="0" y="6" width="499" height="11" style="Etiqueta" fontSize="7.5">
+			<expression><![CDATA["RedDonantes \u00b7 constancia emitida el " + java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format($P{P_FECHA_EMISION})]]></expression>
+		</element>
+	</pageFooter>
+	<noData height="60">
+		<element kind="textField" uuid="42f9af28-2694-4777-b50b-9d9669beb43a" x="0" y="20" width="499" height="20" fontSize="11.0">
+			<expression><![CDATA["No se encontr\u00f3 la donaci\u00f3n N.\u00ba " + $P{P_ID_DONACION} + "."]]></expression>
+		</element>
+	</noData>
+</jasperReport>

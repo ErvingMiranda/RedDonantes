@@ -34,6 +34,20 @@ public class DonacionDAO extends DAOBase {
                 .getResultList());
     }
 
+    // Para la constancia: donante con su departamento, campaña y unidades en una sola consulta.
+    public Optional<Donacion> buscarConDetalle(Long id) {
+        return ejecutar(em -> em.createQuery(
+                        "SELECT d FROM Donacion d "
+                                + "JOIN FETCH d.donante dn "
+                                + "JOIN FETCH dn.departamento "
+                                + "LEFT JOIN FETCH d.campania "
+                                + "LEFT JOIN FETCH d.unidades "
+                                + "WHERE d.id = :id",
+                        Donacion.class)
+                .setParameter("id", id)
+                .getResultList().stream().findFirst());
+    }
+
     // Solo campañas activas o cerradas; excluye PLANIFICADA y CANCELADA.
     public List<Campania> listarCampaniasElegibles() {
         return ejecutar(em -> em.createQuery(
@@ -80,4 +94,4 @@ public class DonacionDAO extends DAOBase {
             return Optional.of(donacion);
         });
     }
-}
+}

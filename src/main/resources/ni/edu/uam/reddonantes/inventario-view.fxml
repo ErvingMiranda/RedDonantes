@@ -22,7 +22,7 @@
                </children>
             </VBox>
             <ProgressIndicator fx:id="pgrCarga" managed="false" prefHeight="24.0" prefWidth="24.0" visible="false" />
-            <Button fx:id="btnInformePdf" disable="true" mnemonicParsing="false" onAction="#generarInformePdf" styleClass="boton-secundario" text="Informe PDF" />
+            <Button fx:id="btnInformePdf" mnemonicParsing="false" onAction="#generarInformePdf" styleClass="boton-secundario" text="Informe PDF" />
          </children>
       </HBox>
       <HBox fx:id="boxDesconexion" alignment="CENTER_LEFT" managed="false" spacing="12.0" styleClass="aviso" visible="false">

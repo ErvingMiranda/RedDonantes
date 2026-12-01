@@ -25,6 +25,7 @@ import ni.edu.uam.reddonantes.service.Aptitud;
 import ni.edu.uam.reddonantes.service.ConflictoException;
 import ni.edu.uam.reddonantes.service.DonacionService;
 import ni.edu.uam.reddonantes.service.DonacionService.ConsultaDonante;
+import ni.edu.uam.reddonantes.service.InformeService;
 import ni.edu.uam.reddonantes.service.ServicioException;
 import ni.edu.uam.reddonantes.service.ValidacionException;
 import ni.edu.uam.reddonantes.ui.BotonPredeterminado;
@@ -74,30 +75,47 @@ public class DonacionesController {
     @FXML private TextField txtObservaciones;
     @FXML private Button btnRegistrar;
     @FXML private TableView<Donacion> tblHistorial;
+    @FXML private TableColumn<Donacion, Long> colNumero;
     @FXML private TableColumn<Donacion, LocalDate> colFecha;
     @FXML private TableColumn<Donacion, String> colCampania;
     @FXML private TableColumn<Donacion, String> colUnidades;
+    @FXML private Label lblNumeroDonacion;
+    @FXML private TextField txtNumeroDonacion;
+    @FXML private Button btnConstanciaPdf;
+    @FXML private Label lblErrorNumero;
+    @FXML private Label lblResultadoConstancia;
 
     private final DonacionService donacionService;
+    private final InformeService informes;
+    private final GeneracionPdf.SelectorArchivo selectorArchivo;
+    private final TareaSegundoPlano tareas = new TareaSegundoPlano(this::mostrarCarga);
     private ConsultaDonante consultaActual;
     // Cédula de la búsqueda vigente y número de su última consulta: una respuesta con otro número es obsoleta.
     private String cedulaBuscada;
     private long ultimaConsulta;
     private Control campoConError;
-    private int tareasEnCurso;
     private boolean guardando;
+    private boolean generandoPdf;
 
     public DonacionesController() {
         this(new DonacionService());
     }
 
     DonacionesController(DonacionService donacionService) {
+        this(donacionService, new InformeService(), GeneracionPdf.FILE_CHOOSER);
+    }
+
+    DonacionesController(DonacionService donacionService, InformeService informes,
+                         GeneracionPdf.SelectorArchivo selectorArchivo) {
         this.donacionService = donacionService;
+        this.informes = informes;
+        this.selectorArchivo = selectorArchivo;
     }
 
     @FXML
     private void initialize() {
         tblHistorial.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+        colNumero.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().getId()));
         colFecha.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().getFechaDonacion()));
         colFecha.setCellFactory(columna -> new CeldaFecha<>());
         colCampania.setCellValueFactory(fila -> new SimpleStringProperty(
@@ -122,6 +140,18 @@ public class DonacionesController {
         });
 
         BotonPredeterminado.soloDentroDe(btnRegistrar, boxRegistro);
+        // Elegir una fila del historial llena el número; también se puede escribir el de cualquier donación.
+        lblNumeroDonacion.setLabelFor(txtNumeroDonacion);
+        tblHistorial.getSelectionModel().selectedItemProperty().addListener((propiedad, antes, donacion) -> {
+            if (donacion != null) {
+                txtNumeroDonacion.setText(String.valueOf(donacion.getId()));
+            }
+        });
+        txtNumeroDonacion.textProperty().addListener((propiedad, antes, ahora) -> {
+            ocultarErrorNumero();
+            actualizarBotonConstancia();
+        });
+        txtNumeroDonacion.setOnAction(evento -> generarConstanciaPdf());
 
         limpiarFormulario();
         mostrarDonante(null);
@@ -269,7 +299,52 @@ public class DonacionesController {
 
     @FXML
     private void generarConstanciaPdf() {
-        // Pendiente: entrega G (JasperReports).
+        if (generandoPdf) {
+            return;
+        }
+        ocultarAvisos();
+        ocultarErrorNumero();
+        mostrarNodo(lblResultadoConstancia, false);
+        long numero;
+        try {
+            numero = InformeService.leerNumeroDonacion(txtNumeroDonacion.getText());
+        } catch (ValidacionException e) {
+            mostrarErrorNumero(e.getMessage());
+            return;
+        }
+        GeneracionPdf.generar(btnConstanciaPdf, tareas, informes, selectorArchivo,
+                () -> informes.prepararConstancia(numero),
+                ocupado -> {
+                    generandoPdf = ocupado;
+                    actualizarBotonConstancia();
+                },
+                mensaje -> {
+                    lblResultadoConstancia.setText(mensaje);
+                    mostrarNodo(lblResultadoConstancia, true);
+                },
+                error -> {
+                    if (error instanceof ValidacionException) {
+                        mostrarErrorNumero(error.getMessage());
+                    } else {
+                        mostrarFallo(error, "");
+                    }
+                });
+    }
+
+    private void actualizarBotonConstancia() {
+        btnConstanciaPdf.setDisable(generandoPdf || txtNumeroDonacion.getText().isBlank());
+    }
+
+    private void mostrarErrorNumero(String mensaje) {
+        txtNumeroDonacion.getStyleClass().add("campo-error");
+        lblErrorNumero.setText(mensaje);
+        mostrarNodo(lblErrorNumero, true);
+        txtNumeroDonacion.requestFocus();
+    }
+
+    private void ocultarErrorNumero() {
+        txtNumeroDonacion.getStyleClass().remove("campo-error");
+        mostrarNodo(lblErrorNumero, false);
     }
 
     @FXML
@@ -345,24 +420,10 @@ public class DonacionesController {
         txtObservaciones.clear();
     }
 
+    // El indicador sigue visible hasta que termine la última tarea, incluida la de un PDF.
     private <T> void ejecutarEnSegundoPlano(Callable<T> operacion, Consumer<T> alTerminar,
                                             Consumer<Throwable> alFallar) {
-        tareasEnCurso++;
-        mostrarCarga(true);
-        TareaSegundoPlano.ejecutar(operacion,
-                resultado -> {
-                    terminarTarea();
-                    alTerminar.accept(resultado);
-                },
-                error -> {
-                    terminarTarea();
-                    alFallar.accept(error);
-                });
-    }
-
-    private void terminarTarea() {
-        tareasEnCurso--;
-        mostrarCarga(tareasEnCurso > 0);
+        tareas.ejecutarConIndicador(operacion, alTerminar, alFallar);
     }
 
     private void mostrarFallo(Throwable error, String siSinConexion) {
@@ -446,4 +507,4 @@ public class DonacionesController {
             return texto;
         }
     }
-}
+}

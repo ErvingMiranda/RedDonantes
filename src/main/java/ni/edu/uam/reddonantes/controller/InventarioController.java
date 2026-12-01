@@ -19,10 +19,13 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.stage.Window;
 import ni.edu.uam.reddonantes.model.Componente;
 import ni.edu.uam.reddonantes.model.DestinoUnidad;
 import ni.edu.uam.reddonantes.model.FactorRh;
 import ni.edu.uam.reddonantes.model.GrupoAbo;
+import ni.edu.uam.reddonantes.service.InformeService;
+import ni.edu.uam.reddonantes.service.InformeService.FiltroInventario;
 import ni.edu.uam.reddonantes.service.InventarioService;
 import ni.edu.uam.reddonantes.service.InventarioService.Caducidad;
 import ni.edu.uam.reddonantes.service.InventarioService.Unidad;
@@ -39,10 +42,12 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 public class InventarioController {
 
     @FXML private ProgressIndicator pgrCarga;
+    @FXML private Button btnInformePdf;
     @FXML private HBox boxDesconexion;
     @FXML private Label lblDesconexion;
     @FXML private Button btnReintentar;
@@ -69,13 +74,23 @@ public class InventarioController {
     @FXML private Button btnDescartar;
 
     private final InventarioService servicio;
+    private final InformeService informes;
+    private final GeneracionPdf.SelectorArchivo selectorArchivo;
+    private final PedirFiltro pedirFiltro;
     private final TareaSegundoPlano tareas = new TareaSegundoPlano(cargando -> mostrarNodo(pgrCarga, cargando));
     private final ObservableList<Unidad> unidades = FXCollections.observableArrayList();
     private final FilteredList<Unidad> unidadesFiltradas = new FilteredList<>(unidades);
     private boolean ocupado;
+    private boolean generandoPdf;
     private BorradorDescarte borradorPendiente;
 
     private record BorradorDescarte(long id, String motivo) {
+    }
+
+    // Muestra los parámetros del informe; vacío si el operador cancela.
+    @FunctionalInterface
+    interface PedirFiltro {
+        Optional<FiltroInventario> pedir(Window ventana, FiltroInventario sugerido);
     }
 
     public InventarioController() {
@@ -83,7 +98,15 @@ public class InventarioController {
     }
 
     InventarioController(InventarioService servicio) {
+        this(servicio, new InformeService(), GeneracionPdf.FILE_CHOOSER, InformeInventarioDialogoController::mostrar);
+    }
+
+    InventarioController(InventarioService servicio, InformeService informes,
+                         GeneracionPdf.SelectorArchivo selectorArchivo, PedirFiltro pedirFiltro) {
         this.servicio = servicio;
+        this.informes = informes;
+        this.selectorArchivo = selectorArchivo;
+        this.pedirFiltro = pedirFiltro;
     }
 
     @FXML
@@ -202,9 +225,38 @@ public class InventarioController {
         });
     }
 
+    // El informe consulta la base por su cuenta: no depende de lo cargado en la tabla. Propone la semana que empieza
+    // hoy y el componente y el grupo filtrados en pantalla.
     @FXML
     private void generarInformePdf() {
-        // Pendiente: el informe en PDF se generará con JasperReports.
+        if (generandoPdf) {
+            return;
+        }
+        ocultarAvisos();
+        LocalDate hoy = LocalDate.now();
+        int grupo = cmbFiltroGrupo.getSelectionModel().getSelectedIndex();
+        int componente = cmbFiltroComponente.getSelectionModel().getSelectedIndex();
+        FiltroInventario sugerido = new FiltroInventario(hoy, hoy.plusDays(7),
+                componente <= 0 ? null : Componente.values()[componente - 1],
+                grupo <= 0 ? null : GrupoAbo.values()[(grupo - 1) / 2],
+                grupo <= 0 ? null : (grupo - 1) % 2 == 0 ? FactorRh.NEGATIVO : FactorRh.POSITIVO);
+        Window ventana = btnInformePdf.getScene() == null ? null : btnInformePdf.getScene().getWindow();
+        Optional<FiltroInventario> elegido = pedirFiltro.pedir(ventana, sugerido);
+        if (elegido.isEmpty()) {
+            return;
+        }
+        FiltroInventario filtro = elegido.get();
+        GeneracionPdf.generar(btnInformePdf, tareas, informes, selectorArchivo,
+                () -> informes.prepararInventario(filtro),
+                enCurso -> {
+                    generandoPdf = enCurso;
+                    btnInformePdf.setDisable(enCurso);
+                },
+                mensaje -> {
+                    lblResultado.setText(mensaje);
+                    mostrarNodo(lblResultado, true);
+                },
+                error -> mostrarError(error instanceof ValidacionException ? error.getMessage() : mensaje(error)));
     }
 
     @FXML

@@ -60,7 +60,7 @@ class InventarioControllerTest {
         assertFalse(visible(vista, "boxDesconexion"));
         assertFalse(visible(vista, "pgrCarga"));
         assertTrue(deshabilitado(vista, "btnDescartar"));
-        assertTrue(deshabilitado(vista, "btnInformePdf"));
+        assertFalse(deshabilitado(vista, "btnInformePdf"), "El informe consulta la base por su cuenta");
     }
 
     @Test
