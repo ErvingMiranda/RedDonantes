@@ -16,6 +16,20 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import ni.edu.uam.reddonantes.model.Campania;
+import ni.edu.uam.reddonantes.model.Componente;
+import ni.edu.uam.reddonantes.model.Donacion;
+import ni.edu.uam.reddonantes.model.Donante;
+import ni.edu.uam.reddonantes.model.FactorRh;
+import ni.edu.uam.reddonantes.service.Aptitud;
+import ni.edu.uam.reddonantes.service.ConflictoException;
+import ni.edu.uam.reddonantes.service.DonacionService;
+import ni.edu.uam.reddonantes.service.DonacionService.ConsultaDonante;
+import ni.edu.uam.reddonantes.service.ServicioException;
+import ni.edu.uam.reddonantes.service.ValidacionException;
+import ni.edu.uam.reddonantes.ui.BotonPredeterminado;
+import ni.edu.uam.reddonantes.ui.CeldaBotonCombo;
+import ni.edu.uam.reddonantes.ui.CeldaEtiqueta;
 import ni.edu.uam.reddonantes.ui.CeldaFecha;
 import ni.edu.uam.reddonantes.ui.Etiqueta;
 import ni.edu.uam.reddonantes.ui.FormatoFecha;
@@ -23,10 +37,17 @@ import ni.edu.uam.reddonantes.ui.VarianteEtiqueta;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 public class DonacionesController {
-    private static final String SIN_CAMPANIA = "Sin campaña";
+    private static final System.Logger REGISTRO = System.getLogger(DonacionesController.class.getName());
+    private static final OpcionCampania SIN_CAMPANIA = new OpcionCampania("Sin campaña", null);
 
     @FXML private ProgressIndicator pgrCarga;
     @FXML private HBox boxDesconexion;
@@ -43,7 +64,7 @@ public class DonacionesController {
     @FXML private Label lblMotivo;
     @FXML private DatePicker dpFecha;
     @FXML private Label lblErrorFecha;
-    @FXML private ComboBox<String> cmbCampania;
+    @FXML private ComboBox<OpcionCampania> cmbCampania;
     @FXML private CheckBox chkGlobulosRojos;
     @FXML private CheckBox chkPlasma;
     @FXML private CheckBox chkPlaquetas;
@@ -55,83 +76,108 @@ public class DonacionesController {
     @FXML private TableColumn<Donacion, String> colCampania;
     @FXML private TableColumn<Donacion, String> colUnidades;
 
-    private final List<Donante> donantes = new ArrayList<>();
-    private Donante donanteEncontrado;
+    private final DonacionService donacionService;
+    private ConsultaDonante consultaActual;
     private Control campoConError;
+    private int tareasEnCurso;
+    private boolean guardando;
+
+    public DonacionesController() {
+        this(new DonacionService());
+    }
+
+    DonacionesController(DonacionService donacionService) {
+        this.donacionService = donacionService;
+    }
 
     @FXML
     private void initialize() {
         tblHistorial.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
-        colFecha.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().fecha()));
+        colFecha.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().getFechaDonacion()));
         colFecha.setCellFactory(columna -> new CeldaFecha<>());
-        colCampania.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().campania()));
-        colUnidades.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().unidades()));
+        colCampania.setCellValueFactory(fila -> new SimpleStringProperty(
+                fila.getValue().getCampania() == null ? "Sin campaña" : fila.getValue().getCampania().getNombre()));
+        colUnidades.setCellValueFactory(fila -> new SimpleStringProperty(formatearUnidades(fila.getValue())));
+
+        cmbCampania.setButtonCell(new CeldaBotonCombo<>(cmbCampania));
+        cmbCampania.getItems().setAll(SIN_CAMPANIA);
+        cmbCampania.setValue(SIN_CAMPANIA);
         FormatoFecha.aplicarA(dpFecha);
 
         // Si la cédula cambia después de buscar, el donante mostrado ya no corresponde.
         txtCedula.textProperty().addListener((propiedad, antes, ahora) -> mostrarDonante(null));
-        // Enter registra solo con el foco en el formulario, no desde el historial.
-        btnRegistrar.defaultButtonProperty().bind(boxRegistro.focusWithinProperty());
+        // Si cambia la fecha con un donante cargado, se reevalúa su aptitud para esa fecha.
+        dpFecha.valueProperty().addListener((propiedad, antes, ahora) -> {
+            if (consultaActual != null && ahora != null && !ahora.isAfter(LocalDate.now())) {
+                consultarDonanteEnSegundoPlano(consultaActual.donante().getCedula(), ahora);
+            }
+        });
 
-        cargarMuestras();
+        BotonPredeterminado.soloDentroDe(btnRegistrar, boxRegistro);
+
         limpiarFormulario();
+        mostrarDonante(null);
+        cargarCampanias();
     }
 
-    private void cargarMuestras() {
-        // Las mismas campañas de muestra que en Campañas, sin las planificadas ni la cancelada.
-        cmbCampania.getItems().setAll(SIN_CAMPANIA, "Campaña de demostración C", "Campaña de demostración B",
-                "Campaña de demostración A");
-
-        // La aptitud y el motivo son de muestra: los calculará el servicio (entrega E).
-        donantes.clear();
-        donantes.add(new Donante("000-000000-0001A", "Ana Demostración Uno", "O+", "Managua", true,
-                new Etiqueta("Apto", VarianteEtiqueta.OK), "",
-                List.of(new Donacion(LocalDate.of(2026, 8, 14), "Campaña de demostración A", "Glóbulos rojos, plasma"),
-                        new Donacion(LocalDate.of(2026, 4, 2), SIN_CAMPANIA, "Glóbulos rojos"))));
-        donantes.add(new Donante("000-000000-0002B", "Bruno Demostración Dos", "A−", "León", false,
-                new Etiqueta("Impedimento temporal", VarianteEtiqueta.AVISO),
-                "No puede donar: impedimento temporal hasta el 15/12/2026.",
-                List.of(new Donacion(LocalDate.of(2026, 10, 20), "Campaña de demostración B", "Plaquetas"))));
-        donantes.add(new Donante("000-000000-0003C", "Carla Demostración Tres", "O−", "Granada", true,
-                new Etiqueta("Apto", VarianteEtiqueta.OK), "", List.of()));
-        donantes.add(new Donante("000-000000-0005E", "Elena Demostración Cinco", "AB+", "Estelí", false,
-                new Etiqueta("No apto", VarianteEtiqueta.ERROR),
-                "No puede donar: no cumple los requisitos simulados de aptitud.", List.of()));
+    private void cargarCampanias() {
+        ejecutarEnSegundoPlano(donacionService::listarCampaniasElegibles,
+                campanias -> {
+                    OpcionCampania elegida = cmbCampania.getValue();
+                    List<OpcionCampania> opciones = new ArrayList<>();
+                    opciones.add(SIN_CAMPANIA);
+                    campanias.forEach(c -> opciones.add(new OpcionCampania(c.getNombre(), c)));
+                    cmbCampania.getItems().setAll(opciones);
+                    cmbCampania.setValue(opciones.contains(elegida) ? elegida : SIN_CAMPANIA);
+                },
+                error -> mostrarFallo(error, ""));
     }
 
     @FXML
     private void buscarDonante() {
         limpiarErrores();
+        ocultarAvisos();
         mostrarDonante(null);
         String cedula = txtCedula.getText().trim();
         if (cedula.isEmpty()) {
             marcarError(txtCedula, lblErrorCedula, "Escriba la cédula del donante.");
             return;
         }
-        Donante donante = donantes.stream()
-                .filter(posible -> posible.cedula().equalsIgnoreCase(cedula))
-                .findFirst()
-                .orElse(null);
-        if (donante == null) {
-            marcarError(txtCedula, lblErrorCedula, "No hay un donante con esa cédula.");
-            return;
-        }
-        mostrarDonante(donante);
+        consultarDonanteEnSegundoPlano(cedula, dpFecha.getValue());
+    }
+
+    private void consultarDonanteEnSegundoPlano(String cedula, LocalDate fecha) {
+        ejecutarEnSegundoPlano(() -> donacionService.consultarPorCedula(cedula, fecha),
+                consulta -> {
+                    ocultarAvisos();
+                    mostrarDonante(consulta);
+                },
+                error -> {
+                    if (error instanceof ValidacionException) {
+                        marcarError(txtCedula, lblErrorCedula, error.getMessage());
+                    } else {
+                        mostrarFallo(error, "");
+                    }
+                });
     }
 
     @FXML
     private void registrarDonacion() {
-        if (donanteEncontrado == null || !donanteEncontrado.apto()) {
+        if (guardando || consultaActual == null || consultaActual.aptitud().estado() != Aptitud.Estado.APTO) {
             return;
         }
         limpiarErrores();
+        ocultarAvisos();
+
         LocalDate fecha = dpFecha.getValue();
         if (fecha == null) {
             marcarError(dpFecha, lblErrorFecha, "Elija la fecha de la donación.");
         } else if (fecha.isAfter(LocalDate.now())) {
             marcarError(dpFecha, lblErrorFecha, "La fecha no puede ser posterior a hoy.");
         }
-        if (!chkGlobulosRojos.isSelected() && !chkPlasma.isSelected() && !chkPlaquetas.isSelected()) {
+
+        Set<Componente> componentes = leerComponentesSeleccionados();
+        if (componentes.isEmpty()) {
             for (CheckBox unidad : List.of(chkGlobulosRojos, chkPlasma, chkPlaquetas)) {
                 marcarError(unidad, lblErrorUnidades, "Marque al menos una unidad.");
             }
@@ -139,35 +185,103 @@ public class DonacionesController {
         if (campoConError != null) {
             return;
         }
-        // El servicio registrará la donación y sus unidades en una sola transacción.
+
+        Long donanteId = consultaActual.donante().getId();
+        String cedula = consultaActual.donante().getCedula();
+        OpcionCampania opcionCampania = cmbCampania.getValue();
+        Long campaniaId = opcionCampania == null || opcionCampania.campania() == null
+                ? null : opcionCampania.campania().getId();
+        String observaciones = txtObservaciones.getText();
+
+        guardando = true;
+        actualizarBotonRegistrar();
+        ejecutarEnSegundoPlano(
+                () -> donacionService.registrar(donanteId, campaniaId, fecha, componentes, observaciones),
+                guardada -> {
+                    guardando = false;
+                    limpiarFormulario();
+                    consultarDonanteEnSegundoPlano(cedula, LocalDate.now());
+                },
+                error -> {
+                    guardando = false;
+                    actualizarBotonRegistrar();
+                    if (error instanceof ValidacionException) {
+                        mostrarError(error.getMessage());
+                    } else if (error instanceof ConflictoException) {
+                        mostrarError(error.getMessage());
+                        consultarDonanteEnSegundoPlano(cedula, dpFecha.getValue());
+                    } else {
+                        mostrarFallo(error, " El formulario conserva lo escrito: pulse «Reintentar» y vuelva a guardar.");
+                    }
+                });
     }
 
     @FXML
     private void generarConstanciaPdf() {
-        // Pendiente: la constancia en PDF se generará con JasperReports.
+        // Pendiente: entrega G (JasperReports).
     }
 
     @FXML
     private void reintentar() {
         ocultarAvisos();
-        cargarMuestras();
+        cargarCampanias();
+        if (!txtCedula.getText().isBlank()) {
+            buscarDonante();
+        }
     }
 
-    private void mostrarDonante(Donante donante) {
-        donanteEncontrado = donante;
-        mostrarNodo(lblSinDonante, donante == null);
-        mostrarNodo(boxDonante, donante != null);
-        btnRegistrar.setDisable(donante == null || !donante.apto());
-        if (donante == null) {
+    private void mostrarDonante(ConsultaDonante consulta) {
+        consultaActual = consulta;
+        mostrarNodo(lblSinDonante, consulta == null);
+        mostrarNodo(boxDonante, consulta != null);
+        actualizarBotonRegistrar();
+
+        if (consulta == null) {
             tblHistorial.getItems().clear();
             return;
         }
-        lblNombreDonante.setText(donante.nombre());
-        lblDatosDonante.setText(donante.cedula() + " · " + donante.grupo() + " · " + donante.departamento());
-        donante.aptitud().aplicarA(lblAptitud);
-        lblMotivo.setText(donante.motivo());
-        mostrarNodo(lblMotivo, !donante.apto());
-        tblHistorial.getItems().setAll(donante.historial());
+        Donante donante = consulta.donante();
+        Aptitud aptitud = consulta.aptitud();
+        boolean esApto = aptitud.estado() == Aptitud.Estado.APTO;
+
+        lblNombreDonante.setText(donante.getNombreCompleto());
+        String grupo = donante.getGrupoAbo() + (donante.getFactorRh() == FactorRh.POSITIVO ? "+" : "−");
+        lblDatosDonante.setText(donante.getCedula() + " · " + grupo + " · " + donante.getDepartamento().getNombre());
+
+        Etiqueta etiqueta = esApto
+                ? new Etiqueta("Apto", VarianteEtiqueta.OK)
+                : new Etiqueta("No apto", VarianteEtiqueta.ERROR);
+        etiqueta.aplicarA(lblAptitud);
+
+        lblMotivo.setText("No puede donar: " + aptitud.detalle());
+        mostrarNodo(lblMotivo, !esApto);
+        tblHistorial.getItems().setAll(consulta.historial());
+    }
+
+    private void actualizarBotonRegistrar() {
+        boolean apto = consultaActual != null && consultaActual.aptitud().estado() == Aptitud.Estado.APTO;
+        btnRegistrar.setDisable(guardando || !apto);
+    }
+
+    private Set<Componente> leerComponentesSeleccionados() {
+        Set<Componente> seleccionados = EnumSet.noneOf(Componente.class);
+        if (chkGlobulosRojos.isSelected()) {
+            seleccionados.add(Componente.GLOBULOS_ROJOS);
+        }
+        if (chkPlasma.isSelected()) {
+            seleccionados.add(Componente.PLASMA);
+        }
+        if (chkPlaquetas.isSelected()) {
+            seleccionados.add(Componente.PLAQUETAS);
+        }
+        return seleccionados;
+    }
+
+    private static String formatearUnidades(Donacion donacion) {
+        return donacion.getUnidades().stream()
+                .map(u -> u.getComponente().toString())
+                .sorted(Comparator.naturalOrder())
+                .collect(Collectors.joining(", "));
     }
 
     private void limpiarFormulario() {
@@ -178,6 +292,39 @@ public class DonacionesController {
         chkPlasma.setSelected(false);
         chkPlaquetas.setSelected(false);
         txtObservaciones.clear();
+    }
+
+    private <T> void ejecutarEnSegundoPlano(Callable<T> operacion, Consumer<T> alTerminar,
+                                            Consumer<Throwable> alFallar) {
+        tareasEnCurso++;
+        mostrarCarga(true);
+        TareaSegundoPlano.ejecutar(operacion,
+                resultado -> {
+                    terminarTarea();
+                    alTerminar.accept(resultado);
+                },
+                error -> {
+                    terminarTarea();
+                    alFallar.accept(error);
+                });
+    }
+
+    private void terminarTarea() {
+        tareasEnCurso--;
+        mostrarCarga(tareasEnCurso > 0);
+    }
+
+    private void mostrarFallo(Throwable error, String siSinConexion) {
+        if (error instanceof ValidacionException) {
+            mostrarError(error.getMessage());
+        } else if (error instanceof ServicioException servicio && servicio.isSinConexion()) {
+            mostrarDesconexion(servicio.getMessage() + siSinConexion);
+        } else if (error instanceof ServicioException) {
+            mostrarError(error.getMessage());
+        } else {
+            REGISTRO.log(System.Logger.Level.ERROR, "Error inesperado en Donaciones", error);
+            mostrarError("Ocurrió un error inesperado. Intente de nuevo; si el problema sigue, avise al equipo.");
+        }
     }
 
     private void marcarError(Control campo, Label mensaje, String texto) {
@@ -214,10 +361,6 @@ public class DonacionesController {
         mostrarNodo(lblError, true);
     }
 
-    private void mostrarVacio() {
-        tblHistorial.getItems().clear();
-    }
-
     private void ocultarAvisos() {
         mostrarNodo(boxDesconexion, false);
         mostrarNodo(lblError, false);
@@ -228,10 +371,10 @@ public class DonacionesController {
         nodo.setManaged(visible);
     }
 
-    private record Donante(String cedula, String nombre, String grupo, String departamento, boolean apto,
-                           Etiqueta aptitud, String motivo, List<Donacion> historial) {
-    }
-
-    private record Donacion(LocalDate fecha, String campania, String unidades) {
+    private record OpcionCampania(String texto, Campania campania) {
+        @Override
+        public String toString() {
+            return texto;
+        }
     }
 }
