@@ -7,9 +7,9 @@ Entrega D en `feature/integraciones-rest-campanias`, creada desde `origin/develo
 
 Los dos son ayudas. Sin Internet, el operador escribe el lugar a mano y guarda igual. Un feriado solo avisa y nunca impide guardar.
 
-No hay tablas, migraciones, entidades ni DAO nuevos. Tampoco cambian `CampaniaService` ni el FXML. Las coordenadas usan la columna y la regla de C2 (`ck_campania_coordenadas`, V004).
+No hay tablas ni DAO nuevos, y el FXML no cambia. Las coordenadas usan la columna y la regla de C2 (`ck_campania_coordenadas`, V004). Después de la revisión, `d00f5d5` protegió las ediciones simultáneas con la migración `V005__ediciones_y_nombre_hospital.sql`: columna `version` en `campania` y `hospital` (`@Version` en `Campania` y `Hospital`), triggers que la incrementan también en las ediciones hechas por SQL y el índice único `uq_hospital_nombre_normalizado` sobre `lower(trim(nombre))`. Por eso cambian también `CampaniaService`, `HospitalService` y `HospitalDAO`. V005 se aplicó en Supabase el 30 nov 2026 (`docs/PRUEBAS.md`, DE-V005).
 
-**Estado:** implementada y verificada. Pruebas sin Internet: 132/132. Contra una base desechable: 155/155. Recorrido real desde `Launcher` con las APIs públicas: 17/17, y sin acceso a ellas: 3/3. Ver [Qué se verificó y qué no](#qué-se-verificó-y-qué-no).
+**Estado:** implementada, verificada e integrada con E (1 dic 2026: 156/156 en Windows y 141/141 con las IT contra una base desechable; ver `docs/PRUEBAS.md`, D+E). Verificación original de D: pruebas sin Internet 132/132. Contra una base desechable: 155/155. Recorrido real desde `Launcher` con las APIs públicas: 17/17, y sin acceso a ellas: 3/3. Ver [Qué se verificó y qué no](#qué-se-verificó-y-qué-no).
 
 ## Archivos
 
@@ -158,6 +158,6 @@ Probado el 30 nov 2026 en Windows 11, con Java 21.0.13.1 (Microsoft) y JavaFX 21
 
 - Revisión visual y recorrido con ratón y teclado por una persona (André).
 - La ayuda emergente con las coordenadas de cada localidad: las capturas de escena no muestran ventanas emergentes.
-- Supabase: no se ejecutó nada contra la base compartida. D no cambia la persistencia.
+- Supabase: hasta el 30 nov no se ejecutó nada contra la base compartida. Ese día se aplicó V005 con respaldo previo y sin cambiar datos (DE-V005).
 - El comportamiento real de Open-Meteo con HTTP 429 y de Nager.Date con fechas fuera de su rango solo se comprobó con respuestas simuladas, salvo un 400 real de cada servicio consultado a mano (D-APIS).
 - Scene Builder: el FXML no cambió en D. El pendiente de C2 sigue abierto.

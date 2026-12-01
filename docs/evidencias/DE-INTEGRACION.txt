@@ -1,0 +1,48 @@
+RedDonantes · Integración de E (develop 1083889) en la rama de D · 2026-12-01 (UTC−6)
+Rama: feature/integraciones-rest-campanias. Commits: 78faf97 (merge), 3c73115 y d25eb2e (pruebas).
+
+1) Windows 11 (equipo de André), Java 21.0.13.1 (Microsoft), JavaFX 21.0.6, Maven desde IntelliJ: clean y verify
+   Tests run: 156, Failures: 0, Errors: 0, Skipped: 0
+   BUILD SUCCESS (Total time: 17.923 s; Finished at: 2026-12-01T07:53:43-06:00)
+
+2) Ubuntu 24.04, OpenJDK 21.0.13.1, Maven 3.9.11 sin conexión (librerías copiadas del equipo de André).
+   PostgreSQL 16.15 local desechable: initdb, solo localhost:55432, lc_messages = 'C', TLS con CA local.
+   V001–V005, crear_cuenta_app.sql (rd_prueba) y S001. Nunca se escribió en Supabase.
+   BD_URL=jdbc:postgresql://localhost:55432/reddonantes_prueba?sslmode=verify-full&sslrootcert=<ca local>
+   BD_PRUEBA_URL=jdbc:postgresql://localhost:55432/reddonantes_prueba
+   mvn test '-Dtest=*IT,*Test,!*ControllerTest' (las vistas JavaFX necesitan Windows: ver 1)
+   Tests run: 7, Failures: 0, Errors: 0, Skipped: 0 -- in ni.edu.uam.reddonantes.dao.DonanteDAOIT
+   Tests run: 7, Failures: 0, Errors: 0, Skipped: 0 -- in ni.edu.uam.reddonantes.dao.JPAUtilTest
+   Tests run: 3, Failures: 0, Errors: 0, Skipped: 0 -- in ni.edu.uam.reddonantes.dao.ConexionSupabaseIT
+   Tests run: 19, Failures: 0, Errors: 0, Skipped: 0 -- in ni.edu.uam.reddonantes.integration.ClienteFeriadosTest
+   Tests run: 17, Failures: 0, Errors: 0, Skipped: 0 -- in ni.edu.uam.reddonantes.integration.ClienteLocalidadesTest
+   Tests run: 24, Failures: 0, Errors: 0, Skipped: 0 -- in ni.edu.uam.reddonantes.service.DonanteServiceTest
+   Tests run: 5, Failures: 0, Errors: 0, Skipped: 0 -- in ni.edu.uam.reddonantes.service.DonantesT01IT
+   Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 -- in ni.edu.uam.reddonantes.service.BaseDesechableTest
+   Tests run: 11, Failures: 0, Errors: 0, Skipped: 0 -- in ni.edu.uam.reddonantes.service.CampaniasHospitalesIT
+   Tests run: 16, Failures: 0, Errors: 0, Skipped: 0 -- in ni.edu.uam.reddonantes.service.CampaniaServiceTest
+   Tests run: 12, Failures: 0, Errors: 0, Skipped: 0 -- in ni.edu.uam.reddonantes.service.HospitalServiceTest
+   Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 -- in ni.edu.uam.reddonantes.service.DonanteServiceAptitudTest
+   Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 -- in ni.edu.uam.reddonantes.service.DonantesConflictoIT
+   Tests run: 7, Failures: 0, Errors: 0, Skipped: 0 -- in ni.edu.uam.reddonantes.service.DonacionServiceTest
+   Tests run: 3, Failures: 0, Errors: 0, Skipped: 0 -- in ni.edu.uam.reddonantes.service.DonacionesT03IT
+   Tests run: 141, Failures: 0, Errors: 0, Skipped: 0
+   BUILD SUCCESS
+
+3) Guardas de escritura (mismas clases, misma base)
+   a) BD_PRUEBA_URL=jdbc:postgresql://localhost:55432/reddonantes_prueba?host=db.ejemplo.supabase.co
+   Tests run: 11, Failures: 0, Errors: 0, Skipped: 10 -- in ni.edu.uam.reddonantes.service.CampaniasHospitalesIT
+   Tests run: 1, Failures: 1, Errors: 0, Skipped: 0 -- in ni.edu.uam.reddonantes.service.DonantesConflictoIT
+   → AssertionFailedError en abrirFabrica, antes de conectar: BD_PRUEBA_URL debe apuntar sin duda a un PostgreSQL local (localhost o 127.0.0.1), no a Supabase. ==> expected: <true> but was: <false>
+   Tests run: 3, Failures: 0, Errors: 0, Skipped: 3 -- in ni.edu.uam.reddonantes.service.DonacionesT03IT
+   b) Sin BD_PRUEBA_URL
+   Tests run: 11, Failures: 0, Errors: 0, Skipped: 10 -- in ni.edu.uam.reddonantes.service.CampaniasHospitalesIT
+   Tests run: 2, Failures: 0, Errors: 0, Skipped: 2 -- in ni.edu.uam.reddonantes.service.DonantesConflictoIT
+   Tests run: 3, Failures: 0, Errors: 0, Skipped: 3 -- in ni.edu.uam.reddonantes.service.DonacionesT03IT
+
+4) Launcher contra Supabase (solo lectura, Windows 11, 2026-12-01 07:55)
+   Hibernate validó el esquema (V001–V005) y conectó con verify-full a PostgreSQL 17.12.
+   Inicio: 24 donantes activos, 38 unidades disponibles, 3 por vencer, 2 solicitudes urgentes.
+   Donantes: la tabla muestra la aptitud de E. 441-120688-0005E: tabla «No apto»; ficha «debe esperar 4 meses
+   desde su última donación (20/11/2026). Apto desde el 20/03/2027.»
+   Donaciones, Campañas (3) y Hospitales (4) cargan. No se guardó nada. Proceso terminado con código 0.

@@ -717,3 +717,26 @@ Observaciones:
 - T03 y S1 ahora exigen `BD_PRUEBA_URL` además de `BD_URL`, las dos hacia la misma base local (convención de `DonantesConflictoIT`). pgjdbc acepta `?host=` y `?PGHOST=` como host real; `DonantesConflictoIT` y `CampaniasHospitalesIT` todavía usan una expresión que los deja pasar y conviene llevarlas a `BaseDesechable`.
 - Las pruebas que leen el nombre de una restricción necesitan el servidor en inglés (`lc_messages = 'C'`): Hibernate lo extrae del texto del mensaje. Con un clúster en español fallaron 3.
 - **Pendiente:** el recorrido con ratón y teclado desde la ventana de `Launcher`. La aplicación arrancó contra la base local, pero la herramienta de escritorio no pudo darle el foco.
+
+## D+E · Integración de la entrega E en la rama de D (PR #6)
+
+- **Autor:** André Guido, asistido por Claude.
+- **Fecha:** 2026-12-01 (UTC−6).
+- **Qué cambió:** merge normal de `develop` (`1083889`, con E) en `feature/integraciones-rest-campanias`. Conflictos en `DonantesController` (se conservan la tarea con indicador y la ficha en conflicto de D, y la aptitud por lote de E) y en este archivo. `DonantesControllerTest` sobrescribe `evaluarAptitudes` en su servicio falso. `DonantesConflictoIT` y `CampaniasHospitalesIT` pasan a `BaseDesechable` (nuevo `esLocal` para una sola URL).
+- **Entornos:**
+  - Windows 11 (equipo de André), Java 21.0.13.1 (Microsoft), JavaFX 21.0.6, Maven desde IntelliJ.
+  - Ubuntu 24.04, OpenJDK 21.0.13.1, Maven 3.9.11 sin conexión. PostgreSQL 16.15 local desechable (`initdb`, solo `localhost:55432`, `lc_messages = 'C'`), TLS `verify-full` con una CA local, V001–V005, `crear_cuenta_app.sql` (`rd_prueba`) y S001. Nunca se escribió en Supabase.
+- **Evidencia:** [`evidencias/DE-INTEGRACION.txt`](evidencias/DE-INTEGRACION.txt)
+
+| ID | Caso | Cómo | Esperado | Obtenido | Estado |
+|---|---|---|---|---|---|
+| DE-SUITE | Suite sin base, con las vistas JavaFX | `clean` y `verify` desde IntelliJ en Windows | Todo en verde | 156 pruebas, 0 fallos, 0 omitidas | Pasa |
+| DE-IT | Integración de A–E contra la base desechable | `test '-Dtest=*IT,*Test,!*ControllerTest'` con `BD_*` y `BD_PRUEBA_*` hacia la misma base local. Las vistas se excluyen porque necesitan Windows (DE-SUITE) | Todo en verde y ninguna omitida | 141/141: `DonanteDAOIT` 7, `ConexionSupabaseIT` 3, `DonantesT01IT` 5, `CampaniasHospitalesIT` 11, `DonantesConflictoIT` 2 y `DonacionesT03IT` 3, más las unitarias, entre ellas las de los dos clientes REST | Pasa |
+| DE-GUARDA | Escrituras con una URL que redirige | `BD_PRUEBA_URL` con `?host=db.ejemplo.supabase.co`, y después sin `BD_PRUEBA_URL` | Ninguna prueba escribe | Con `?host=`: `CampaniasHospitalesIT` 10 de 11 omitidas (solo corre la de lectura), T03/S1 3/3 omitidas y `DonantesConflictoIT` se detiene antes de conectar. Sin `BD_PRUEBA_URL`: 15 de 16 omitidas | Pasa |
+| DE-V005 | V005 en Supabase | El 30 nov, en el SQL Editor con el rol de migración: comprobación previa, respaldo de `campania` y `hospital` en JSON (fuera del repositorio), V005 y comprobación posterior | Sin nombres equivalentes; columnas, triggers, función e índice; mismas filas | 0 nombres repetidos; 3 campañas y 4 hospitales antes y después, todos con `version` 0; índice único y válido | Pasa |
+| DE-LAUNCHER | Arranque contra Supabase, solo lectura | `Launcher` en Windows; Inicio, Donantes, Donaciones, Campañas y Hospitales | Hibernate valida el esquema con `version` y las vistas cargan | Sin errores de esquema. La tabla de Donantes muestra la aptitud de E y coincide con la ficha (441-120688-0005E: «No apto», apto desde el 20/03/2027). No se guardó nada | Pasa |
+
+Observaciones:
+
+- Las 10 pruebas de escritura de `CampaniasHospitalesIT` ahora exigen también `BD_PRUEBA_URL` hacia la misma base, como T03 y S1. Sin ella se omiten.
+- **Pendiente:** guardar y reabrir una campaña con localidad, y el aviso de conflicto al editar la misma ficha desde dos ventanas, desde `Launcher` y solo contra una base desechable.
