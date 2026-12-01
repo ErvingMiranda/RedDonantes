@@ -1,0 +1,137 @@
+RedDonantes · F2 · T05, T06, S2, S3 y S4 · 2026-12-01 (UTC−6)
+
+Entorno
+  Windows 11, Eclipse Temurin 21.0.10, JavaFX 21.0.6, Hibernate 6.6.59, Maven Wrapper.
+  Clúster PostgreSQL 18.4 creado con initdb solo para F2, escuchando solo en localhost:55432,
+  con TLS verify-full (CA local), mensajes del servidor en C y bases con el proveedor builtin C.UTF-8.
+  V001–V005 y S001 aplicados con el rol de migración. Cuenta rd_prueba creada con
+  sql/admin/crear_cuenta_app.sql: miembro de reddonantes_app, sin DELETE, lock_timeout 5 s y 5 conexiones.
+  Bases separadas: reddonantes_prueba para las pruebas y reddonantes_vista para el recorrido.
+  Nada se escribió en Supabase. Sin contraseñas, host remoto ni certificados en esta evidencia.
+
+Resumen JUnit
+  .\mvnw.cmd clean verify (sin variables BD_*)
+    Tests run: 196, Failures: 0, Errors: 0, Skipped: 0 · BUILD SUCCESS
+  .\mvnw.cmd '-Dtest=*Test,*IT' test con BD_URL y BD_PRUEBA_URL hacia reddonantes_prueba
+    Tests run: 247, Failures: 0, Errors: 0, Skipped: 0 · BUILD SUCCESS
+    CompatibilidadTest: 4 · SolicitudServiceTest: 14 · SolicitudesControllerTest: 9
+    SolicitudesT05T06IT: 7 · SolicitudesConcurrenciaIT: 6 · InventarioT04T07IT (F1): 7
+  Línea base antes de F2, sobre el mismo clúster y con el código de develop (2f6b65d):
+    207 ejecutadas, 0 fallos, 0 errores, 0 omitidas.
+
+T05 · SolicitudesT05T06IT
+  - Solicitud O− de 3 glóbulos rojos: PENDIENTE (0/3) → asignar 1 → PARCIAL (1/2) → pedir 3 con saldo 2
+    → rechazo «solo le faltan 2», sin tocar ninguna unidad → asignar 2 → COMPLETA (3/0). Historial
+    por unidad con su fecha de asignación. La propuesta queda vacía al completar.
+  - Rechazos con una unidad válida en la misma selección, sin asignar ninguna: A− y O+ incompatibles,
+    vencida ayer, de plasma, descartada en Inventario, asignada a otra solicitud e ID inexistente.
+    La unidad que vence hoy sí se asigna.
+  - Registro: validaciones, observaciones recortadas, hospital inactivo rechazado (FOR SHARE) y
+    excluido de la lista de hospitales.
+
+T06 y cruce de T07 · SolicitudesT05T06IT
+  - Plaquetas A−: propuesta con solo A− y O− vigentes, ordenada por vencimiento y luego por ID (hoy, +1, +3 y +3).
+    Sin B−, A+, plasma ni vencidas. Se preseleccionan 2.
+  - Plasma B+: propone B− y AB+, no O+ ni A−. La asignación de O+ se rechaza.
+  - Candidatos para glóbulos rojos B−, hospital en el departamento D:
+    D: Beto O−, Carlos B− (justo a los 3 meses), Elsa (18 años).
+    Otro departamento: Ana B−, Dora O− (impedimento que venció ayer).
+    Excluidos: mujer a la que le falta un día para los 4 meses, impedimento hasta hoy, inactivo,
+    17 años, 66 años, A− y B+.
+  - Sin candidatos para una solicitud normal ni para una urgente que el inventario cubre.
+
+S2, S3 y S4 · SolicitudesConcurrenciaIT
+  Dos hilos con SolicitudService o InventarioService, cada uno con su propio EntityManager. Salen a la
+  vez (CountDownLatch) y una tercera sesión retiene la fila. Se suelta cuando pg_stat_activity y
+  pg_blocking_pids muestran a los dos esperando. Después se coteja el estado final con otra conexión.
+  - S2: dos solicitudes y la misma unidad. Una confirma y la otra recibe ConflictoException
+    («ya fue asignada a otra solicitud. No se asignó ninguna unidad»). La unidad tiene una sola
+    solicitud y una sola fecha. La perdedora sigue PENDIENTE 0/1.
+  - S3, la asignación primero: el descarte de F1 lee ASIGNADA y responde «ya está asignada». Sin fecha
+    ni motivo de descarte.
+  - S3, el descarte primero: la asignación de dos unidades revierte («U-… fue descartada. No se asignó
+    ninguna unidad»). La otra unidad sigue DISPONIBLE y la solicitud, PENDIENTE 0/2.
+  - S4: solicitud de 3 con 2 asignadas y dos unidades distintas. Con la solicitud bloqueada, las dos
+    asignaciones esperan en fila. Una completa la solicitud; la otra ve saldo 0, revierte y responde
+    «ya está completa». Quedan exactamente 3 asignadas, saldo 0 y COMPLETA; la unidad perdedora sigue
+    DISPONIBLE.
+  - Barreras de la base, con la revalidación del servicio omitida a propósito en el DAO:
+    23514 por tg_unidad_proteger_destino, 23503 por fk_unidad_solicitud,
+    23514 por ck_unidad_destino_coherente y 23514 por tg_unidad_controlar_saldo. Las cuatro se traducen
+    a ConflictoException con «No se asignó ninguna unidad» y el saldo no cambia.
+  - lock_timeout: con la solicitud bloqueada más de 5 s, la asignación recibe 55P03 a los 5 s y lo
+    informa como «Otro operador está asignando…». La unidad sigue DISPONIBLE.
+
+Registro del servidor
+  log_lock_waits activo. Para que el servidor registrara esperas tan cortas, se repitió
+  SolicitudesConcurrenciaIT (6 de 6 aprobadas) con deadlock_timeout de 10 ms, solo en reddonantes_prueba,
+  y después se restauró. La relación 25180 es banco_sangre.unidad_sanguinea. Una sesión espera
+  la transacción que retiene la fila y la siguiente espera detrás, en la tupla, hasta su turno.
+    17:31:55.178 LOG:  process 22744 still waiting for ShareLock on transaction 1687 after 22.081 ms
+    17:31:55.271 LOG:  process 30948 still waiting for ExclusiveLock on tuple (3,29) of relation 25180 of database 25023 after 25.503 ms
+    17:31:55.275 LOG:  process 22744 acquired ShareLock on transaction 1687 after 118.874 ms
+    17:31:55.275 LOG:  process 30948 acquired ExclusiveLock on tuple (3,29) of relation 25180 of database 25023 after 29.539 ms
+    17:31:55.286 LOG:  process 30948 still waiting for ShareLock on transaction 1688 after 11.150 ms
+    17:31:55.289 LOG:  process 30948 acquired ShareLock on transaction 1688 after 13.596 ms
+    17:31:56.141 ERROR:  La unidad 266 ya tiene destino terminal DESCARTADA.
+    17:31:56.164 ERROR:  insert or update on table "unidad_sanguinea" violates foreign key constraint "fk_unidad_solicitud"
+    17:31:56.173 ERROR:  new row for relation "unidad_sanguinea" violates check constraint "ck_unidad_destino_coherente"
+    17:31:56.270 ERROR:  La solicitud 92 recibiría 2 unidades y solo pidió 1.
+    17:31:57.361 LOG:  process 22744 still waiting for ShareLock on transaction 1718 after 25.165 ms
+    17:32:02.341 ERROR:  canceling statement due to lock timeout
+    17:32:02.949 LOG:  process 22744 still waiting for ShareLock on transaction 1722 after 12.350 ms
+    17:32:02.965 LOG:  process 30948 still waiting for ExclusiveLock on tuple (3,48) of relation 25180 of database 25023 after 16.457 ms
+    17:32:02.984 LOG:  process 22744 acquired ShareLock on transaction 1722 after 47.388 ms
+    17:32:02.984 LOG:  process 30948 acquired ExclusiveLock on tuple (3,48) of relation 25180 of database 25023 after 35.848 ms
+
+Recorrido de la vista (ventana real de RedDonantesApplication, base reddonantes_vista)
+  Programa auxiliar fuera del repositorio. Clics con fire() y teclas con KeyEvent de JavaFX, sin robot
+  del sistema. Capturas del área interna de la ventana: 1186×663 para 1200×700 y 1010×603 para 1024×640.
+  A S001 se agregaron cuatro donantes ficticios con la cuenta rd_prueba, porque todos los O− de la
+  semilla donaron entre octubre y noviembre y hoy ninguno es apto.
+  captura F2-solicitudes-individual.png 1000x700
+  0 individual: [SOL-003 Urgente Parcial saldo 2, SOL-002 Urgente Pendiente saldo 1, SOL-004 Normal Pendiente saldo 2, SOL-001 Normal Pendiente saldo 1]
+  1 ventana 1200.0x700.0 minimo 1024.0x640.0 titulo «RedDonantes · Solicitudes»
+  1 lista: [SOL-003 Urgente Parcial saldo 2, SOL-002 Urgente Pendiente saldo 1, SOL-004 Normal Pendiente saldo 2, SOL-001 Normal Pendiente saldo 1]
+  1 detalle SOL-003: SOL-003 · Urgente / Glóbulos rojos O− · 3 solicitadas el 30/11/2026 / Faltan 2 / asignadas [U-020 · O− · asignada 01/12/2026 16:29 · vence 28/12/2026] / propuestas [U-001] elegidas [U-001] / botón «Confirmar 1 unidad» / candidatos: Falta 1 unidad que el inventario elegible no cubre. Pulse «Ver candidatos».
+  captura F2-solicitudes-1200.png 1186x663
+  2 candidatos: [Candidata Uno Demostración O− Managua (hospital), Candidato Dos Demostración O− León]
+  captura F2-solicitudes-candidatos.png 1186x663
+  3 Enter en propuestas: asignadas antes 1, después 1
+  3 resultado: «SOL-003: 1 unidad asignada. Falta 1.» asignadas en BD 2
+  3 detalle: SOL-003 · Urgente / Glóbulos rojos O− · 3 solicitadas el 30/11/2026 / Falta 1 / asignadas [U-020 · O− · asignada 01/12/2026 16:29 · vence 28/12/2026; U-001 · O− · asignada 01/12/2026 17:29 · vence 03/12/2026] / propuestas [] elegidas [] / botón «Confirmar» / candidatos: Falta 1 unidad que el inventario elegible no cubre. Pulse «Ver candidatos».
+  captura F2-solicitudes-asignacion.png 1186x663
+  4 validación: Elija el hospital. | Elija el componente. | Elija el grupo del receptor. | Escriba una cantidad entera mayor que cero. · foco cmbHospital
+  captura F2-solicitudes-validacion-1024.png 1010x603
+  4 registro: «SOL-005 registrada.» SOL-005 · Normal / Plasma A+ · 3 solicitadas el 01/12/2026 / Faltan 3 / asignadas [Ninguna todavía.] / propuestas [U-022, U-016, U-007, U-014] elegidas [U-022, U-016, U-007] / botón «Confirmar 3 unidades» / candidatos: Los candidatos se consultan solo para solicitudes urgentes.
+  captura F2-solicitudes-1024.png 1010x603
+  5 parcial: «SOL-005: 1 unidad asignada. Faltan 2.» SOL-005 · Normal / Plasma A+ · 3 solicitadas el 01/12/2026 / Faltan 2 / asignadas [U-022 · A+ · asignada 01/12/2026 17:29 · vence 15/05/2027] / propuestas [U-016, U-007, U-014] elegidas [U-016, U-007] / botón «Confirmar 2 unidades» / candidatos: Los candidatos se consultan solo para solicitudes urgentes. · BD asignadas 1, saldo 2, PARCIAL
+  captura F2-solicitudes-parcial.png 1010x603
+  5 completa: «SOL-005: 2 unidades asignadas. Solicitud completa.» SOL-005 · Normal / Plasma A+ · 3 solicitadas el 01/12/2026 / Completa / asignadas [U-022 · A+ · asignada 01/12/2026 17:29 · vence 15/05/2027; U-007 · A− · asignada 01/12/2026 17:29 · vence 21/11/2027; U-016 · AB− · asignada 01/12/2026 17:29 · vence 11/11/2027] / propuestas [] elegidas [] / botón «Confirmar» / candidatos: La solicitud está completa. · BD asignadas 3, saldo 0, COMPLETA
+  captura F2-solicitudes-completa.png 1010x603
+  6 antes: SOL-002 · Urgente / Glóbulos rojos AB− · 1 solicitada el 01/12/2026 / Falta 1 / asignadas [Ninguna todavía.] / propuestas [U-006, U-011] elegidas [U-006] / botón «Confirmar 1 unidad» / candidatos: El inventario elegible cubre el saldo; no hace falta consultar candidatos.
+  6 conflicto: «U-006 fue descartada. No se asignó ninguna unidad. Revise las unidades propuestas y confirme de nuevo.»
+  6 después: SOL-002 · Urgente / Glóbulos rojos AB− · 1 solicitada el 01/12/2026 / Falta 1 / asignadas [Ninguna todavía.] / propuestas [U-011] elegidas [U-011] / botón «Confirmar 1 unidad» / candidatos: El inventario elegible cubre el saldo; no hace falta consultar candidatos. · BD asignadas 0, saldo 1, PENDIENTE · U-6 DESCARTADA solicitud null motivo «Descarte de otro operador (F2)»
+  captura F2-solicitudes-conflicto.png 1186x663
+  7 Tab: tblSolicitudes → tblPropuestas → btnConfirmar → tblCandidatos → btnInicio → btnDonantes → btnDonaciones → btnInventario → btnSolicitudes → btnCampanias → btnHospitales → btnNuevaSolicitud
+  8 propuesta antes de la caída: SOL-002 · Urgente / Glóbulos rojos AB− · 1 solicitada el 01/12/2026 / Falta 1 / asignadas [Ninguna todavía.] / propuestas [U-011] elegidas [U-011] / botón «Confirmar 1 unidad» / candidatos: El inventario elegible cubre el saldo; no hace falta consultar candidatos.
+  base detenida con pg_ctl stop -m fast (salida 0)
+  8 sin conexión: «No se pudo confirmar la asignación a SOL-002. Pulse «Reintentar» para comprobar si quedó registrada antes de volver a confirmar.» filas 0 · Confirmar deshabilitado true
+  captura F2-solicitudes-sin-conexion.png 1186x663
+  base iniciada de nuevo
+  8 reintento: SOL-002 · Urgente / Glóbulos rojos AB− · 1 solicitada el 01/12/2026 / Falta 1 / asignadas [Ninguna todavía.] / propuestas [U-011] elegidas [U-011] / botón «Confirmar 1 unidad» / candidatos: El inventario elegible cubre el saldo; no hace falta consultar candidatos. · BD asignadas 0, saldo 1, PENDIENTE
+  captura F2-solicitudes-reintento.png 1186x663
+  FIN: recorrido completo
+
+Launcher
+  java --module-path (target/classes y dependencias) -m ni.edu.uam.reddonantes/…Launcher con
+  reddonantes_vista: la ventana abrió y siguió 20 s sin excepciones en la salida. La navegación a
+  Solicitudes con datos reales se hizo con RedDonantesApplication, la clase que Launcher lanza, en el
+  recorrido anterior.
+
+No verificado
+  - Abrir y guardar solicitudes-view.fxml en el Scene Builder de IntelliJ (requiere la interfaz gráfica
+    del IDE). Se comprobó que el XML está bien formado y que FXMLLoader lo carga con el controlador real.
+  - Dos instancias de Launcher confirmando a la vez (nivel 2 del plan). El conflicto de la vista se
+    provocó con un descarte de otra transacción en el mismo proceso.
+  - Lectura contra Supabase: F2 no escribió allí.

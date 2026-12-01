@@ -46,7 +46,7 @@ public class UnidadSanguinea {
     @Column(name = "destino", nullable = false, length = 10)
     private DestinoUnidad destino = DestinoUnidad.DISPONIBLE;
 
-    // La entidad Solicitud llega en F2; por ahora el identificador basta para validar el esquema.
+    // Solo el identificador: la base exige con fk_unidad_solicitud que la solicitud sea del mismo componente.
     @Column(name = "solicitud_id")
     private Long solicitudId;
 

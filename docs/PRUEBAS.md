@@ -795,3 +795,48 @@ La asignación usada en S3 fue SQL desde otra sesión con la cuenta de aplicaci�
 - **T04, T07 y S3** La suite confirmó filtros y conteos, descarte solo de disponibles, fecha y motivo persistidos y rechazo ante un cambio de destino. Confirmó los límites de caducidad (ayer, hoy, +1, +7 y +8), «Vence hoy» y el orden por vencimiento e ID sin cambiar el destino de las unidades vencidas. Las carreras de PostgreSQL confirmaron una sola transición, con conflicto para el descarte que pierde y sin consumo de saldo para la asignación rechazada.
 - **Recorrido con `Launcher` y JavaFX Robot** Con un descarte real de U-001 en espera por un bloqueo de fila, se cortó su sesión de PostgreSQL. La tabla quedó vacía, el motivo visible y la acción bloqueada. «Reintentar» leyó U-001 todavía disponible y conservó el motivo. El descarte se aplicó únicamente al pulsar de nuevo el botón. Una conexión independiente confirmó destino, fecha y motivo. En U-002 se apagó PostgreSQL antes de volver a Inventario. La recarga fallida conservó el motivo, el reinicio y reintento lo recuperaron y elegir U-003 limpió el campo. El escenario de confirmación sin respuesta al cliente se verificó con el servicio falso.
 - **Capturas del recorrido** [Borrador y acción bloqueada tras el corte](evidencias/F1-borrador-desconexion.png) y [borrador recuperado al confirmar la disponibilidad](evidencias/F1-borrador-recuperado.png).
+
+## F2 · T05, T06, S2, S3 y S4 · Solicitudes hospitalarias
+
+- **Fecha** 2026-12-01 (UTC−6). Autor: Víctor Alcocer. Rama `feature/solicitudes`.
+- **Entorno** Windows 11, Eclipse Temurin 21.0.10, JavaFX 21.0.6 y Maven Wrapper, más un clúster PostgreSQL 18.4 creado con initdb solo para F2. El clúster escucha solo en `localhost:55432`, usa TLS `verify-full` con una CA local, mensajes en `C` y bases `C.UTF-8`. Tiene V001–V005 y S001, y la cuenta `rd_prueba` creada con `sql/admin/crear_cuenta_app.sql`: pertenece a `reddonantes_app`, no tiene DELETE y usa `lock_timeout` de 5 s. Las pruebas y el recorrido usaron bases separadas (`reddonantes_prueba` y `reddonantes_vista`). No se escribió en Supabase.
+- **Guardas** Las pruebas de PostgreSQL de F2 usan `BaseDesechable`: se omiten si `BD_URL` y `BD_PRUEBA_URL` no apuntan a la misma base local.
+- **Reglas usadas** Aptitud de E (`DonacionService.evaluarAptitud`) y existencias de F1 (`InventarioService.listarElegibles`), sin duplicarlas. La matriz ABO/Rh es provisional y está pendiente de validar con el docente (ver más abajo).
+
+| Comprobación | Aprobadas | Fallidas | Errores | Omitidas |
+| --- | ---: | ---: | ---: | ---: |
+| Línea base antes de F2 (`develop` 2f6b65d) en el mismo clúster | 207 | 0 | 0 | 0 |
+| `.\mvnw.cmd clean verify` sin variables de BD | 196 | 0 | 0 | 0 |
+| `.\mvnw.cmd '-Dtest=*Test,*IT' test` en PostgreSQL local | 247 | 0 | 0 | 0 |
+| `CompatibilidadTest` · `SolicitudServiceTest` · `SolicitudesControllerTest` | 4 · 14 · 9 | 0 | 0 | 0 |
+| `SolicitudesT05T06IT` · `SolicitudesConcurrenciaIT` | 7 · 6 | 0 | 0 | 0 |
+
+| Caso | Cómo | Resultado |
+|---|---|---|
+| T05 | Solicitud O− de 3: asignar 1, pedir 3 con saldo 2 y asignar 2 | PENDIENTE 0/3 → PARCIAL 1/2 → rechazo «solo le faltan 2» sin cambios → COMPLETA 3/0. Cada unidad conserva su fecha de asignación en el historial. |
+| T05 | Una unidad válida junto a otra A−, O+, vencida, de plasma, descartada, asignada a otra solicitud o inexistente | Las siete se rechazan con el motivo y «No se asignó ninguna unidad». La válida sigue DISPONIBLE y el saldo no cambia. La que vence hoy sí se asigna. |
+| T05 | Registro con datos inválidos y con un hospital inactivo | Mensaje por campo. El hospital inactivo se rechaza y no aparece en la lista. Las observaciones se guardan recortadas o vacías. |
+| T06 y T07 | Plaquetas A− con unidades A−, O−, B−, A+, de plasma, vencidas, que vencen hoy y empatadas | Solo A− y O− vigentes, por vencimiento y luego por ID. Se preseleccionan las que cubren el saldo. |
+| T06 | Plasma B+ | Propone B− y AB+. Rechaza O+. |
+| T06 | Candidatos para B− con 12 donantes ficticios | Aptos del departamento del hospital primero (O−, B− justo a los 3 meses, 18 años) y después los demás (B−, O− con el impedimento vencido ayer). Excluidos: mujer a la que le falta un día para los 4 meses, impedimento hasta hoy, inactivo, 17 y 66 años, A− y B+. |
+| T06 | Solicitud normal y solicitud urgente que el inventario cubre | No se consultan candidatos y se explica el motivo. |
+| S2 | Dos solicitudes confirman la misma unidad desde dos hilos | Una confirma y la otra recibe «ya fue asignada a otra solicitud» y revierte. La unidad tiene una sola solicitud y una sola fecha. |
+| S3 | Asignación y descarte de F1 sobre la misma unidad, en los dos órdenes | Solo una transición. Si gana la asignación, el descarte responde «ya está asignada». Si gana el descarte, la asignación de dos unidades revierte entera y explica «fue descartada». |
+| S4 | Solicitud de 3 con 2 asignadas y dos unidades distintas a la vez | Esperan en fila en el bloqueo de la solicitud. Quedan exactamente 3 asignadas y saldo 0. La otra operación responde «ya está completa» y su unidad sigue DISPONIBLE. |
+| Barreras | DAO sin la revalidación del servicio | `tg_unidad_proteger_destino`, `fk_unidad_solicitud`, `ck_unidad_destino_coherente` y `tg_unidad_controlar_saldo` se traducen a conflictos comprensibles, sin cambiar el saldo. El `lock_timeout` de 5 s (55P03) se informa como otra operación en curso. |
+| F2-VISTA | FXML individual y ventana real de `RedDonantesApplication` a 1200 × 700 y 1024 × 640, con la base `reddonantes_vista` | Lista, detalle, historial, propuesta preseleccionada, candidatos, asignación 1 + 2, validación, conflicto, caída de PostgreSQL y reintento. Un segundo clic en Confirmar y Enter en la tabla de propuestas no asignan nada. Tab recorre la lista, las propuestas, los botones y los candidatos en orden visual. |
+| F2-LAUNCHER | `Launcher` con `--module-path`, 20 s | Abre sin excepciones. |
+
+Evidencias en el [registro de ejecución](evidencias/F2-T05-T06-S2-S4.txt) y en las capturas de [vista individual](evidencias/F2-solicitudes-individual.png), [1200 × 700](evidencias/F2-solicitudes-1200.png), [candidatos](evidencias/F2-solicitudes-candidatos.png), [asignación](evidencias/F2-solicitudes-asignacion.png), [validación a 1024 × 640](evidencias/F2-solicitudes-validacion-1024.png), [registro a 1024 × 640](evidencias/F2-solicitudes-1024.png), [atención parcial](evidencias/F2-solicitudes-parcial.png), [solicitud completa](evidencias/F2-solicitudes-completa.png), [conflicto](evidencias/F2-solicitudes-conflicto.png), [sin conexión](evidencias/F2-solicitudes-sin-conexion.png) y [reintento](evidencias/F2-solicitudes-reintento.png).
+
+### F2 · Decisiones provisionales y pendientes
+
+- **Matriz ABO/Rh provisional, pendiente de validar con el docente.** No estaba documentada en el proyecto (entrega A, supuesto 7). Víctor aprobó como provisional esta propuesta el 1 de diciembre de 2026. Está definida solo en `Compatibilidad` y `CompatibilidadTest` comprueba las 192 combinaciones.
+  - Glóbulos rojos: O ← O · A ← A, O · B ← B, O · AB ← todos. Un receptor Rh− solo recibe Rh−.
+  - Plaquetas: la misma regla que glóbulos rojos (opción a).
+  - Plasma: O ← todos · A ← A, AB · B ← B, AB · AB ← AB. Sin Rh.
+- **Discrepancia en «Por vencer».** F1 usa 7 días para todos los componentes. La regla aprobada es 2 días para plaquetas, 7 para glóbulos rojos y 30 para plasma. F1 no se modificó y F2 no usa ese umbral.
+- **Elegibilidad.** La unidad es elegible todo el día de su vencimiento, con la fecha civil de `America/Managua`.
+- **Inactividad de candidatos.** Solo se excluye `activo = false`. Falta definir si también cuenta el tiempo sin donar.
+- **Proximidad entre departamentos.** No está definida. Solo se separan los del departamento del hospital y los demás.
+- **Sin verificar.** Abrir y guardar `solicitudes-view.fxml` en el Scene Builder de IntelliJ y la prueba de nivel 2 con dos `Launcher` a la vez. El conflicto de la vista se provocó con una transacción independiente del mismo proceso.
