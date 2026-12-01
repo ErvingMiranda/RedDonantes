@@ -67,7 +67,7 @@ Se consultan solo si la solicitud es urgente, tiene saldo y el inventario elegib
   | Plaquetas | Misma regla que glóbulos rojos (opción a). | Igual que glóbulos rojos. |
   | Plasma | O ← O, A, B, AB · A ← A, AB · B ← B, AB · AB ← AB | No se considera. |
 
-- **Discrepancia en «Por vencer».** F1 usa 7 días para todos los componentes (`InventarioService.DIAS_DE_AVISO`). La regla aprobada es 2 días para plaquetas, 7 para glóbulos rojos y 30 para plasma. F2 no usa ese umbral para proponer ni para asignar, y F1 no se cambió. Queda para quien corrija Inventario.
+- **Umbral de «Por vencer».** El comportamiento vigente y acordado provisionalmente en F1 es de 0 a 7 días para todos los componentes (`InventarioService.DIAS_DE_AVISO`). Se ha considerado un posible umbral diferenciado por componente (2/7/30 días), pero no consta una validación definitiva; **no se considera una regla aprobada**. Si el equipo decide adoptarlo, debe modificarse conjuntamente en Inventario, informes PDF y pruebas. F2 no utiliza el umbral de alerta para proponer ni asignar: solo requiere que la unidad no esté vencida.
 - **Fecha de referencia.** Inventario (F1) calcula los días con `LocalDate.now()` del equipo, y F2 con `America/Managua`. En un equipo con la zona de Nicaragua dan el mismo día.
 - **Inactividad.** No hay una regla documentada. Solo se excluyen los donantes con `activo = false`. Falta definir si también cuenta el tiempo sin donar.
 - **Proximidad entre departamentos.** No está definida y no se calcula. Solo se distingue entre el mismo departamento del hospital y los demás.
