@@ -36,10 +36,12 @@ import ni.edu.uam.reddonantes.ui.FormatoFecha;
 import ni.edu.uam.reddonantes.ui.VarianteEtiqueta;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
@@ -78,6 +80,9 @@ public class DonacionesController {
 
     private final DonacionService donacionService;
     private ConsultaDonante consultaActual;
+    // Cédula de la búsqueda vigente y número de su última consulta: una respuesta con otro número es obsoleta.
+    private String cedulaBuscada;
+    private long ultimaConsulta;
     private Control campoConError;
     private int tareasEnCurso;
     private boolean guardando;
@@ -104,12 +109,15 @@ public class DonacionesController {
         cmbCampania.setValue(SIN_CAMPANIA);
         FormatoFecha.aplicarA(dpFecha);
 
-        // Si la cédula cambia después de buscar, el donante mostrado ya no corresponde.
-        txtCedula.textProperty().addListener((propiedad, antes, ahora) -> mostrarDonante(null));
-        // Si cambia la fecha con un donante cargado, se reevalúa su aptitud para esa fecha.
+        // Si la cédula cambia después de buscar, el donante mostrado o pendiente ya no corresponde.
+        txtCedula.textProperty().addListener((propiedad, antes, ahora) -> {
+            cedulaBuscada = null;
+            invalidarConsulta();
+        });
+        // La aptitud depende de la fecha: al cambiarla se descarta la evaluación anterior y se vuelve a consultar.
         dpFecha.valueProperty().addListener((propiedad, antes, ahora) -> {
-            if (consultaActual != null && ahora != null && !ahora.isAfter(LocalDate.now())) {
-                consultarDonanteEnSegundoPlano(consultaActual.donante().getCedula(), ahora);
+            if (cedulaBuscada != null) {
+                consultarDonanteBuscado();
             }
         });
 
@@ -137,28 +145,52 @@ public class DonacionesController {
     private void buscarDonante() {
         limpiarErrores();
         ocultarAvisos();
-        mostrarDonante(null);
         String cedula = txtCedula.getText().trim();
         if (cedula.isEmpty()) {
+            cedulaBuscada = null;
+            invalidarConsulta();
             marcarError(txtCedula, lblErrorCedula, "Escriba la cédula del donante.");
             return;
         }
-        consultarDonanteEnSegundoPlano(cedula, dpFecha.getValue());
+        cedulaBuscada = cedula;
+        consultarDonanteBuscado();
     }
 
-    private void consultarDonanteEnSegundoPlano(String cedula, LocalDate fecha) {
+    // Consulta al donante buscado para la fecha elegida. Solo la consulta más reciente puede mostrar su
+    // resultado o su error; las anteriores terminan sin tocar la vista.
+    private void consultarDonanteBuscado() {
+        invalidarConsulta();
+        quitarError(dpFecha, lblErrorFecha);
+        LocalDate fecha = dpFecha.getValue();
+        String errorFecha = validarFecha(fecha);
+        if (errorFecha != null) {
+            marcarError(dpFecha, lblErrorFecha, errorFecha);
+            return;
+        }
+        long consulta = ultimaConsulta;
+        String cedula = cedulaBuscada;
         ejecutarEnSegundoPlano(() -> donacionService.consultarPorCedula(cedula, fecha),
-                consulta -> {
-                    ocultarAvisos();
-                    mostrarDonante(consulta);
+                resultado -> {
+                    if (consulta == ultimaConsulta) {
+                        ocultarAvisos();
+                        mostrarDonante(resultado);
+                    }
                 },
                 error -> {
+                    if (consulta != ultimaConsulta) {
+                        return;
+                    }
                     if (error instanceof ValidacionException) {
                         marcarError(txtCedula, lblErrorCedula, error.getMessage());
                     } else {
                         mostrarFallo(error, "");
                     }
                 });
+    }
+
+    private void invalidarConsulta() {
+        ultimaConsulta++;
+        mostrarDonante(null);
     }
 
     @FXML
@@ -169,11 +201,23 @@ public class DonacionesController {
         limpiarErrores();
         ocultarAvisos();
 
-        LocalDate fecha = dpFecha.getValue();
-        if (fecha == null) {
-            marcarError(dpFecha, lblErrorFecha, "Elija la fecha de la donación.");
-        } else if (fecha.isAfter(LocalDate.now())) {
-            marcarError(dpFecha, lblErrorFecha, "La fecha no puede ser posterior a hoy.");
+        // Lo escrito en la fecha sin confirmar (incompleto o distinto) no cambia el valor del DatePicker:
+        // se lee el texto para no registrar con una fecha diferente de la que ve el operador.
+        LocalDate fecha;
+        try {
+            fecha = dpFecha.getConverter().fromString(dpFecha.getEditor().getText());
+        } catch (DateTimeParseException e) {
+            marcarError(dpFecha, lblErrorFecha, "Escriba una fecha válida (dd/mm/aaaa).");
+            return;
+        }
+        if (!Objects.equals(fecha, dpFecha.getValue())) {
+            // Al confirmarla, el cambio de fecha vuelve a evaluar la aptitud antes de permitir el registro.
+            dpFecha.setValue(fecha);
+            return;
+        }
+        String errorFecha = validarFecha(fecha);
+        if (errorFecha != null) {
+            marcarError(dpFecha, lblErrorFecha, errorFecha);
         }
 
         Set<Componente> componentes = leerComponentesSeleccionados();
@@ -187,7 +231,7 @@ public class DonacionesController {
         }
 
         Long donanteId = consultaActual.donante().getId();
-        String cedula = consultaActual.donante().getCedula();
+        String cedula = cedulaBuscada;
         OpcionCampania opcionCampania = cmbCampania.getValue();
         Long campaniaId = opcionCampania == null || opcionCampania.campania() == null
                 ? null : opcionCampania.campania().getId();
@@ -199,8 +243,13 @@ public class DonacionesController {
                 () -> donacionService.registrar(donanteId, campaniaId, fecha, componentes, observaciones),
                 guardada -> {
                     guardando = false;
+                    long consultaAntes = ultimaConsulta;
                     limpiarFormulario();
-                    consultarDonanteEnSegundoPlano(cedula, LocalDate.now());
+                    // Recarga el historial solo si el operador sigue con el mismo donante; si limpiarFormulario
+                    // devolvió la fecha a hoy, el cambio de fecha ya lanzó esa consulta.
+                    if (cedula.equals(cedulaBuscada) && consultaAntes == ultimaConsulta) {
+                        consultarDonanteBuscado();
+                    }
                 },
                 error -> {
                     guardando = false;
@@ -209,7 +258,9 @@ public class DonacionesController {
                         mostrarError(error.getMessage());
                     } else if (error instanceof ConflictoException) {
                         mostrarError(error.getMessage());
-                        consultarDonanteEnSegundoPlano(cedula, dpFecha.getValue());
+                        if (cedula.equals(cedulaBuscada)) {
+                            consultarDonanteBuscado();
+                        }
                     } else {
                         mostrarFallo(error, " El formulario conserva lo escrito: pulse «Reintentar» y vuelva a guardar.");
                     }
@@ -335,6 +386,24 @@ public class DonacionesController {
             campoConError = campo;
             campo.requestFocus();
         }
+    }
+
+    private void quitarError(Control campo, Label mensaje) {
+        campo.getStyleClass().remove("campo-error");
+        mostrarNodo(mensaje, false);
+        if (campoConError == campo) {
+            campoConError = null;
+        }
+    }
+
+    private static String validarFecha(LocalDate fecha) {
+        if (fecha == null) {
+            return "Elija la fecha de la donación.";
+        }
+        if (fecha.isAfter(LocalDate.now())) {
+            return "La fecha no puede ser posterior a hoy.";
+        }
+        return null;
     }
 
     private void limpiarErrores() {
