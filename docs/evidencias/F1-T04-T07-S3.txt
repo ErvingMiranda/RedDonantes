@@ -1,0 +1,61 @@
+RedDonantes · F1 · T04, T07 y S3 · 2026-12-01 (UTC−6)
+
+Entorno
+  Windows 11, Microsoft OpenJDK 21.0.13.1, JavaFX 21.0.6, Maven Wrapper 3.8.5.
+  Clúster PostgreSQL 18.3 iniciado con initdb para estas pruebas.
+  Esquema V001–V005 y S001, cuenta con reddonantes_app, TLS verify-full.
+  Suite local en base C.UTF-8, mensajes del servidor en inglés.
+  Aplicación y pruebas conectadas solo al clúster aislado en este equipo.
+
+Resumen JUnit y psql
+  .\mvnw.cmd clean verify
+    Tests run: 166, Failures: 0, Errors: 0, Skipped: 0
+    BUILD SUCCESS
+  .\mvnw.cmd '-Dtest=*Test,*IT' test
+    InventarioControllerTest: 7 ejecutadas, 0 fallos, 0 errores, 0 omitidas
+    InventarioServiceTest: 3 ejecutadas, 0 fallos, 0 errores, 0 omitidas
+    InventarioT04T07IT: 7 ejecutadas, 0 fallos, 0 errores, 0 omitidas
+    Tests run: 204, Failures: 0, Errors: 0, Skipped: 0
+    BUILD SUCCESS
+  P001 y P002: código de salida 0. Ambos reportaron «Todas las pruebas pasaron»
+  y aplicaron ROLLBACK. Los errores de restricción durante las pruebas son esperados.
+  Una corrida previa con locale C dejó dos fallos de comparación de nombres con
+  tildes en DonanteDAOIT y CampaniasHospitalesIT. En C.UTF-8 se verificó que
+  lower('MARÍA') produce 'maría' y la suite completa pasó.
+
+Concurrencia observada en PostgreSQL
+  La prueba esperó a que pg_blocking_pids(pid) mostrara las consultas bloqueadas
+  en unidad_sanguinea antes de liberar la transacción que controlaba el escenario.
+  - Dos descartes en espera: una confirmación y un ConflictoException. Quedó un
+    solo motivo y destino DESCARTADA.
+  - Asignación ya en transacción cuando F1 intenta descartar: tras el commit, F1
+    leyó ASIGNADA y respondió con un conflicto. Quedaron solicitud y fecha de
+    asignación, con campos de descarte nulos.
+  - F1 con prioridad en el bloqueo: quedó DESCARTADA y la asignación SQL falló con
+    SQLSTATE 23514. Se compararon los saldos antes y después de la carrera.
+  Extractos del registro del servidor de la corrida local del 1 de diciembre:
+    13:44:35.287 process 6984 still waiting for ShareLock on transaction 972
+    13:44:35.287 while locking tuple (0,31) in relation "unidad_sanguinea"
+    13:44:35.287 ... from banco_sangre.unidad_sanguinea ... where ... id=$1 for no key update
+    13:44:36.229 La unidad 31 ya tiene destino terminal DESCARTADA.
+    13:44:36.526 new row for relation "unidad_sanguinea" violates check constraint "ck_unidad_destino_coherente"
+  El caso de rollback verificó en otra conexión el estado intacto, efectuó un
+  descarte válido y comprobó que el trigger también impide reescribir su motivo.
+
+Vista real · 6 capturas PNG
+  Se usaron los FXML y servicios de la aplicación, con JavaFX Robot para emitir
+  clics y teclas del sistema y capturar el área interna de la ventana. Las medidas
+  1200 × 700 y 1024 × 640 corresponden a la ventana completa. Se usó S001 más una unidad
+  ficticia O− de plaquetas que vencía ese día (23 filas, 21 disponibles, 20 elegibles).
+  - FXML individual: carga real y PDF deshabilitado.
+  - Launcher a 1200 × 700: carga desde el menú de Inventario.
+  - Launcher a 1024 × 640: cuatro filtros dejan solo U-023. Enter en la tabla no
+    dispara el descarte. Enter con el foco en el motivo muestra la validación.
+  - Motivo escrito por teclado y envío con Enter. Con el filtro activo desaparece
+    la fila. Al limpiar y filtrar por Descartada reaparece con el motivo guardado.
+  - PostgreSQL confirmó U-023 DESCARTADA, fecha informada, motivo «bolsa rota» y
+    solicitud_id nulo.
+  - Al detener el clúster apareció el aviso (SQLSTATE 08006) y quedó la tabla sin
+    filas. Tras reiniciarlo, «Reintentar» recuperó las dos filas del filtro vigente.
+
+Pendiente: repetir el cruce S3 cuando exista el servicio de asignación F2.

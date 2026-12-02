@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox prefHeight="700.0" prefWidth="1000.0" spacing="14.0" styleClass="vista" stylesheets="@css/estilos.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="ni.edu.uam.reddonantes.controller.HospitalesController">
+   <children>
+      <HBox alignment="CENTER_LEFT" spacing="12.0">
+         <children>
+            <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+               <children>
+                  <Label styleClass="titulo" text="Hospitales" />
+                  <Label styleClass="subtitulo" text="Hospitales que solicitan unidades" />
+               </children>
+            </VBox>
+            <ProgressIndicator fx:id="pgrCarga" managed="false" prefHeight="24.0" prefWidth="24.0" visible="false" />
+            <Button fx:id="btnNuevo" mnemonicParsing="false" onAction="#nuevoHospital" styleClass="boton-primario" text="+ Nuevo hospital" />
+         </children>
+      </HBox>
+      <HBox fx:id="boxDesconexion" alignment="CENTER_LEFT" managed="false" spacing="12.0" styleClass="aviso" visible="false">
+         <children>
+            <Label fx:id="lblDesconexion" maxWidth="1.7976931348623157E308" text="No hay conexión con la base de datos. Los datos pueden estar desactualizados." wrapText="true" HBox.hgrow="ALWAYS" />
+            <Button fx:id="btnReintentar" minWidth="-Infinity" mnemonicParsing="false" onAction="#reintentar" styleClass="boton-secundario" text="Reintentar" />
+         </children>
+         <padding>
+            <Insets bottom="8.0" left="12.0" right="8.0" top="8.0" />
+         </padding>
+      </HBox>
+      <Label fx:id="lblError" managed="false" maxWidth="1.7976931348623157E308" styleClass="aviso-error" text="No se pudieron cargar los hospitales." visible="false" wrapText="true">
+         <padding>
+            <Insets bottom="8.0" left="12.0" right="12.0" top="8.0" />
+         </padding>
+      </Label>
+      <HBox spacing="12.0" VBox.vgrow="ALWAYS">
+         <children>
+            <TableView fx:id="tblHospitales" prefHeight="200.0" HBox.hgrow="ALWAYS">
+               <columns>
+                  <TableColumn fx:id="colNombre" prefWidth="180.0" text="Nombre" />
+                  <TableColumn fx:id="colDepartamento" prefWidth="100.0" text="Departamento" />
+                  <TableColumn fx:id="colTelefono" prefWidth="80.0" text="Teléfono" />
+                  <TableColumn fx:id="colEstado" prefWidth="70.0" text="Estado" />
+               </columns>
+               <placeholder>
+                  <Label text="No hay hospitales para mostrar." />
+               </placeholder>
+            </TableView>
+            <VBox fx:id="boxFicha" maxHeight="-Infinity" prefWidth="300.0" spacing="10.0" styleClass="tarjeta">
+               <children>
+                  <Label fx:id="lblTituloFicha" styleClass="titulo-seccion" text="Nuevo hospital" />
+                  <VBox spacing="3.0">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Nombre" />
+                        <TextField fx:id="txtNombre" />
+                        <Label fx:id="lblErrorNombre" managed="false" styleClass="mensaje-error" text="Escriba el nombre del hospital." visible="false" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Departamento" />
+                        <ComboBox fx:id="cmbDepartamento" maxWidth="1.7976931348623157E308" promptText="Elegir departamento" />
+                        <Label fx:id="lblErrorDepartamento" managed="false" styleClass="mensaje-error" text="Elija el departamento." visible="false" wrapText="true" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="3.0">
+                     <children>
+                        <Label styleClass="etiqueta-campo" text="Teléfono" />
+                        <TextField fx:id="txtTelefono" promptText="Opcional" />
+                     </children>
+                  </VBox>
+                  <CheckBox fx:id="chkActivo" mnemonicParsing="false" selected="true" text="Activo: recibe solicitudes nuevas" wrapText="true" />
+                  <HBox alignment="CENTER_LEFT">
+                     <children>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Button fx:id="btnGuardar" defaultButton="true" mnemonicParsing="false" onAction="#guardarHospital" styleClass="boton-primario" text="Guardar" />
+                     </children>
+                     <VBox.margin>
+                        <Insets top="4.0" />
+                     </VBox.margin>
+                  </HBox>
+               </children>
+               <padding>
+                  <Insets bottom="12.0" left="14.0" right="14.0" top="12.0" />
+               </padding>
+            </VBox>
+         </children>
+      </HBox>
+   </children>
+   <padding>
+      <Insets bottom="18.0" left="24.0" right="24.0" top="18.0" />
+   </padding>
+</VBox>

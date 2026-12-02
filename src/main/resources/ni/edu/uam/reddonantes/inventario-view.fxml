@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox prefHeight="700.0" prefWidth="1000.0" spacing="14.0" styleClass="vista" stylesheets="@css/estilos.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="ni.edu.uam.reddonantes.controller.InventarioController">
+   <children>
+      <HBox alignment="CENTER_LEFT" spacing="12.0">
+         <children>
+            <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+               <children>
+                  <Label styleClass="titulo" text="Inventario" />
+                  <Label styleClass="subtitulo" text="Unidades, vencimientos y descartes simulados" />
+               </children>
+            </VBox>
+            <ProgressIndicator fx:id="pgrCarga" managed="false" prefHeight="24.0" prefWidth="24.0" visible="false" />
+            <Button fx:id="btnInformePdf" mnemonicParsing="false" onAction="#generarInformePdf" styleClass="boton-secundario" text="Informe PDF" />
+         </children>
+      </HBox>
+      <HBox fx:id="boxDesconexion" alignment="CENTER_LEFT" managed="false" spacing="12.0" styleClass="aviso" visible="false">
+         <children>
+            <Label fx:id="lblDesconexion" maxWidth="1.7976931348623157E308" text="No se pudo cargar el inventario." wrapText="true" HBox.hgrow="ALWAYS" />
+            <Button fx:id="btnReintentar" mnemonicParsing="false" onAction="#reintentar" styleClass="boton-secundario" text="Reintentar" />
+         </children>
+         <padding>
+            <Insets bottom="8.0" left="12.0" right="8.0" top="8.0" />
+         </padding>
+      </HBox>
+      <Label fx:id="lblError" managed="false" maxWidth="1.7976931348623157E308" styleClass="aviso-error" text="No se pudo cargar el inventario." visible="false" wrapText="true">
+         <padding>
+            <Insets bottom="8.0" left="12.0" right="12.0" top="8.0" />
+         </padding>
+      </Label>
+      <Label fx:id="lblResultado" managed="false" styleClass="etiqueta, etiqueta-ok" visible="false" />
+      <HBox alignment="BOTTOM_LEFT" spacing="10.0" styleClass="tarjeta">
+         <children>
+            <VBox spacing="3.0">
+               <children>
+                  <Label styleClass="etiqueta-campo" text="Componente" />
+                  <ComboBox fx:id="cmbFiltroComponente" onAction="#aplicarFiltros" prefWidth="150.0" />
+               </children>
+            </VBox>
+            <VBox spacing="3.0">
+               <children>
+                  <Label styleClass="etiqueta-campo" text="Grupo ABO/Rh" />
+                  <ComboBox fx:id="cmbFiltroGrupo" onAction="#aplicarFiltros" prefWidth="110.0" />
+               </children>
+            </VBox>
+            <VBox spacing="3.0">
+               <children>
+                  <Label styleClass="etiqueta-campo" text="Destino" />
+                  <ComboBox fx:id="cmbFiltroDestino" onAction="#aplicarFiltros" prefWidth="130.0" />
+               </children>
+            </VBox>
+            <VBox spacing="3.0">
+               <children>
+                  <Label styleClass="etiqueta-campo" text="Caducidad" />
+                  <ComboBox fx:id="cmbFiltroCaducidad" onAction="#aplicarFiltros" prefWidth="130.0" />
+               </children>
+            </VBox>
+            <Button fx:id="btnLimpiarFiltros" mnemonicParsing="false" onAction="#limpiarFiltros" styleClass="boton-secundario" text="Limpiar filtros" />
+         </children>
+         <padding>
+            <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+         </padding>
+      </HBox>
+      <TableView fx:id="tblUnidades" prefHeight="200.0" VBox.vgrow="ALWAYS">
+         <columns>
+            <TableColumn fx:id="colUnidad" prefWidth="80.0" text="Unidad" />
+            <TableColumn fx:id="colComponente" prefWidth="140.0" text="Componente" />
+            <TableColumn fx:id="colGrupo" prefWidth="70.0" text="Grupo" />
+            <TableColumn fx:id="colVencimiento" prefWidth="110.0" text="Vencimiento" />
+            <TableColumn fx:id="colDias" prefWidth="110.0" sortable="false" text="Días restantes" />
+            <TableColumn fx:id="colDestino" prefWidth="110.0" text="Destino" />
+         </columns>
+         <placeholder>
+            <Label fx:id="lblSinUnidades" text="No hay unidades para mostrar." />
+         </placeholder>
+      </TableView>
+      <Label fx:id="lblExistencias" managed="false" styleClass="texto-secundario" visible="false" />
+      <VBox fx:id="boxDescarte" spacing="8.0" styleClass="tarjeta">
+         <children>
+            <HBox alignment="BASELINE_LEFT" spacing="10.0">
+               <children>
+                  <Label styleClass="titulo-seccion" text="Descartar unidad" />
+                  <Label fx:id="lblUnidadSeleccionada" maxWidth="1.7976931348623157E308" styleClass="texto-secundario" text="Seleccione una unidad disponible en la tabla." wrapText="true" HBox.hgrow="ALWAYS" />
+               </children>
+            </HBox>
+            <VBox spacing="3.0">
+               <children>
+                  <Label fx:id="lblMotivo" styleClass="etiqueta-campo" text="Motivo del descarte" />
+                  <HBox spacing="8.0">
+                     <children>
+                        <TextField fx:id="txtMotivo" promptText="Obligatorio" HBox.hgrow="ALWAYS" />
+                        <Button fx:id="btnDescartar" disable="true" mnemonicParsing="false" onAction="#descartarUnidad" styleClass="boton-primario" text="Descartar unidad" />
+                     </children>
+                  </HBox>
+                  <Label fx:id="lblErrorMotivo" managed="false" styleClass="mensaje-error" text="Escriba el motivo del descarte." visible="false" wrapText="true" />
+               </children>
+            </VBox>
+         </children>
+         <padding>
+            <Insets bottom="12.0" left="14.0" right="14.0" top="12.0" />
+         </padding>
+      </VBox>
+   </children>
+   <padding>
+      <Insets bottom="18.0" left="24.0" right="24.0" top="18.0" />
+   </padding>
+</VBox>

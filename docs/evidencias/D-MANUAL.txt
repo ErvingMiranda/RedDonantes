@@ -1,0 +1,53 @@
+RedDonantes · Entrega D · Recorrido de Campañas desde Launcher con entrada nativa
+Fecha: 2026-11-30 (UTC-6). Autor: Erving Miranda. Windows 11 con escalado de pantalla fraccionario, Java 21.0.13.1 (Microsoft), JavaFX 21.0.6.
+Cómo: programa temporal fuera del repositorio que llama a Launcher.main() con BD_URL apuntando a la base desechable
+reddonantes-d-prueba (recreada con S001 antes de la ejecución 1) y maneja la ventana con javafx.scene.robot.Robot: clics,
+Tab y Ctrl+A/Ctrl+V para escribir (los signos que dependen de la distribución del teclado se pegan). Capturas con Scene.snapshot.
+Ejecución 1: consultas reales a geocoding-api.open-meteo.com y date.nager.at (depende de Internet).
+Ejecución 2: la misma aplicación con -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=9 (proxy cerrado): las APIs fallan y la base sigue disponible.
+Este archivo no contiene credenciales.
+
+== Ejecución 1
+Ventana: RedDonantes · Inicio, escena 1200.0x700.0
+== Campañas con Open-Meteo y Nager.Date reales
+  OK    N0 · Campañas carga la lista y el catálogo → 3 campañas, 17 departamentos
+  OK    E1 · Una campaña existente sin coordenadas se muestra completa y con los campos de lugar bloqueados → lugar «Centro comunal, Matagalpa», departamento Matagalpa
+        aviso de feriados de esa campaña: «⚠ El 08/12/2026 es feriado: Día de la Purísima Concepción.»
+  OK    E2 · Abrir una campaña de S001 del 06 al 13/12/2026 revisa sus feriados → «⚠ El 08/12/2026 es feriado: Día de la Purísima Concepción.»
+  OK    L1 · Buscar sin texto no consulta y lo explica → «Escriba un municipio o un departamento para buscar.»
+  OK    L2 · «León» muestra resultados sin elegir ninguno; la ventana responde durante la consulta → 3 resultados: [León · León, La Leonesa · San Ramón, Matagalpa, Pista Aérea Fanor Urroz · León]; indicador visible al consultar: sí; respuesta del hilo de JavaFX durante la consulta: 0 ms
+  OK    L3 · Elegir «León» llena lugar y departamento (desde «Departamento de León») → lugar «León», departamento León
+  OK    L4 · «Bluefields» corresponde a la región Costa Caribe Sur → lugar «Bluefields», departamento Costa Caribe Sur
+  OK    L5 · Sin coincidencias se avisa y la ficha conserva la localidad elegida → «No se encontraron localidades con ese nombre.»
+        captura D-campanias-sin-resultados.png (1200x700)
+  OK    L6 · Un nombre con tildes y espacios se encuentra y se asigna a Boaco → lugar «San José de los Remates», departamento Boaco
+  OK    F1 · Un feriado dentro del intervalo se avisa con fecha y nombre local → «⚠ El 08/12/2026 es feriado: Día de la Purísima Concepción.»
+        captura D-campanias-1200.png (1200x700)
+  OK    F2 · Sin feriados en el intervalo se retira el aviso → sin aviso
+  OK    F3 · Un intervalo que cruza de año avisa de los feriados de los dos (sin «Fin de Año», Observance) → «⚠ Hay 2 feriados en las fechas elegidas: 25/12/2026, Navidad; 01/01/2027, Año Nuevo.»
+        captura D-campanias-feriados-dos-anios.png (1200x700)
+  OK    F4 · Una campaña de un solo día que cae en feriado → «⚠ El 25/12/2026 es feriado: Navidad.»
+  OK    F5 · Un intervalo de más de 3 años no consulta y lo explica → «No se revisaron los feriados: el intervalo abarca más de 3 años. Revise las fechas.»
+  OK    G1 · Con un feriado avisado, la campaña se guarda igual → 4 campañas; ficha «Editar campaña»
+        captura D-campanias-guardada.png (1200x700)
+  OK    G2 · Al volver a abrirla, muestra la localidad elegida con los campos bloqueados → lugar «León», departamento León
+  OK    T1 · A 1024 × 640 caben la búsqueda, los resultados y el aviso de feriado → escena 1009.3333129882812x602.6666870117188
+        captura D-campanias-1024.png (1010x603)
+TODO OK (17 casos)
+
+== Ejecución 2
+Ventana: RedDonantes · Inicio, escena 1200.0x700.0
+== Campañas sin acceso a las APIs (proxy HTTPS cerrado); la base sigue disponible
+  OK    O1 · Una búsqueda fallida avisa y pasa a la edición manual → «No se pudo completar la consulta al servicio de localidades. Revise la conexión a Internet. Escriba el lugar y el departamento a mano.»
+  OK    O2 · Sin el servicio, el aviso dice que no se pudieron verificar los feriados (no que no haya) → «No fue posible verificar los feriados. No se pudo completar la consulta al servicio de feriados. Revise la conexión a Internet.»
+        captura D-campanias-sin-internet.png (1200x700)
+  OK    O3 · La campaña escrita a mano se guarda sin el servicio → 5 campañas
+TODO OK (3 casos)
+
+== Comprobación en PostgreSQL después de las dos ejecuciones (campañas nuevas)
+ id |         nombre         |          lugar           | departamento | fecha_inicio | fecha_fin  |  latitud  |  longitud  
+----+------------------------+--------------------------+--------------+--------------+------------+-----------+------------
+  4 | Jornada D en León      | León                     | León         | 2026-12-08   | 2026-12-08 | 12.435270 | -86.878620
+  5 | Jornada D sin Internet | Parque central de Masaya | Masaya       | 2026-12-07   | 2026-12-09 |           |           
+(2 rows)
+

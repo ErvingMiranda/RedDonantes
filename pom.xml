@@ -13,7 +13,22 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>21</maven.compiler.release>
         <junit.version>5.12.1</junit.version>
+        <jasperreports.version>7.0.8</jasperreports.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- JasperReports 7.0.8 trae Jackson 2.18 (también lee el JRXML con jackson-dataformat-xml); el BOM
+                 deja todos los módulos de Jackson en la misma versión que usa la entrega D. -->
+            <dependency>
+                <groupId>com.fasterxml.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>2.22.4</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>
@@ -25,6 +40,42 @@
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-fxml</artifactId>
             <version>21.0.6</version>
+        </dependency>
+
+        <!-- 6.6.x es la última rama de Hibernate sobre Jakarta Persistence 3.1; la 7.x ya usa 3.2. -->
+        <dependency>
+            <groupId>org.hibernate.orm</groupId>
+            <artifactId>hibernate-core</artifactId>
+            <version>6.6.59.Final</version>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>42.7.15</version>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- Entrega D: lectura de las respuestas JSON de Open-Meteo y Nager.Date (solo el modelo de árbol). -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <version>2.22.4</version>
+        </dependency>
+        <!-- Entrega G: tres informes PDF. La línea 7.0 coincide con Jaspersoft Studio 7.0.x, que edita los JRXML.
+             jasperreports-pdf exporta a PDF y jasperreports-fonts incrusta DejaVu para las tildes y el signo «−» de Rh. -->
+        <dependency>
+            <groupId>net.sf.jasperreports</groupId>
+            <artifactId>jasperreports</artifactId>
+            <version>${jasperreports.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.sf.jasperreports</groupId>
+            <artifactId>jasperreports-pdf</artifactId>
+            <version>${jasperreports.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.sf.jasperreports</groupId>
+            <artifactId>jasperreports-fonts</artifactId>
+            <version>${jasperreports.version}</version>
         </dependency>
 
         <dependency>
@@ -47,6 +98,11 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.6.1</version>
             </plugin>
             <plugin>
                 <groupId>org.openjfx</groupId>

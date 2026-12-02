@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox prefHeight="700.0" prefWidth="1000.0" spacing="14.0" styleClass="vista" stylesheets="@css/estilos.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="ni.edu.uam.reddonantes.controller.SolicitudesController">
+   <children>
+      <HBox alignment="CENTER_LEFT" spacing="12.0">
+         <children>
+            <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+               <children>
+                  <Label styleClass="titulo" text="Solicitudes hospitalarias" />
+                  <Label styleClass="subtitulo" text="Revisión y asignación simuladas" />
+               </children>
+            </VBox>
+            <ProgressIndicator fx:id="pgrCarga" managed="false" prefHeight="24.0" prefWidth="24.0" visible="false" />
+            <Button fx:id="btnNuevaSolicitud" mnemonicParsing="false" onAction="#nuevaSolicitud" styleClass="boton-primario" text="+ Nueva solicitud" />
+         </children>
+      </HBox>
+      <HBox fx:id="boxDesconexion" alignment="CENTER_LEFT" managed="false" spacing="12.0" styleClass="aviso" visible="false">
+         <children>
+            <Label fx:id="lblDesconexion" maxWidth="1.7976931348623157E308" text="No hay conexión con la base de datos. Los datos pueden estar desactualizados." wrapText="true" HBox.hgrow="ALWAYS" />
+            <Button fx:id="btnReintentar" mnemonicParsing="false" onAction="#reintentar" styleClass="boton-secundario" text="Reintentar" />
+         </children>
+         <padding>
+            <Insets bottom="8.0" left="12.0" right="8.0" top="8.0" />
+         </padding>
+      </HBox>
+      <Label fx:id="lblError" managed="false" maxWidth="1.7976931348623157E308" styleClass="aviso-error" text="No se pudieron cargar las solicitudes." visible="false" wrapText="true">
+         <padding>
+            <Insets bottom="8.0" left="12.0" right="12.0" top="8.0" />
+         </padding>
+      </Label>
+      <Label fx:id="lblResultado" managed="false" styleClass="etiqueta, etiqueta-ok" visible="false" />
+      <TableView fx:id="tblSolicitudes" minHeight="110.0" prefHeight="150.0">
+         <columns>
+            <TableColumn fx:id="colCodigo" prefWidth="80.0" text="Solicitud" />
+            <TableColumn fx:id="colFecha" prefWidth="85.0" text="Fecha" />
+            <TableColumn fx:id="colHospital" prefWidth="190.0" text="Hospital" />
+            <TableColumn fx:id="colComponente" prefWidth="120.0" text="Componente" />
+            <TableColumn fx:id="colGrupo" prefWidth="60.0" text="Grupo" />
+            <TableColumn fx:id="colCantidad" prefWidth="75.0" text="Cantidad" />
+            <TableColumn fx:id="colPrioridad" prefWidth="90.0" text="Prioridad" />
+            <TableColumn fx:id="colSaldo" prefWidth="60.0" text="Saldo" />
+            <TableColumn fx:id="colEstado" prefWidth="95.0" text="Estado" />
+         </columns>
+         <placeholder>
+            <Label fx:id="lblSinSolicitudes" text="No hay solicitudes para mostrar." />
+         </placeholder>
+      </TableView>
+      <ScrollPane fitToHeight="true" fitToWidth="true" focusTraversable="false" hbarPolicy="NEVER" styleClass="panel-desplazable" VBox.vgrow="ALWAYS">
+         <content>
+            <VBox spacing="14.0">
+               <children>
+                  <VBox fx:id="boxDetalle" spacing="12.0" VBox.vgrow="ALWAYS">
+                     <children>
+                        <GridPane hgap="12.0">
+                           <columnConstraints>
+                              <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="53.5" />
+                              <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="46.5" />
+                           </columnConstraints>
+                           <rowConstraints>
+                              <RowConstraints vgrow="SOMETIMES" />
+                           </rowConstraints>
+                           <children>
+                              <VBox spacing="8.0" styleClass="tarjeta">
+                                 <children>
+                                    <Label fx:id="lblTituloDetalle" styleClass="titulo-seccion" text="SOL-000 · Prioridad" />
+                                    <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="elemento-lista">
+                                       <children>
+                                          <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                                             <children>
+                                                <Label fx:id="lblHospitalDetalle" text="Hospital" />
+                                                <Label fx:id="lblPedidoDetalle" styleClass="texto-secundario" text="Componente y grupo · cantidad" />
+                                             </children>
+                                          </VBox>
+                                          <Label fx:id="lblSaldoDetalle" styleClass="etiqueta, etiqueta-aviso" text="Faltan 0" />
+                                       </children>
+                                       <padding>
+                                          <Insets bottom="6.0" left="8.0" right="8.0" top="6.0" />
+                                       </padding>
+                                    </HBox>
+                                    <Label fx:id="lblObservacionesDetalle" managed="false" styleClass="texto-secundario" text="Observaciones de la solicitud." visible="false" wrapText="true" />
+                                    <Label styleClass="texto-secundario" text="Revisar fecha y estado antes de confirmar." wrapText="true" />
+                                    <VBox spacing="3.0">
+                                       <children>
+                                          <Label styleClass="etiqueta-campo" text="Unidades asignadas" />
+                                          <Label fx:id="lblUnidadesAsignadas" minHeight="-Infinity" text="Ninguna todavía." wrapText="true" />
+                                       </children>
+                                    </VBox>
+                                 </children>
+                                 <padding>
+                                    <Insets bottom="12.0" left="14.0" right="14.0" top="12.0" />
+                                 </padding>
+                              </VBox>
+                              <VBox spacing="8.0" styleClass="tarjeta" GridPane.columnIndex="1">
+                                 <children>
+                                    <Label styleClass="titulo-seccion" text="Unidades propuestas" />
+                                    <Label fx:id="lblAyudaPropuestas" minHeight="-Infinity" styleClass="texto-secundario" text="Se preseleccionan las que vencen antes y cubren el saldo. Mostrarlas no las reserva." wrapText="true" />
+                                    <TableView fx:id="tblPropuestas" prefHeight="80.0" styleClass="tabla-en-tarjeta" VBox.vgrow="ALWAYS">
+                                       <columns>
+                                          <TableColumn fx:id="colPropuestaUnidad" prefWidth="80.0" text="Unidad" />
+                                          <TableColumn fx:id="colPropuestaGrupo" prefWidth="70.0" text="Grupo" />
+                                          <TableColumn fx:id="colPropuestaVence" prefWidth="100.0" text="Vence" />
+                                       </columns>
+                                       <placeholder>
+                                          <Label fx:id="lblSinPropuestas" text="No hay unidades propuestas." />
+                                       </placeholder>
+                                    </TableView>
+                                    <HBox alignment="CENTER_RIGHT" spacing="8.0">
+                                       <children>
+                                          <Button fx:id="btnVerCandidatos" mnemonicParsing="false" onAction="#verCandidatos" styleClass="boton-secundario" text="Ver candidatos" />
+                                          <Button fx:id="btnConfirmar" mnemonicParsing="false" onAction="#confirmarUnidades" styleClass="boton-primario" text="Confirmar" />
+                                       </children>
+                                    </HBox>
+                                 </children>
+                                 <padding>
+                                    <Insets bottom="12.0" left="14.0" right="14.0" top="12.0" />
+                                 </padding>
+                              </VBox>
+                           </children>
+                        </GridPane>
+                        <VBox spacing="8.0" styleClass="tarjeta" VBox.vgrow="ALWAYS">
+                           <children>
+                              <Label styleClass="titulo-seccion" text="Candidatos ante faltantes urgentes" />
+                              <Label minHeight="-Infinity" styleClass="texto-secundario" text="Donantes aptos y compatibles según las reglas simuladas, primero los del departamento del hospital. Es una lista orientativa: no reserva unidades ni sustituye el criterio médico." wrapText="true" />
+                              <TableView fx:id="tblCandidatos" prefHeight="80.0" styleClass="tabla-en-tarjeta" VBox.vgrow="ALWAYS">
+                                 <columns>
+                                    <TableColumn fx:id="colCandidatoNombre" prefWidth="220.0" text="Donante" />
+                                    <TableColumn fx:id="colCandidatoGrupo" prefWidth="70.0" text="Grupo" />
+                                    <TableColumn fx:id="colCandidatoDepartamento" prefWidth="150.0" text="Departamento" />
+                                    <TableColumn fx:id="colCandidatoAptitud" prefWidth="150.0" text="Aptitud" />
+                                 </columns>
+                                 <placeholder>
+                                    <Label fx:id="lblSinCandidatos" text="Pulse «Ver candidatos» para listar donantes de demostración." />
+                                 </placeholder>
+                              </TableView>
+                           </children>
+                           <padding>
+                              <Insets bottom="12.0" left="14.0" right="14.0" top="12.0" />
+                           </padding>
+                        </VBox>
+                     </children>
+                  </VBox>
+                  <VBox fx:id="boxNuevaSolicitud" managed="false" spacing="10.0" styleClass="tarjeta" visible="false">
+                     <children>
+                        <Label styleClass="titulo-seccion" text="Nueva solicitud" />
+                        <GridPane hgap="12.0" vgap="8.0">
+                           <columnConstraints>
+                              <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="33.3" />
+                              <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="33.3" />
+                              <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="33.3" />
+                           </columnConstraints>
+                           <rowConstraints>
+                              <RowConstraints valignment="TOP" vgrow="NEVER" />
+                              <RowConstraints valignment="TOP" vgrow="NEVER" />
+                              <RowConstraints valignment="TOP" vgrow="NEVER" />
+                           </rowConstraints>
+                           <children>
+                              <VBox spacing="3.0">
+                                 <children>
+                                    <Label styleClass="etiqueta-campo" text="Hospital" />
+                                    <ComboBox fx:id="cmbHospital" maxWidth="1.7976931348623157E308" promptText="Elegir hospital" />
+                                    <Label fx:id="lblErrorHospital" managed="false" styleClass="mensaje-error" text="Elija el hospital." visible="false" wrapText="true" />
+                                 </children>
+                              </VBox>
+                              <VBox spacing="3.0" GridPane.columnIndex="1">
+                                 <children>
+                                    <Label styleClass="etiqueta-campo" text="Componente" />
+                                    <ComboBox fx:id="cmbComponente" maxWidth="1.7976931348623157E308" promptText="Elegir componente" />
+                                    <Label fx:id="lblErrorComponente" managed="false" styleClass="mensaje-error" text="Elija el componente." visible="false" wrapText="true" />
+                                 </children>
+                              </VBox>
+                              <VBox spacing="3.0" GridPane.columnIndex="2">
+                                 <children>
+                                    <Label styleClass="etiqueta-campo" text="Grupo del receptor" />
+                                    <ComboBox fx:id="cmbGrupoReceptor" maxWidth="1.7976931348623157E308" promptText="Elegir grupo" />
+                                    <Label fx:id="lblErrorGrupoReceptor" managed="false" styleClass="mensaje-error" text="Elija el grupo del receptor." visible="false" wrapText="true" />
+                                 </children>
+                              </VBox>
+                              <VBox spacing="3.0" GridPane.rowIndex="1">
+                                 <children>
+                                    <Label styleClass="etiqueta-campo" text="Cantidad de unidades" />
+                                    <TextField fx:id="txtCantidad" promptText="Por ejemplo, 2" />
+                                    <Label fx:id="lblErrorCantidad" managed="false" styleClass="mensaje-error" text="Escriba una cantidad mayor que cero." visible="false" wrapText="true" />
+                                 </children>
+                              </VBox>
+                              <VBox spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                 <children>
+                                    <Label styleClass="etiqueta-campo" text="Prioridad" />
+                                    <ComboBox fx:id="cmbPrioridad" maxWidth="1.7976931348623157E308" />
+                                    <Label fx:id="lblErrorPrioridad" managed="false" styleClass="mensaje-error" text="Elija la prioridad." visible="false" wrapText="true" />
+                                 </children>
+                              </VBox>
+                              <VBox spacing="3.0" GridPane.columnIndex="2" GridPane.rowIndex="1">
+                                 <children>
+                                    <Label styleClass="etiqueta-campo" text="Fecha de la solicitud" />
+                                    <DatePicker fx:id="dpFechaSolicitud" maxWidth="1.7976931348623157E308" />
+                                    <Label fx:id="lblErrorFechaSolicitud" managed="false" styleClass="mensaje-error" text="Elija la fecha de la solicitud." visible="false" wrapText="true" />
+                                 </children>
+                              </VBox>
+                              <VBox spacing="3.0" GridPane.columnSpan="3" GridPane.rowIndex="2">
+                                 <children>
+                                    <Label styleClass="etiqueta-campo" text="Observaciones" />
+                                    <TextField fx:id="txtObservaciones" promptText="Opcional" />
+                                    <Label fx:id="lblErrorObservaciones" managed="false" styleClass="mensaje-error" text="Las observaciones no pueden pasar de 300 caracteres." visible="false" wrapText="true" />
+                                 </children>
+                              </VBox>
+                           </children>
+                        </GridPane>
+                        <HBox alignment="CENTER_RIGHT" spacing="8.0">
+                           <children>
+                              <Button fx:id="btnCancelarSolicitud" mnemonicParsing="false" onAction="#cancelarSolicitud" styleClass="boton-secundario" text="Cancelar" />
+                              <Button fx:id="btnGuardarSolicitud" defaultButton="true" mnemonicParsing="false" onAction="#guardarSolicitud" styleClass="boton-primario" text="Guardar solicitud" />
+                           </children>
+                        </HBox>
+                     </children>
+                     <padding>
+                        <Insets bottom="12.0" left="14.0" right="14.0" top="12.0" />
+                     </padding>
+                  </VBox>
+               </children>
+            </VBox>
+         </content>
+      </ScrollPane>
+   </children>
+   <padding>
+      <Insets bottom="18.0" left="24.0" right="24.0" top="18.0" />
+   </padding>
+</VBox>

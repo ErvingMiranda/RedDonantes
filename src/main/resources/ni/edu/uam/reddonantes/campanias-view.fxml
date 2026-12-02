@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox prefHeight="700.0" prefWidth="1000.0" spacing="14.0" styleClass="vista" stylesheets="@css/estilos.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="ni.edu.uam.reddonantes.controller.CampaniasController">
+   <children>
+      <HBox alignment="CENTER_LEFT" spacing="12.0">
+         <children>
+            <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+               <children>
+                  <Label styleClass="titulo" text="Campañas" />
+                  <Label styleClass="subtitulo" text="Campañas de donación de demostración" />
+               </children>
+            </VBox>
+            <ProgressIndicator fx:id="pgrCarga" managed="false" prefHeight="24.0" prefWidth="24.0" visible="false" />
+            <Button fx:id="btnNueva" mnemonicParsing="false" onAction="#nuevaCampania" styleClass="boton-primario" text="+ Nueva campaña" />
+         </children>
+      </HBox>
+      <HBox fx:id="boxDesconexion" alignment="CENTER_LEFT" managed="false" spacing="12.0" styleClass="aviso" visible="false">
+         <children>
+            <Label fx:id="lblDesconexion" maxWidth="1.7976931348623157E308" text="No hay conexión con la base de datos. Los datos pueden estar desactualizados." wrapText="true" HBox.hgrow="ALWAYS" />
+            <Button fx:id="btnReintentar" minWidth="-Infinity" mnemonicParsing="false" onAction="#reintentar" styleClass="boton-secundario" text="Reintentar" />
+         </children>
+         <padding>
+            <Insets bottom="8.0" left="12.0" right="8.0" top="8.0" />
+         </padding>
+      </HBox>
+      <Label fx:id="lblError" managed="false" maxWidth="1.7976931348623157E308" styleClass="aviso-error" text="No se pudieron cargar las campañas." visible="false" wrapText="true">
+         <padding>
+            <Insets bottom="8.0" left="12.0" right="12.0" top="8.0" />
+         </padding>
+      </Label>
+      <HBox spacing="12.0" VBox.vgrow="ALWAYS">
+         <children>
+            <VBox spacing="12.0" HBox.hgrow="ALWAYS">
+               <children>
+                  <HBox alignment="BOTTOM_LEFT" spacing="10.0" styleClass="tarjeta">
+                     <children>
+                        <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                           <children>
+                              <Label styleClass="etiqueta-campo" text="Buscar" />
+                              <TextField fx:id="txtFiltroCampania" promptText="Nombre o lugar" />
+                           </children>
+                        </VBox>
+                        <VBox spacing="3.0">
+                           <children>
+                              <Label styleClass="etiqueta-campo" text="Estado" />
+                              <ComboBox fx:id="cmbFiltroEstado" onAction="#aplicarFiltros" prefWidth="130.0" />
+                           </children>
+                        </VBox>
+                        <Button fx:id="btnLimpiarFiltros" mnemonicParsing="false" onAction="#limpiarFiltros" styleClass="boton-secundario" text="Limpiar" />
+                     </children>
+                     <padding>
+                        <Insets bottom="10.0" left="12.0" right="12.0" top="10.0" />
+                     </padding>
+                  </HBox>
+                  <TableView fx:id="tblCampanias" prefHeight="200.0" VBox.vgrow="ALWAYS">
+                     <columns>
+                        <TableColumn fx:id="colNombre" prefWidth="172.0" text="Nombre" />
+                        <TableColumn fx:id="colLugar" prefWidth="130.0" text="Lugar" />
+                        <TableColumn fx:id="colInicio" prefWidth="74.0" text="Inicio" />
+                        <TableColumn fx:id="colEstado" prefWidth="87.0" text="Estado" />
+                     </columns>
+                     <placeholder>
+                        <Label text="No hay campañas para mostrar." />
+                     </placeholder>
+                  </TableView>
+               </children>
+            </VBox>
+            <ScrollPane fitToHeight="true" fitToWidth="true" focusTraversable="false" hbarPolicy="NEVER" minWidth="280.0" prefWidth="280.0" styleClass="panel-desplazable">
+               <content>
+                  <VBox fx:id="boxFicha" minHeight="-Infinity" spacing="10.0" styleClass="tarjeta">
+                     <children>
+                        <Label fx:id="lblTituloFicha" styleClass="titulo-seccion" text="Nueva campaña" />
+                        <VBox spacing="3.0">
+                           <children>
+                              <Label styleClass="etiqueta-campo" text="Nombre" />
+                              <TextField fx:id="txtNombre" />
+                              <Label fx:id="lblErrorNombre" managed="false" styleClass="mensaje-error" text="Escriba el nombre de la campaña." visible="false" wrapText="true" />
+                           </children>
+                        </VBox>
+                        <VBox spacing="3.0">
+                           <children>
+                              <Label styleClass="etiqueta-campo" text="Buscar localidad" />
+                              <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                 <children>
+                                    <TextField fx:id="txtBuscarLocalidad" onAction="#buscarLocalidad" promptText="Municipio o departamento" HBox.hgrow="ALWAYS" />
+                                    <ProgressIndicator fx:id="pgrLocalidad" managed="false" prefHeight="18.0" prefWidth="18.0" visible="false" />
+                                    <Button fx:id="btnBuscarLocalidad" minWidth="-Infinity" mnemonicParsing="false" onAction="#buscarLocalidad" styleClass="boton-secundario" text="Buscar" />
+                                 </children>
+                              </HBox>
+                              <ListView fx:id="lstLocalidades" managed="false" prefHeight="76.0" visible="false" />
+                              <Label fx:id="lblLocalidadVacia" managed="false" styleClass="texto-secundario" text="No se encontraron localidades con ese nombre." visible="false" wrapText="true" />
+                              <Label fx:id="lblErrorLocalidad" managed="false" styleClass="mensaje-error" text="No se pudo consultar el servicio de localidades. Puede escribir el lugar a mano." visible="false" wrapText="true" />
+                           </children>
+                        </VBox>
+                        <CheckBox fx:id="chkEdicionManual" mnemonicParsing="false" onAction="#cambiarEdicionManual" text="Escribir el lugar y el departamento a mano" wrapText="true" />
+                        <GridPane hgap="10.0" vgap="8.0">
+                           <columnConstraints>
+                              <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="50.0" />
+                              <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="50.0" />
+                           </columnConstraints>
+                           <rowConstraints>
+                              <RowConstraints valignment="TOP" vgrow="NEVER" />
+                              <RowConstraints valignment="TOP" vgrow="NEVER" />
+                           </rowConstraints>
+                           <children>
+                              <VBox spacing="3.0">
+                                 <children>
+                                    <Label styleClass="etiqueta-campo" text="Lugar" />
+                                    <TextField fx:id="txtLugar" disable="true" promptText="Elija una localidad" />
+                                    <Label fx:id="lblErrorLugar" managed="false" styleClass="mensaje-error" text="Busque la localidad o escríbala a mano." visible="false" wrapText="true" />
+                                 </children>
+                              </VBox>
+                              <VBox spacing="3.0" GridPane.columnIndex="1">
+                                 <children>
+                                    <Label styleClass="etiqueta-campo" text="Departamento" />
+                                    <ComboBox fx:id="cmbDepartamento" disable="true" maxWidth="1.7976931348623157E308" promptText="Elegir" />
+                                    <Label fx:id="lblErrorDepartamento" managed="false" styleClass="mensaje-error" text="Elija el departamento." visible="false" wrapText="true" />
+                                 </children>
+                              </VBox>
+                              <VBox spacing="3.0" GridPane.rowIndex="1">
+                                 <children>
+                                    <Label styleClass="etiqueta-campo" text="Inicio" />
+                                    <DatePicker fx:id="dpInicio" maxWidth="1.7976931348623157E308" onAction="#revisarFeriados" />
+                                    <Label fx:id="lblErrorInicio" managed="false" styleClass="mensaje-error" text="Elija la fecha de inicio." visible="false" wrapText="true" />
+                                 </children>
+                              </VBox>
+                              <VBox spacing="3.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                 <children>
+                                    <Label styleClass="etiqueta-campo" text="Fin" />
+                                    <DatePicker fx:id="dpFin" maxWidth="1.7976931348623157E308" onAction="#revisarFeriados" />
+                                    <Label fx:id="lblErrorFin" managed="false" styleClass="mensaje-error" text="Elija la fecha de fin." visible="false" wrapText="true" />
+                                 </children>
+                              </VBox>
+                           </children>
+                        </GridPane>
+                        <HBox fx:id="boxFeriado" alignment="CENTER_LEFT" managed="false" spacing="8.0" visible="false">
+                           <children>
+                              <ProgressIndicator fx:id="pgrFeriado" managed="false" prefHeight="18.0" prefWidth="18.0" visible="false" />
+                              <Label fx:id="lblFeriado" maxWidth="1.7976931348623157E308" styleClass="aviso" text="⚠ Una de las fechas es feriado." wrapText="true" HBox.hgrow="ALWAYS">
+                                 <padding>
+                                    <Insets bottom="4.0" left="8.0" right="8.0" top="4.0" />
+                                 </padding>
+                              </Label>
+                           </children>
+                        </HBox>
+                        <GridPane hgap="10.0" vgap="8.0">
+                           <columnConstraints>
+                              <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="50.0" />
+                              <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="50.0" />
+                           </columnConstraints>
+                           <rowConstraints>
+                              <RowConstraints valignment="TOP" vgrow="NEVER" />
+                           </rowConstraints>
+                           <children>
+                              <VBox spacing="3.0">
+                                 <children>
+                                    <Label styleClass="etiqueta-campo" text="Meta de unidades" />
+                                    <TextField fx:id="txtMeta" promptText="Por ejemplo, 40" />
+                                    <Label fx:id="lblErrorMeta" managed="false" styleClass="mensaje-error" text="Escriba una meta mayor que cero." visible="false" wrapText="true" />
+                                 </children>
+                              </VBox>
+                              <VBox spacing="3.0" GridPane.columnIndex="1">
+                                 <children>
+                                    <Label styleClass="etiqueta-campo" text="Estado" />
+                                    <ComboBox fx:id="cmbEstado" maxWidth="1.7976931348623157E308" promptText="Elegir" />
+                                    <Label fx:id="lblErrorEstado" managed="false" styleClass="mensaje-error" text="Elija el estado." visible="false" wrapText="true" />
+                                 </children>
+                              </VBox>
+                           </children>
+                        </GridPane>
+                        <HBox alignment="CENTER_LEFT">
+                           <children>
+                              <Region HBox.hgrow="ALWAYS" />
+                              <Button fx:id="btnGuardar" defaultButton="true" mnemonicParsing="false" onAction="#guardarCampania" styleClass="boton-primario" text="Guardar" />
+                           </children>
+                           <VBox.margin>
+                              <Insets top="4.0" />
+                           </VBox.margin>
+                        </HBox>
+                     </children>
+                     <padding>
+                        <Insets bottom="12.0" left="14.0" right="14.0" top="12.0" />
+                     </padding>
+                  </VBox>
+               </content>
+            </ScrollPane>
+         </children>
+      </HBox>
+   </children>
+   <padding>
+      <Insets bottom="18.0" left="24.0" right="24.0" top="18.0" />
+   </padding>
+</VBox>

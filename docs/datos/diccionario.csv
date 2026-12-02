@@ -1,0 +1,88 @@
+esquema,tipo_objeto,objeto,columna,posicion,tipo_dato,admite_nulos,predeterminado,identidad,restricciones,indices,descripcion,falta_descripcion
+banco_sangre,tabla,campania,,0,,,,,,,"Campañas de donación con lugar, fechas, meta y estado.",f
+banco_sangre,tabla,campania,id,1,bigint,f,,ALWAYS,pk_campania (PK),pk_campania,Identificador estable de la campaña.,f
+banco_sangre,tabla,campania,nombre,2,character varying(120),f,,,ck_campania_textos (CHECK),,Nombre visible de la campaña.,f
+banco_sangre,tabla,campania,lugar,3,character varying(160),f,,,ck_campania_textos (CHECK),,Localidad o sitio; puede venir de Open-Meteo Geocoding o escribirse a mano.,f
+banco_sangre,tabla,campania,departamento_id,4,integer,f,,,fk_campania_departamento (FK),ix_campania_departamento,Departamento donde se realiza la campaña.,f
+banco_sangre,tabla,campania,fecha_inicio,5,date,f,,,ck_campania_fechas (CHECK),ix_campania_fechas,Primer día de la campaña.,f
+banco_sangre,tabla,campania,fecha_fin,6,date,f,,,ck_campania_fechas (CHECK),ix_campania_fechas,Último día de la campaña; no puede ser anterior al inicio.,f
+banco_sangre,tabla,campania,meta_unidades,7,integer,f,,,ck_campania_meta (CHECK),,Meta de unidades a recolectar; entero positivo.,f
+banco_sangre,tabla,campania,estado,8,character varying(12),f,'PLANIFICADA'::character varying,,ck_campania_estado (CHECK),,"PLANIFICADA, EN_CURSO, FINALIZADA o CANCELADA.",f
+banco_sangre,tabla,campania,latitud,9,"numeric(9,6)",t,,,ck_campania_coordenadas (CHECK),,Latitud del resultado de geocodificación elegido; vacía si se editó a mano.,f
+banco_sangre,tabla,campania,longitud,10,"numeric(9,6)",t,,,ck_campania_coordenadas (CHECK),,Longitud del resultado de geocodificación elegido; vacía si se editó a mano.,f
+banco_sangre,tabla,campania,creado_en,11,timestamp with time zone,f,now(),,,,Momento del alta en la base.,f
+banco_sangre,tabla,campania,version,12,bigint,f,0,,,,Versión de edición que Hibernate comprueba al guardar la ficha.,f
+banco_sangre,tabla,departamento,,0,,,,,,,"Catálogo de departamentos y regiones autónomas de Nicaragua, usado por donantes, campañas y hospitales.",f
+banco_sangre,tabla,departamento,id,1,integer,f,,ALWAYS,pk_departamento (PK),pk_departamento,Identificador estable del departamento.,f
+banco_sangre,tabla,departamento,nombre,2,character varying(60),f,,,"ck_departamento_nombre (CHECK), uq_departamento_nombre (UNIQUE)",uq_departamento_nombre,Nombre oficial del departamento o región autónoma.,f
+banco_sangre,tabla,donacion,,0,,,,,,,"Donación de un donante en una fecha, con campaña opcional. Produce al menos una unidad.",f
+banco_sangre,tabla,donacion,id,1,bigint,f,,ALWAYS,pk_donacion (PK),pk_donacion,Identificador estable de la donación; se imprime en la constancia.,f
+banco_sangre,tabla,donacion,donante_id,2,bigint,f,,,fk_donacion_donante (FK),ix_donacion_donante_fecha,Donante que realizó la donación; obligatorio.,f
+banco_sangre,tabla,donacion,campania_id,3,bigint,t,,,fk_donacion_campania (FK),ix_donacion_campania,Campaña en la que se registró la donación; vacía si fue fuera de campaña.,f
+banco_sangre,tabla,donacion,fecha_donacion,4,date,f,,,,ix_donacion_donante_fecha,Fecha efectiva de la donación; base de la aptitud y del vencimiento.,f
+banco_sangre,tabla,donacion,observaciones,5,character varying(300),t,,,,,"Nota breve del operador, sin datos clínicos reales.",f
+banco_sangre,tabla,donacion,registrado_en,6,timestamp with time zone,f,now(),,,,Momento en que se guardó la donación.,f
+banco_sangre,tabla,donante,,0,,,,,,,Registro académico de personas donantes. La baja es lógica y conserva el historial.,f
+banco_sangre,tabla,donante,id,1,bigint,f,,ALWAYS,pk_donante (PK),pk_donante,Identificador estable del donante; se imprime en el carnet.,f
+banco_sangre,tabla,donante,cedula,2,character varying(16),f,,,"ck_donante_cedula (CHECK), uq_donante_cedula (UNIQUE)",uq_donante_cedula,"Identificador de demostración del donante, único, con formato de cédula nicaragüense.",f
+banco_sangre,tabla,donante,nombres,3,character varying(80),f,,,ck_donante_nombres (CHECK),,Nombres ficticios del donante.,f
+banco_sangre,tabla,donante,apellidos,4,character varying(80),f,,,ck_donante_nombres (CHECK),,Apellidos ficticios del donante.,f
+banco_sangre,tabla,donante,fecha_nacimiento,5,date,f,,,ck_donante_fecha_nacimiento (CHECK),,"Fecha de nacimiento, usada para la regla simulada de edad.",f
+banco_sangre,tabla,donante,sexo,6,character varying(1),f,,,ck_donante_sexo (CHECK),,F o M; determina el intervalo mínimo simulado entre donaciones (4 o 3 meses).,f
+banco_sangre,tabla,donante,grupo_abo,7,character varying(2),f,,,ck_donante_grupo_abo (CHECK),ix_donante_grupo,"Grupo ABO del donante: O, A, B o AB.",f
+banco_sangre,tabla,donante,factor_rh,8,character varying(8),f,,,ck_donante_factor_rh (CHECK),ix_donante_grupo,Factor Rh del donante: POSITIVO o NEGATIVO.,f
+banco_sangre,tabla,donante,telefono,9,character varying(20),t,,,,,"Teléfono de contacto ficticio, opcional.",f
+banco_sangre,tabla,donante,correo,10,character varying(120),t,,,ck_donante_correo (CHECK),,"Correo de contacto ficticio, opcional.",f
+banco_sangre,tabla,donante,departamento_id,11,integer,f,,,fk_donante_departamento (FK),ix_donante_departamento,Departamento de residencia; ordena la lista de candidatos.,f
+banco_sangre,tabla,donante,impedimento_hasta,12,date,t,,,ck_donante_impedimento (CHECK),,Fecha hasta la que rige un impedimento temporal; vacía si no hay impedimento.,f
+banco_sangre,tabla,donante,impedimento_motivo,13,character varying(200),t,,,ck_donante_impedimento (CHECK),,"Motivo breve del impedimento temporal, sin datos clínicos reales.",f
+banco_sangre,tabla,donante,activo,14,boolean,f,true,,ck_donante_baja (CHECK),,Falso tras la baja lógica; el donante deja de aparecer como candidato.,f
+banco_sangre,tabla,donante,fecha_baja,15,date,t,,,ck_donante_baja (CHECK),,Fecha de la baja lógica; obligatoria si el donante está inactivo.,f
+banco_sangre,tabla,donante,motivo_baja,16,character varying(200),t,,,ck_donante_baja (CHECK),,Motivo de la baja lógica; obligatorio si el donante está inactivo.,f
+banco_sangre,tabla,donante,creado_en,17,timestamp with time zone,f,now(),,,,Momento del alta en la base.,f
+banco_sangre,tabla,hospital,,0,,,,,,,Catálogo de hospitales de demostración que emiten solicitudes.,f
+banco_sangre,tabla,hospital,id,1,bigint,f,,ALWAYS,pk_hospital (PK),pk_hospital,Identificador estable del hospital.,f
+banco_sangre,tabla,hospital,nombre,2,character varying(120),f,,,"ck_hospital_nombre (CHECK), uq_hospital_nombre (UNIQUE)",uq_hospital_nombre,"Nombre ficticio del hospital, único.",f
+banco_sangre,tabla,hospital,departamento_id,3,integer,f,,,fk_hospital_departamento (FK),ix_hospital_departamento,Departamento del hospital; referencia para ordenar candidatos.,f
+banco_sangre,tabla,hospital,telefono,4,character varying(20),t,,,,,"Teléfono ficticio, opcional.",f
+banco_sangre,tabla,hospital,activo,5,boolean,f,true,,,,Falso si el hospital ya no recibe solicitudes nuevas; conserva su historial.,f
+banco_sangre,tabla,hospital,version,6,bigint,f,0,,,,Versión de edición que Hibernate comprueba al guardar la ficha.,f
+banco_sangre,tabla,solicitud,,0,,,,,,,Solicitud de un hospital por componente y grupo receptor. Saldo y estado se derivan de las unidades asignadas (vista v_solicitud_saldo).,f
+banco_sangre,tabla,solicitud,id,1,bigint,f,,ALWAYS,"pk_solicitud (PK), uq_solicitud_id_componente (UNIQUE)","pk_solicitud, uq_solicitud_id_componente",Identificador estable de la solicitud.,f
+banco_sangre,tabla,solicitud,hospital_id,2,bigint,f,,,fk_solicitud_hospital (FK),ix_solicitud_hospital,Hospital que emite la solicitud.,f
+banco_sangre,tabla,solicitud,componente,3,character varying(16),f,,,"ck_solicitud_componente (CHECK), uq_solicitud_id_componente (UNIQUE)",uq_solicitud_id_componente,"Componente pedido: GLOBULOS_ROJOS, PLASMA o PLAQUETAS.",f
+banco_sangre,tabla,solicitud,grupo_abo,4,character varying(2),f,,,ck_solicitud_grupo_abo (CHECK),,Grupo ABO del receptor.,f
+banco_sangre,tabla,solicitud,factor_rh,5,character varying(8),f,,,ck_solicitud_factor_rh (CHECK),,Factor Rh del receptor: POSITIVO o NEGATIVO.,f
+banco_sangre,tabla,solicitud,prioridad,6,character varying(8),f,'NORMAL'::character varying,,ck_solicitud_prioridad (CHECK),,NORMAL o URGENTE; las urgentes habilitan la consulta de candidatos.,f
+banco_sangre,tabla,solicitud,fecha_solicitud,7,date,f,,,,ix_solicitud_fecha,Fecha en que el hospital emitió la solicitud.,f
+banco_sangre,tabla,solicitud,cantidad,8,integer,f,,,ck_solicitud_cantidad (CHECK),,Unidades pedidas; entero positivo. Saldo = cantidad − unidades asignadas.,f
+banco_sangre,tabla,solicitud,observaciones,9,character varying(300),t,,,,,Nota breve del operador.,f
+banco_sangre,tabla,solicitud,registrado_en,10,timestamp with time zone,f,now(),,,,Momento en que se guardó la solicitud.,f
+banco_sangre,tabla,unidad_sanguinea,,0,,,,,,,"Unidad producida por una donación. Su destino es DISPONIBLE, ASIGNADA o DESCARTADA; los dos últimos son terminales.",f
+banco_sangre,tabla,unidad_sanguinea,id,1,bigint,f,,ALWAYS,pk_unidad_sanguinea (PK),"ix_unidad_stock, ix_unidad_vencimiento, pk_unidad_sanguinea",Identificador único de la unidad; desempata el orden por vencimiento.,f
+banco_sangre,tabla,unidad_sanguinea,donacion_id,2,bigint,f,,,"fk_unidad_donacion (FK), uq_unidad_donacion_componente (UNIQUE)",uq_unidad_donacion_componente,Donación de origen; obligatoria.,f
+banco_sangre,tabla,unidad_sanguinea,componente,3,character varying(16),f,,,"ck_unidad_componente (CHECK), fk_unidad_solicitud (FK), uq_unidad_donacion_componente (UNIQUE)","ix_unidad_stock, uq_unidad_donacion_componente","GLOBULOS_ROJOS, PLASMA o PLAQUETAS.",f
+banco_sangre,tabla,unidad_sanguinea,grupo_abo,4,character varying(2),f,,,ck_unidad_grupo_abo (CHECK),ix_unidad_stock,Grupo ABO copiado del donante al registrar la unidad.,f
+banco_sangre,tabla,unidad_sanguinea,factor_rh,5,character varying(8),f,,,ck_unidad_factor_rh (CHECK),ix_unidad_stock,Factor Rh copiado del donante al registrar la unidad.,f
+banco_sangre,tabla,unidad_sanguinea,fecha_vencimiento,6,date,f,,,,"ix_unidad_stock, ix_unidad_vencimiento","Fecha límite de la unidad según la regla de simulación del componente, guardada al registrar.",f
+banco_sangre,tabla,unidad_sanguinea,destino,7,character varying(10),f,'DISPONIBLE'::character varying,,"ck_unidad_destino (CHECK), ck_unidad_destino_coherente (CHECK)",,"DISPONIBLE, ASIGNADA o DESCARTADA. Una unidad vencida sigue DISPONIBLE en la tabla pero sale del stock elegible.",f
+banco_sangre,tabla,unidad_sanguinea,solicitud_id,8,bigint,t,,,"ck_unidad_destino_coherente (CHECK), fk_unidad_solicitud (FK)",ix_unidad_solicitud,Solicitud que recibió la unidad; presente solo si está ASIGNADA.,f
+banco_sangre,tabla,unidad_sanguinea,fecha_asignacion,9,timestamp with time zone,t,,,ck_unidad_destino_coherente (CHECK),,Momento de la asignación confirmada; presente solo si está ASIGNADA.,f
+banco_sangre,tabla,unidad_sanguinea,fecha_descarte,10,timestamp with time zone,t,,,ck_unidad_destino_coherente (CHECK),,Momento del descarte; presente solo si está DESCARTADA.,f
+banco_sangre,tabla,unidad_sanguinea,motivo_descarte,11,character varying(200),t,,,ck_unidad_destino_coherente (CHECK),,Motivo obligatorio del descarte.,f
+banco_sangre,vista,v_donante_ultima_donacion,,0,,,,,,,"Última donación y total de donaciones de cada donante, derivados del historial.",f
+banco_sangre,vista,v_donante_ultima_donacion,donante_id,1,bigint,t,,,,,Identificador del donante.,f
+banco_sangre,vista,v_donante_ultima_donacion,ultima_donacion,2,date,t,,,,,Fecha de la donación más reciente; vacía si nunca donó.,f
+banco_sangre,vista,v_donante_ultima_donacion,total_donaciones,3,integer,t,,,,,Número de donaciones registradas.,f
+banco_sangre,vista,v_solicitud_saldo,,0,,,,,,,Saldo y estado derivados de cada solicitud a partir de sus unidades asignadas.,f
+banco_sangre,vista,v_solicitud_saldo,solicitud_id,1,bigint,t,,,,,Identificador de la solicitud.,f
+banco_sangre,vista,v_solicitud_saldo,hospital_id,2,bigint,t,,,,,Hospital que emitió la solicitud.,f
+banco_sangre,vista,v_solicitud_saldo,componente,3,character varying(16),t,,,,,Componente pedido.,f
+banco_sangre,vista,v_solicitud_saldo,grupo_abo,4,character varying(2),t,,,,,Grupo ABO del receptor.,f
+banco_sangre,vista,v_solicitud_saldo,factor_rh,5,character varying(8),t,,,,,Factor Rh del receptor.,f
+banco_sangre,vista,v_solicitud_saldo,prioridad,6,character varying(8),t,,,,,NORMAL o URGENTE.,f
+banco_sangre,vista,v_solicitud_saldo,fecha_solicitud,7,date,t,,,,,Fecha de emisión de la solicitud.,f
+banco_sangre,vista,v_solicitud_saldo,cantidad,8,integer,t,,,,,Unidades pedidas.,f
+banco_sangre,vista,v_solicitud_saldo,asignadas,9,integer,t,,,,,Unidades confirmadas para la solicitud.,f
+banco_sangre,vista,v_solicitud_saldo,saldo,10,integer,t,,,,,Cantidad pedida menos unidades confirmadas.,f
+banco_sangre,vista,v_solicitud_saldo,estado,11,text,t,,,,,"PENDIENTE, PARCIAL o COMPLETA según el saldo.",f

@@ -1,0 +1,391 @@
+/* Las variables se repiten en .ventana y .vista porque Scene Builder no aplica .root
+   a la raíz de un FXML abierto por separado.
+   JavaFX solo distingue normal y negrita: el seminegrito de las maquetas usa la familia "Segoe UI Semibold". */
+.root, .ventana, .vista {
+    -rd-fondo: #F4F5F7;
+    -rd-tarjeta: #FFFFFF;
+    -rd-borde: #E1E4EA;
+    -rd-borde-campo: #C7CCD5;
+    -rd-texto: #1C2230;
+    -rd-texto-secundario: #667085;
+    -rd-lateral: #1E222B;
+    -rd-lateral-texto: #C9CED8;
+    -rd-lateral-activo: #2C313C;
+    -rd-lateral-pie: #8D94A2;
+    -rd-lateral-linea: #343A46;
+    -rd-acento: #B0161E;
+    -rd-info: #2A5B9F;
+    -rd-ok: #1C7448;
+    -rd-ok-fondo: #E3F3EA;
+    -rd-aviso: #9A5B0C;
+    -rd-aviso-fondo: #FCEFD8;
+    -rd-aviso-borde: #F0D39F;
+    -rd-error: #B3261E;
+    -rd-error-fondo: #FCE4E2;
+    -rd-error-borde: #F1B4AE;
+    -rd-neutra: #555D6B;
+    -rd-neutra-fondo: #ECEEF2;
+    -rd-deshabilitado: #A0A6B1;
+    -rd-deshabilitado-fondo: #EEF0F3;
+    -rd-fila-seleccionada: #E8EFFA;
+    -rd-encabezado-tabla: #F0F2F5;
+    -rd-linea-tabla: #EEF0F3;
+    -rd-flecha: #7A8291;
+
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 13px;
+    -fx-accent: -rd-info;
+    -fx-focus-color: -rd-info;
+    -fx-faint-focus-color: #2A5B9F22;
+    -fx-selection-bar: -rd-fila-seleccionada;
+    -fx-selection-bar-non-focused: -rd-fila-seleccionada;
+    -fx-text-box-border: -rd-borde-campo;
+}
+
+/* Barra lateral */
+.barra-lateral {
+    -fx-background-color: -rd-lateral;
+}
+
+.marca {
+    -fx-font-family: "Segoe UI Semibold";
+    -fx-text-fill: white;
+    -fx-font-size: 19px;
+}
+
+.nav {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 0 3;
+    -fx-border-radius: 6;
+    -fx-text-fill: -rd-lateral-texto;
+    -fx-cursor: hand;
+}
+
+.nav:hover {
+    -fx-background-color: -rd-lateral-activo;
+    -fx-text-fill: white;
+}
+
+.nav.activo {
+    -fx-background-color: -rd-lateral-activo;
+    -fx-border-color: -rd-acento;
+    -fx-text-fill: white;
+}
+
+.nav:focus-visible {
+    -fx-background-color: -rd-lateral-texto, -rd-lateral;
+    -fx-background-insets: 0, 2;
+    -fx-background-radius: 6, 4;
+}
+
+.nav.activo:focus-visible {
+    -fx-background-color: -rd-lateral-texto, -rd-lateral-activo;
+}
+
+.contador-lateral {
+    -fx-background-color: -rd-acento;
+    -fx-background-radius: 9;
+    -fx-text-fill: white;
+    -fx-font-size: 11px;
+}
+
+.pie-lateral {
+    -fx-border-color: -rd-lateral-linea transparent transparent transparent;
+    -fx-text-fill: -rd-lateral-pie;
+    -fx-font-size: 11px;
+}
+
+/* Contenido y encabezado de cada vista */
+.contenido, .vista {
+    -fx-background-color: -rd-fondo;
+}
+
+.titulo {
+    -fx-text-fill: -rd-texto;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}
+
+.subtitulo, .texto-secundario {
+    -fx-text-fill: -rd-texto-secundario;
+    -fx-font-size: 12px;
+}
+
+.codigo {
+    -fx-font-weight: bold;
+}
+
+.titulo-seccion {
+    -fx-text-fill: -rd-texto;
+    -fx-font-weight: bold;
+}
+
+/* Tarjetas e indicadores */
+.tarjeta {
+    -fx-background-color: -rd-tarjeta;
+    -fx-background-radius: 8;
+    -fx-border-color: -rd-borde;
+    -fx-border-radius: 8;
+}
+
+.indicador-valor {
+    -fx-text-fill: -rd-texto;
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+}
+
+.indicador-texto {
+    -fx-text-fill: -rd-texto-secundario;
+    -fx-font-size: 12px;
+}
+
+.indicador-alerta .indicador-valor {
+    -fx-text-fill: -rd-error;
+}
+
+/* Botones. El borde del secundario es una capa del fondo para que mida lo mismo que el primario. */
+.boton-primario {
+    -fx-background-color: -rd-acento;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5;
+    -fx-text-fill: white;
+    -fx-font-family: "Segoe UI Semibold";
+    -fx-cursor: hand;
+}
+
+.boton-primario:hover {
+    -fx-background-color: derive(-rd-acento, -12%);
+}
+
+.boton-primario:armed {
+    -fx-background-color: derive(-rd-acento, -24%);
+}
+
+.boton-primario:focus-visible {
+    -fx-background-color: -rd-info, -rd-tarjeta, -rd-acento;
+    -fx-background-insets: -3, -1, 0;
+    -fx-background-radius: 8, 6, 5;
+}
+
+.boton-secundario {
+    -fx-background-color: -rd-borde-campo, -rd-tarjeta;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 5, 4;
+    -fx-text-fill: -rd-texto;
+    -fx-font-family: "Segoe UI Semibold";
+    -fx-cursor: hand;
+}
+
+.boton-secundario:hover {
+    -fx-background-color: -rd-borde-campo, -rd-fondo;
+}
+
+.boton-secundario:armed {
+    -fx-background-color: -rd-borde-campo, -rd-encabezado-tabla;
+}
+
+.boton-secundario:focus-visible {
+    -fx-background-color: -rd-info, -rd-tarjeta, -rd-borde-campo, -rd-tarjeta;
+    -fx-background-insets: -3, -1, 0, 1;
+    -fx-background-radius: 8, 6, 5, 4;
+}
+
+.boton-primario:disabled,
+.boton-secundario:disabled {
+    -fx-opacity: 1;
+    -fx-background-color: -rd-deshabilitado-fondo;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5;
+    -fx-text-fill: -rd-deshabilitado;
+    -fx-cursor: default;
+}
+
+/* Etiquetas de estado. El relleno va aquí porque también se crean desde código, en las celdas de las tablas. */
+.etiqueta {
+    -fx-background-radius: 9;
+    -fx-padding: 1 7 1 7;
+    -fx-font-size: 11px;
+    -fx-font-family: "Segoe UI Semibold";
+}
+
+.etiqueta-ok {
+    -fx-background-color: -rd-ok-fondo;
+    -fx-text-fill: -rd-ok;
+}
+
+.etiqueta-aviso {
+    -fx-background-color: -rd-aviso-fondo;
+    -fx-text-fill: -rd-aviso;
+}
+
+.etiqueta-error {
+    -fx-background-color: -rd-error-fondo;
+    -fx-text-fill: -rd-error;
+}
+
+.etiqueta-neutra {
+    -fx-background-color: -rd-neutra-fondo;
+    -fx-text-fill: -rd-neutra;
+}
+
+/* En una fila seleccionada, la etiqueta neutra pasa a blanco para no confundirse con el fondo de la selección. */
+.table-row-cell:selected .etiqueta-neutra {
+    -fx-background-color: -rd-tarjeta;
+}
+
+/* Avisos dentro de una vista: el amarillo para advertencias y desconexión, el rojo para errores. */
+.aviso {
+    -fx-background-color: -rd-aviso-fondo;
+    -fx-background-radius: 6;
+    -fx-border-color: -rd-aviso-borde;
+    -fx-border-radius: 6;
+    -fx-text-fill: -rd-aviso;
+    -fx-font-family: "Segoe UI Semibold";
+}
+
+.aviso-error {
+    -fx-background-color: -rd-error-fondo;
+    -fx-background-radius: 6;
+    -fx-border-color: -rd-error-borde;
+    -fx-border-radius: 6;
+    -fx-text-fill: -rd-error;
+    -fx-font-family: "Segoe UI Semibold";
+}
+
+.aviso .label {
+    -fx-text-fill: -rd-aviso;
+}
+
+.aviso-error .label {
+    -fx-text-fill: -rd-error;
+}
+
+/* Formularios y filtros */
+.etiqueta-campo {
+    -fx-text-fill: -rd-texto-secundario;
+    -fx-font-size: 12px;
+    -fx-font-family: "Segoe UI Semibold";
+}
+
+.combo-box-base,
+.check-box {
+    -fx-body-color: -rd-tarjeta;
+    -fx-inner-border: -rd-tarjeta;
+    -fx-outer-border: -rd-borde-campo;
+    -fx-shadow-highlight-color: transparent;
+}
+
+.combo-box-base {
+    -fx-mark-color: -rd-flecha;
+}
+
+.check-box {
+    -fx-mark-color: -rd-texto;
+}
+
+.combo-box-base:hover,
+.check-box:hover {
+    -fx-body-color: -rd-fondo;
+}
+
+/* Campos deshabilitados: fondo gris y texto legible, como los botones deshabilitados. */
+.text-field:disabled,
+.combo-box-base:disabled {
+    -fx-opacity: 1;
+    -fx-control-inner-background: -rd-deshabilitado-fondo;
+    -fx-body-color: -rd-deshabilitado-fondo;
+    -fx-inner-border: -rd-deshabilitado-fondo;
+    -fx-text-fill: -rd-texto-secundario;
+}
+
+.combo-box-base:disabled .list-cell {
+    -fx-text-fill: -rd-texto-secundario;
+}
+
+/* El campo con error cambia los colores de borde de Modena para no perder su foco. */
+.campo-error {
+    -fx-text-box-border: -rd-error;
+    -fx-outer-border: -rd-error;
+}
+
+.mensaje-error {
+    -fx-text-fill: -rd-error;
+    -fx-font-size: 12px;
+}
+
+/* Tablas: encabezado gris y solo líneas horizontales entre filas, como en las maquetas. */
+.table-view {
+    -fx-box-border: -rd-borde;
+    -fx-control-inner-background-alt: -fx-control-inner-background;
+    -fx-table-cell-border-color: -rd-linea-tabla;
+}
+
+.table-view .table-cell {
+    -fx-border-color: transparent;
+}
+
+.table-view .table-row-cell:empty {
+    -fx-background-color: transparent;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: -rd-encabezado-tabla;
+}
+
+.table-view .column-header,
+.table-view .filler {
+    -fx-background-color: -rd-borde, -rd-encabezado-tabla;
+    -fx-background-insets: 0, 0 0 1 0;
+}
+
+.table-view .column-header .label {
+    -fx-alignment: CENTER_LEFT;
+    -fx-text-fill: -rd-texto;
+    -fx-font-family: "Segoe UI Semibold";
+}
+
+.table-view .placeholder .label {
+    -fx-text-fill: -rd-texto-secundario;
+}
+
+.tabla-en-tarjeta {
+    -fx-box-border: transparent;
+}
+
+/* ScrollPane sin borde ni fondo, para una ficha larga que se desplaza dentro de la vista. */
+.panel-desplazable,
+.panel-desplazable > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.elemento-lista {
+    -fx-border-color: -rd-borde;
+    -fx-border-radius: 6;
+}
+
+/* Inicio */
+.grupo {
+    -fx-background-radius: 6;
+    -fx-border-color: -rd-borde;
+    -fx-border-radius: 6;
+}
+
+.grupo-cantidad {
+    -fx-text-fill: -rd-texto;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.grupo-bajo {
+    -fx-background-color: -rd-error-fondo;
+    -fx-border-color: -rd-error-borde;
+}
+
+.grupo-bajo .grupo-cantidad {
+    -fx-text-fill: -rd-error;
+}

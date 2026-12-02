@@ -1,16 +1,121 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.layout.VBox?>
-
 <?import javafx.scene.control.Button?>
-<VBox alignment="CENTER" spacing="20.0" xmlns:fx="http://javafx.com/fxml"
-      fx:controller="ni.edu.uam.reddonantes.controller.MainController">
-  <padding>
-    <Insets bottom="20.0" left="20.0" right="20.0" top="20.0"/>
-  </padding>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
 
-  <Label fx:id="welcomeText"/>
-  <Button text="Hello!" onAction="#onHelloButtonClick"/>
-</VBox>
+<BorderPane prefHeight="700.0" prefWidth="1200.0" styleClass="ventana" stylesheets="@css/estilos.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="ni.edu.uam.reddonantes.controller.MainController">
+   <left>
+      <VBox prefWidth="200.0" spacing="3.0" styleClass="barra-lateral" BorderPane.alignment="CENTER">
+         <children>
+            <HBox alignment="CENTER_LEFT" spacing="9.0">
+               <children>
+                  <ImageView fitHeight="28.0" fitWidth="28.0" pickOnBounds="true" preserveRatio="true" smooth="true">
+                     <image>
+                        <Image url="@img/flevia-isotipo-inverso.png" />
+                     </image>
+                  </ImageView>
+                  <Label styleClass="marca" text="Flevia" />
+               </children>
+               <padding>
+                  <Insets bottom="16.0" left="8.0" right="8.0" top="2.0" />
+               </padding>
+            </HBox>
+            <Button fx:id="btnInicio" alignment="CENTER_LEFT" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#mostrarInicio" styleClass="nav" text="Inicio">
+               <padding>
+                  <Insets bottom="8.0" left="10.0" right="10.0" top="8.0" />
+               </padding>
+            </Button>
+            <Button fx:id="btnDonantes" alignment="CENTER_LEFT" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#mostrarDonantes" styleClass="nav" text="Donantes">
+               <padding>
+                  <Insets bottom="8.0" left="10.0" right="10.0" top="8.0" />
+               </padding>
+            </Button>
+            <Button fx:id="btnDonaciones" alignment="CENTER_LEFT" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#mostrarDonaciones" styleClass="nav" text="Donaciones">
+               <padding>
+                  <Insets bottom="8.0" left="10.0" right="10.0" top="8.0" />
+               </padding>
+            </Button>
+            <StackPane alignment="CENTER_RIGHT">
+               <children>
+                  <Button fx:id="btnInventario" alignment="CENTER_LEFT" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#mostrarInventario" styleClass="nav" text="Inventario">
+                     <padding>
+                        <Insets bottom="8.0" left="10.0" right="10.0" top="8.0" />
+                     </padding>
+                  </Button>
+                  <Label fx:id="lblContadorInventario" mouseTransparent="true" styleClass="contador-lateral" text="0">
+                     <padding>
+                        <Insets left="6.0" right="6.0" />
+                     </padding>
+                     <StackPane.margin>
+                        <Insets right="10.0" />
+                     </StackPane.margin>
+                  </Label>
+               </children>
+            </StackPane>
+            <StackPane alignment="CENTER_RIGHT">
+               <children>
+                  <Button fx:id="btnSolicitudes" alignment="CENTER_LEFT" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#mostrarSolicitudes" styleClass="nav" text="Solicitudes">
+                     <padding>
+                        <Insets bottom="8.0" left="10.0" right="10.0" top="8.0" />
+                     </padding>
+                  </Button>
+                  <Label fx:id="lblContadorSolicitudes" mouseTransparent="true" styleClass="contador-lateral" text="0">
+                     <padding>
+                        <Insets left="6.0" right="6.0" />
+                     </padding>
+                     <StackPane.margin>
+                        <Insets right="10.0" />
+                     </StackPane.margin>
+                  </Label>
+               </children>
+            </StackPane>
+            <Button fx:id="btnCampanias" alignment="CENTER_LEFT" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#mostrarCampanias" styleClass="nav" text="Campañas">
+               <padding>
+                  <Insets bottom="8.0" left="10.0" right="10.0" top="8.0" />
+               </padding>
+            </Button>
+            <Button fx:id="btnHospitales" alignment="CENTER_LEFT" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#mostrarHospitales" styleClass="nav" text="Hospitales">
+               <padding>
+                  <Insets bottom="8.0" left="10.0" right="10.0" top="8.0" />
+               </padding>
+            </Button>
+            <Region VBox.vgrow="ALWAYS" />
+            <Label maxWidth="1.7976931348623157E308" styleClass="pie-lateral" text="Cada donación, una conexión.&#10;&#10;Simulación académica.&#10;No sustituye el criterio médico." wrapText="true">
+               <padding>
+                  <Insets bottom="2.0" left="8.0" right="8.0" top="10.0" />
+               </padding>
+            </Label>
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="10.0" right="10.0" top="16.0" />
+         </padding>
+      </VBox>
+   </left>
+   <center>
+      <StackPane fx:id="panelContenido" styleClass="contenido" BorderPane.alignment="CENTER">
+         <children>
+            <VBox fx:id="panelAviso" spacing="14.0">
+               <children>
+                  <Label fx:id="lblTituloAviso" styleClass="titulo" text="Módulo" />
+                  <Label fx:id="lblAviso" styleClass="aviso" text="Este módulo todavía no está disponible." wrapText="true">
+                     <padding>
+                        <Insets bottom="8.0" left="12.0" right="12.0" top="8.0" />
+                     </padding>
+                  </Label>
+               </children>
+               <padding>
+                  <Insets bottom="18.0" left="24.0" right="24.0" top="18.0" />
+               </padding>
+            </VBox>
+         </children>
+      </StackPane>
+   </center>
+</BorderPane>

@@ -1,0 +1,106 @@
+package ni.edu.uam.reddonantes.controller;
+
+import javafx.scene.control.Button;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import ni.edu.uam.reddonantes.dao.FiltroDonantes;
+import ni.edu.uam.reddonantes.model.Departamento;
+import ni.edu.uam.reddonantes.model.Donante;
+import ni.edu.uam.reddonantes.model.FactorRh;
+import ni.edu.uam.reddonantes.model.GrupoAbo;
+import ni.edu.uam.reddonantes.service.Aptitud;
+import ni.edu.uam.reddonantes.service.DonanteService;
+import ni.edu.uam.reddonantes.service.FichaDonante;
+import ni.edu.uam.reddonantes.service.ServicioException;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import static ni.edu.uam.reddonantes.controller.PruebasFx.cargarVista;
+import static ni.edu.uam.reddonantes.controller.PruebasFx.departamento;
+import static ni.edu.uam.reddonantes.controller.PruebasFx.enFx;
+import static ni.edu.uam.reddonantes.controller.PruebasFx.esperar;
+import static ni.edu.uam.reddonantes.controller.PruebasFx.resultadoDe;
+import static ni.edu.uam.reddonantes.controller.PruebasFx.visible;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class DonantesControllerTest {
+    @BeforeAll
+    static void arrancarJavaFx() {
+        PruebasFx.iniciar();
+    }
+
+    @Test
+    void losFallosAntiguosNoBorranElBorradorNiAnuncianUnaDesconexion() {
+        var pendiente = new CompletableFuture<FichaDonante>();
+        var listas = new CopyOnWriteArrayList<CompletableFuture<List<Donante>>>();
+        Departamento departamento = departamento(10, "Managua");
+        DonanteService servicio = new DonanteService() {
+            @Override
+            public List<Departamento> listarDepartamentos() {
+                return List.of(departamento);
+            }
+
+            @Override
+            public List<Donante> filtrar(FiltroDonantes filtro) {
+                var respuesta = new CompletableFuture<List<Donante>>();
+                listas.add(respuesta);
+                return resultadoDe(respuesta);
+            }
+
+            @Override
+            public FichaDonante consultarFicha(Long id) {
+                return resultadoDe(pendiente);
+            }
+
+            // Desde E la tabla pide la aptitud de todas las filas en un lote; aquí no se consulta la base.
+            @Override
+            public Map<Long, Aptitud> evaluarAptitudes(List<Donante> donantes, LocalDate fecha) {
+                Map<Long, Aptitud> aptitudes = new HashMap<>();
+                for (Donante donante : donantes) {
+                    aptitudes.put(donante.getId(), new Aptitud(Aptitud.Estado.PENDIENTE, ""));
+                }
+                return aptitudes;
+            }
+        };
+        var vista = cargarVista("donantes-view.fxml", new DonantesController(servicio));
+        var tabla = (TableView<?>) vista.get("tblDonantes");
+        var nombres = (TextField) vista.get("txtNombres");
+        esperar("carga inicial", () -> listas.size() == 1);
+        enFx(() -> ((Button) vista.get("btnReintentar")).fire());
+        esperar("segunda consulta", () -> listas.size() == 2);
+        Donante donante = new Donante() {
+            @Override
+            public Long getId() {
+                return 1L;
+            }
+        };
+        donante.setNombres("Ejemplo");
+        donante.setApellidos("Prueba");
+        donante.setDepartamento(departamento);
+        donante.setGrupoAbo(GrupoAbo.O);
+        donante.setFactorRh(FactorRh.POSITIVO);
+        listas.get(1).complete(List.of(donante));
+        esperar("una fila", () -> tabla.getItems().size() == 1);
+        enFx(() -> {
+            tabla.getSelectionModel().select(0);
+            ((Button) vista.get("btnNuevo")).fire();
+            nombres.setText("Borrador");
+        });
+        ServicioException desconexion = new ServicioException("Desconexión anterior", true, null);
+        listas.get(0).completeExceptionally(desconexion);
+        pendiente.completeExceptionally(desconexion);
+        esperar("fin de las consultas", () -> !visible(vista, "pgrCarga"));
+        assertFalse(visible(vista, "boxDesconexion"));
+        assertEquals("Borrador", enFx(() -> nombres.getText()));
+        assertTrue(enFx(() -> tabla.getSelectionModel().isEmpty()));
+    }
+}

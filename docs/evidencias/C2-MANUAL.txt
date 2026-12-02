@@ -1,0 +1,71 @@
+RedDonantes · Entrega C2 · Recorrido de las vistas desde Launcher con entrada nativa
+Fecha: 2026-11-30 (UTC-6). Autor: Erving Miranda. Código: 615ae3b.
+Cómo: programa temporal fuera del repositorio que llama a Launcher.main() con BD_URL apuntando a la base desechable
+y maneja la ventana con javafx.scene.robot.Robot: mueve el ratón del sistema, hace clic, escribe y pulsa Tab,
+Mayús+Tab y Enter. Los signos que dependen de la distribución del teclado (tildes, «/», «,», «-») se pegan con Ctrl+V.
+La caída de la base se provoca con «docker stop» del contenedor y se restablece con «docker start».
+Capturas: escena real de la ventana en docs/evidencias/C2-*.png. A 1024 × 640 (mínimo de la ventana) la escena mide
+1009,3 × 602,7 en este equipo por el escalado de pantalla.
+
+--- 1. Recorrido de Campañas y Hospitales (base recién creada)
+Ventana: RedDonantes · Inicio, escena 1200.0x700.0
+== Donantes (regresión de C1)
+  OK    M01 · Donantes carga sus filas de la base sin avisos
+== Campañas
+  OK    M02 · carga 3 campañas de la base, sin muestras de B ni avisos
+  OK    M03 · filtro de texto «matagalpa» deja 1 fila
+  OK    M04 · filtro de estado Planificada + texto mantiene 1 fila
+  OK    M05 · un filtro sin coincidencias muestra el estado vacío
+  OK    M06 · «Limpiar» vuelve a mostrar todas
+  OK    M07 · al seleccionar una fila la ficha pasa a «Editar campaña» con sus datos
+  OK    M08 · guardar con la ficha vacía marca 7 campos y lleva el foco al nombre
+  OK    M09 · «Buscar» localidad avisa que no está disponible y pasa a edición manual, sin datos simulados
+  OK    M10 · fin anterior al inicio y meta 0: un mensaje junto a cada campo, sin guardar
+  OK    M11 · Enter en el filtro después de usar un DatePicker no guarda
+  OK    M12 · Enter en «Buscar localidad» busca y no guarda
+  Tab:        [txtNombre, txtBuscarLocalidad, btnBuscarLocalidad, chkEdicionManual, txtLugar, cmbDepartamento, dpInicio, dpFin, txtMeta, cmbEstado, btnGuardar]
+  Mayús+Tab:  [btnGuardar, cmbEstado, txtMeta, dpFin, dpInicio, cmbDepartamento, txtLugar, chkEdicionManual, btnBuscarLocalidad, txtBuscarLocalidad, txtNombre]
+  OK    M13 · Tab recorre la ficha en orden visual y Mayús+Tab vuelve por el mismo camino
+  OK    M14 · Enter dentro de la ficha guarda la campaña escrita a mano
+  OK    M15 · la edición no agrega filas ni muestra errores
+  OK    M16 · al volver a abrir la vista: mismo id, meta 55, En curso, Estelí
+  docker stop → código 0
+  OK    R1 · con la base detenida, Guardar muestra el aviso de desconexión («No hay conexión con la base de datos. Revise la red e intente de nuevo. La ficha conserva lo escrito: pulse «Reintentar», revise la lista y vuelva a guardar.»)
+  OK    R2 · la ventana responde (0 ms) y la ficha conserva lo escrito
+  OK    R2b · el botón «Reintentar» se ve completo junto al aviso largo
+  OK    R3 · «Reintentar» con la base aún detenida vuelve a avisar
+  docker start → código 0
+  OK    R4 · con la base de nuevo arriba, «Reintentar» recupera la lista y la ficha sigue igual
+  OK    R5 · tras la reconexión, la campaña pendiente se guarda
+  ventana 1024 × 640 → escena 1009.3333129882812 × 602.6666870117188
+  OK    M17 · a 1024 × 640 la vista cabe y la ficha se desplaza con los 7 errores visibles
+== Hospitales
+  OK    H01 · carga 4 hospitales de la base, sin avisos
+  OK    H02 · guardar vacío marca nombre y departamento
+  OK    H03 · Enter en el teléfono (dentro de la ficha) guarda el hospital
+  OK    H04 · el mismo nombre en mayúsculas se rechaza junto al campo y sin fila nueva
+  OK    H05 · Enter con el foco en la tabla no guarda el cambio pendiente de la ficha
+  OK    H06 · al volver a abrir: mismo id, inactivo, León y teléfono 2200-0177
+  ventana 1024 × 640 → escena 1009.3333129882812 × 602.6666870117188
+  OK    H07 · a 1024 × 640 la tabla y la ficha caben
+TODO OK
+
+--- 2. Reconexión en Donantes (infraestructura compartida con C1)
+Ventana: RedDonantes · Inicio, escena 1200.0x700.0
+== Donantes: caída real de la base y reconexión (infraestructura compartida)
+  OK    D1 · Donantes carga 13 donantes
+  docker stop → código 0
+  OK    D2 · con la base detenida, Donantes avisa: «No hay conexión con la base de datos. Revise la red e intente de nuevo.»
+  docker start → código 0
+  OK    D3 · con la base de nuevo arriba, «Reintentar» recupera la lista de Donantes
+TODO OK
+
+--- 3. Abrir Campañas y Hospitales con la base detenida desde el inicio
+Ventana: RedDonantes · Inicio, escena 1200.0x700.0
+== Abrir Campañas y Hospitales con la base detenida desde el inicio
+  OK    S1 · Campanias: aviso de desconexión con «Reintentar» («No hay conexión con la base de datos. Revise la red e intente de nuevo.»), sin error genérico
+  OK    S2 · Hospitales: aviso de desconexión con «Reintentar» («No hay conexión con la base de datos. Revise la red e intente de nuevo.»), sin error genérico
+  docker start → código 0
+  OK    S3 · Hospitales: con la base arriba, «Reintentar» carga la lista y los 17 departamentos
+  OK    S4 · Campañas: al volver a abrirla carga la lista y los 17 departamentos
+TODO OK

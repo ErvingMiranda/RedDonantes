@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 196" width="280" height="196" role="img" aria-label="Flevia. Cada donación, una conexión">
+  <title>Flevia. Cada donación, una conexión</title>
+  <g transform="translate(96 8) scale(1.25)">
+    <g fill="none" stroke-linecap="round" stroke-width="7.5">
+      <path d="M17 41a9 9 0 0 1 9-9h6" stroke="#D6506A"/>
+      <path d="M17 56V25a15 15 0 0 1 15-15h10" stroke="#8C1D35"/>
+    </g>
+    <circle cx="51.5" cy="10" r="6" fill="#157A7A"/>
+    <circle cx="41" cy="32" r="5" fill="#157A7A"/>
+  </g>
+  <text x="140" y="140" font-family="'Segoe UI Semibold','Segoe UI',Inter,'Helvetica Neue',Arial,sans-serif" font-size="46" font-weight="600" letter-spacing="-1" fill="#1C2230" text-anchor="middle">Flevia</text>
+  <text x="140" y="176" font-family="'Segoe UI Semibold','Segoe UI',Inter,'Helvetica Neue',Arial,sans-serif" font-size="15" font-weight="400" letter-spacing="0.2" fill="#5B6472" text-anchor="middle">Cada donación, una conexión</text>
+</svg>

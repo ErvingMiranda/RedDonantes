@@ -1,0 +1,35 @@
+Evidencia C1-T01 · Gestión de donantes (R1) contra Supabase
+===========================================================
+Fecha y hora : 2026-11-30 00:01 -06:00 (duración 7.4 s)
+Prueba       : src/test/java/ni/edu/uam/reddonantes/service/DonantesT01IT.java (commit 8f2dda1)
+Cliente      : Java 21.0.10 (Temurin), Hibernate 6.6.59.Final, pgjdbc 42.7.15, JUnit 5.12.1, Maven Wrapper, Windows 11
+Destino      : Supabase, PostgreSQL 17.12, Session pooler (puerto 5432), base postgres
+TLS          : sslmode=verify-full, sslrootcert=prod-ca-2021.crt (Supabase Root 2021 CA)
+Cuenta       : rol de aplicación rd_victor (miembro de reddonantes_app, sin DELETE)
+Comando      : .\mvnw.cmd -B test "-Dtest=DonantesT01IT"
+               (BD_URL, BD_USER y BD_PASSWORD de la run configuration Launcher, cargadas solo en el proceso de Maven)
+Ocultado     : host, referencia del proyecto y contraseña
+
+--- Salida de Maven (filtrada) ---
+[INFO] Building RedDonantes 1.0-SNAPSHOT
+INFO: HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://<host-pooler>:5432/postgres?sslmode=verify-full&sslrootcert=<ruta>/prod-ca-2021.crt]
+nov 30, 2026 12:01:52 A. M. org.hibernate.engine.jdbc.spi.SqlExceptionHelper logExceptions   (aviso esperado: 23505 del paso 5)
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.418 s -- in ni.edu.uam.reddonantes.service.DonantesT01IT
+[INFO] BUILD SUCCESS
+
+--- Casos (target/surefire-reports, en orden) ---
+1 altaDeUnDonante                       0.325 s  OK   999-150300-0001z se guarda como 999-150300-0001Z; nombres normalizados
+2 edicionDelDonante                     0.534 s  OK   apellidos, teléfono y correo leídos con SQL dentro de la transacción
+3 filtrosPorNombreGrupoYDepartamento    0.403 s  OK   «t01 donante EDITADO» → solo el nuevo; B− + Rivas lo incluye; B+ + Rivas no
+4 bajaLogicaConservaElHistorial         0.809 s  OK   Ana (001-150390-0001A) inactiva con fecha y motivo; mismas filas en donacion
+                                                      y misma fila en v_donante_ultima_donacion; segunda baja → ConflictoException
+5 cedulaDuplicadaRechazadaPorLaBase     0.093 s  OK   CEDULA «Ya existe un donante con esta cédula.», SQLSTATE 23505 (uq_donante_cedula)
+
+--- Después de los pasos (@AfterAll) ---
+rollback() de la transacción única; con conexiones nuevas: 999-150300-0001Z no existe y Ana sigue activa.
+
+--- Comprobación de secretos ---
+Contraseña presente en la salida de Maven: no
+Archivos de target/ que contienen la contraseña: 0
+Código de salida de Maven: 0

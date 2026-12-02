@@ -1,0 +1,76 @@
+Evidencia E-CORRECCIONES · Correcciones del PR #7 (entrega E, Donaciones)
+==========================================================================
+Fecha y hora : 2026-12-01 07:10 -06:00
+Autor        : Erving Miranda (correcciones sobre el trabajo de Moisés Valle)
+Rama         : feature/donaciones (sobre 85aea39)
+Cliente      : Java 21.0.13.1 (Microsoft), Maven Wrapper, Hibernate 6.6.59.Final, pgjdbc 42.7.15, JUnit 5.12.1,
+               JavaFX 21.0.6, Windows 11
+Destino      : PostgreSQL 18.3 local desechable creado con initdb/pg_ctl solo para esta verificación
+               (localhost:55432, base reddonantes_prueba, lc_messages = 'C'), TLS verify-full con una CA local
+               generada para la prueba (CN=localhost). V001–V004, crear_cuenta_app.sql (cuenta rd_prueba) y S001,
+               en ese orden; todos con código 0. Nunca se usó Supabase.
+Ocultado     : contraseñas, claves y certificados (fuera del repositorio)
+
+--- 1. Suite completa (unitarias + integración) contra la base local ---
+Comando: .\mvnw.cmd clean verify "-Dtest=*IT,*Test"
+         con BD_URL=jdbc:postgresql://localhost:55432/reddonantes_prueba?sslmode=verify-full&sslrootcert=<CA local>,
+         BD_PRUEBA_URL=jdbc:postgresql://localhost:55432/reddonantes_prueba y BD_USER/BD_PRUEBA_USER=rd_prueba
+Conectado como rd_prueba a PostgreSQL 18.3 on x86_64-windows, compiled by msvc-19.44.35225, 64-bit
+[INFO] Tests run: 9,  Failures: 0, Errors: 0, Skipped: 0 -- in ...controller.CampaniasControllerTest
+[INFO] Tests run: 6,  Failures: 0, Errors: 0, Skipped: 0 -- in ...controller.DonacionesControllerTest      (nueva)
+[INFO] Tests run: 3,  Failures: 0, Errors: 0, Skipped: 0 -- in ...controller.HospitalesControllerTest
+[INFO] Tests run: 3,  Failures: 0, Errors: 0, Skipped: 0 -- in ...dao.ConexionSupabaseIT
+[INFO] Tests run: 7,  Failures: 0, Errors: 0, Skipped: 0 -- in ...dao.DonanteDAOIT                         (+1)
+[INFO] Tests run: 7,  Failures: 0, Errors: 0, Skipped: 0 -- in ...dao.JPAUtilTest
+[INFO] Tests run: 3,  Failures: 0, Errors: 0, Skipped: 0 -- in ...service.BaseDesechableTest               (nueva)
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0 -- in ...service.CampaniaServiceTest
+[INFO] Tests run: 7,  Failures: 0, Errors: 0, Skipped: 0 -- in ...service.CampaniasHospitalesIT
+[INFO] Tests run: 3,  Failures: 0, Errors: 0, Skipped: 0 -- in ...service.DonacionesT03IT                  (+1)
+[INFO] Tests run: 7,  Failures: 0, Errors: 0, Skipped: 0 -- in ...service.DonacionServiceTest
+[INFO] Tests run: 2,  Failures: 0, Errors: 0, Skipped: 0 -- in ...service.DonantesConflictoIT
+[INFO] Tests run: 4,  Failures: 0, Errors: 0, Skipped: 0 -- in ...service.DonanteServiceAptitudTest       (nueva)
+[INFO] Tests run: 24, Failures: 0, Errors: 0, Skipped: 0 -- in ...service.DonanteServiceTest
+[INFO] Tests run: 5,  Failures: 0, Errors: 0, Skipped: 0 -- in ...service.DonantesT01IT
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0 -- in ...service.HospitalServiceTest
+[INFO] Tests run: 118, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+Las 103 de Moisés más 15 nuevas. Sus 2 omitidas eran DonantesConflictoIT, que aquí corre porque hay BD_PRUEBA_URL.
+Primer intento con el clúster en español (lc_messages = Spanish_Nicaragua.1252): fallaron 3 pruebas que leen el
+nombre de la restricción (CampaniasHospitalesIT, DonantesT01IT y la nueva de reversión de T03), porque Hibernate
+extrae ese nombre del texto en inglés del mensaje. Con lc_messages = 'C', como Supabase, pasan las 118.
+
+--- 2. Las pruebas nuevas reproducen los problemas originales ---
+a) DonacionesControllerTest contra DonacionesController de 85aea39: 5 de 6 fallan.
+   soloLaConsultaMasRecienteMuestraElDonanteYRegistraConSuId      expected: <Beto Prueba> but was: <Ana Prueba>
+   unaRespuestaAntiguaNoRestauraLaFichaTrasCambiarLaCedula        la ficha obsoleta vuelve a mostrarse
+   cambiarLaFechaDuranteLaConsultaDescartaLaAptitudDeLaOtraFecha  no se consulta para la fecha nueva
+   unaFechaFuturaVaciaOIncompletaNoDejaRegistrar                  la ficha sigue visible con fecha futura
+   losErroresDeConsultasAntiguasNoReemplazanElEstadoActual        se muestra un error de una consulta antigua
+   (unFalloAlGuardarConservaLoEscrito pasa también antes: es guarda de regresión.)
+b) DonanteServiceAptitudTest con la última donación forzada a null, como pasaba la tabla: 3 de 4 fallan.
+   Donante 2 ==> expected: <NO_APTO (debe esperar 3 meses...)> but was: <APTO (cumple los criterios simulados.)>
+c) La condición anterior de T03 (url.contains("localhost") || url.contains("127.0.0.1")) aceptaba, por ejemplo,
+   jdbc:postgresql://<host remoto>:5432/postgres?ApplicationName=localhost. Además, pgjdbc 42.7.15 usa ?host= o
+   ?PGHOST= como host real: Driver.parseURL("jdbc:postgresql://localhost:5432/db?host=db.remoto.example")
+   devuelve PGHOST=db.remoto.example. BaseDesechableTest cubre ambos casos.
+
+--- 3. La guarda omite T03/S1 ante un entorno dudoso (sin conectarse) ---
+A: BD_URL local, sin BD_PRUEBA_URL                              Tests run: 3, Skipped: 3
+B: BD_URL con host remoto y ApplicationName=localhost           Tests run: 3, Skipped: 3
+C: BD_URL localhost con ?host=<remoto>                          Tests run: 3, Skipped: 3
+
+--- 4. Recorrido integrado (vistas reales + servicios reales + base local) ---
+Programa de prueba temporal, fuera del repositorio: carga donantes-view.fxml y donaciones-view.fxml con sus
+controladores reales y los opera desde el hilo de JavaFX, sin ventana visible.
+T ANTES   tabla de Donantes: 20/20 filas con la misma aptitud que su ficha
+T ANTES   001-150390-0001A: tabla=No apto ficha=No apto   (85aea39 la evaluaba con ultimaDonacion = null: «Apto»; deducido, ver 2b)
+R1 Ana: No apto | debe esperar 4 meses desde su última donación (22/10/2026). Apto desde el 22/02/2027.
+        historial=1 | Registrar deshabilitado
+R2 buscar 999-010195-2440A y cambiar la fecha a ayer antes de la respuesta: Apto, fecha=2026-11-30 (una sola ficha)
+R3 fecha futura: ficha oculta | «La fecha no puede ser posterior a hoy.» | Registrar deshabilitado
+R4 fecha de hoy: Apto | Registrar habilitado
+R5 registrar Glóbulos rojos + Plasma: historial=1 (Glóbulos rojos, Plasma) | No apto: ya existe una donación
+        registrada el 01/12/2026 | Registrar deshabilitado
+T DESPUÉS 999-010195-2440A: tabla=No apto ficha=No apto; 20/20 filas coinciden
+El recorrido con ratón y teclado desde la ventana de Launcher no se pudo automatizar: la aplicación arrancó
+desde Launcher contra esta base (Inicio cargó sus datos), pero la herramienta de escritorio no pudo darle el foco.
