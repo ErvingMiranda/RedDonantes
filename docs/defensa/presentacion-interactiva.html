@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flevia · Defensa interactiva</title>
+<link rel="icon" href="../marca/flevia-icono.svg">
+<link rel="stylesheet" href="../marca/flevia.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#ECEAE5;color:var(--fl-tinta);font-family:var(--fl-fuente)}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--fl-teal);outline-offset:3px}
+
+/* Escenario 16:9 que se escala para caber en cualquier pantalla */
+.escenario{position:absolute;left:50%;top:50%;width:1600px;height:900px;transform:translate(-50%,-50%) scale(var(--s,1));background:var(--fl-fondo);overflow:hidden;overflow:clip;box-shadow:0 30px 80px #1c223022}
+.diapos{position:absolute;inset:0 0 72px 0;overflow:hidden;overflow:clip}
+.diapo{position:absolute;inset:0;padding:64px 88px 40px;opacity:0;visibility:hidden;transform:translateX(48px);transition:opacity .55s ease,transform .7s cubic-bezier(.2,.75,.2,1),visibility 0s linear .7s}
+.diapo.activa{opacity:1;visibility:visible;transform:none;transition-delay:0s}
+.diapo.atras{transform:translateX(-48px)}
+.diapo.activa .entra{animation:subir .7s cubic-bezier(.2,.75,.2,1) both;animation-delay:calc(var(--i,0) * 110ms + 120ms)}
+@keyframes subir{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+
+/* Tipografía para proyección */
+.ceja{font-size:17px;letter-spacing:.18em;text-transform:uppercase;font-weight:700;color:var(--fl-granate)}
+h1,h2,h3{font-family:var(--fl-fuente-titulo);font-weight:600;margin:0;letter-spacing:-.02em}
+h2{font-size:56px;line-height:1.08;margin:14px 0 22px;max-width:1100px}
+h3{font-size:30px;line-height:1.15}
+p{margin:0}
+.grande{font-size:28px;line-height:1.45;color:#3A4250}
+.texto{font-size:23px;line-height:1.5;color:#3A4250}
+.suave{color:var(--fl-texto-2)}
+.nota{font-size:18px;line-height:1.45;color:var(--fl-texto-2)}
+.acento{color:var(--fl-granate)}
+.teal{color:var(--fl-teal)}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.88em;background:#EDEBE6;padding:1px 7px;border-radius:6px}
+
+.boton{display:inline-flex;align-items:center;gap:10px;border:1.5px solid #CFCBC3;background:var(--fl-papel);border-radius:999px;padding:12px 24px;font-size:20px;font-weight:600;text-decoration:none;transition:border-color .2s,background .2s,transform .2s}
+.boton:hover{border-color:var(--fl-granate);transform:translateY(-1px)}
+.boton.primario{background:var(--fl-granate);border-color:var(--fl-granate);color:#fff}
+.boton.primario:hover{background:var(--fl-granate-oscuro)}
+.enlace{color:var(--fl-teal);font-weight:600;text-decoration:none;border-bottom:2px solid #B9DCDA;font-size:19px}
+.enlace:hover{color:var(--fl-granate);border-color:var(--fl-granate)}
+.enlace.ext::after{content:" ↗";font-size:.85em}
+.chip{display:inline-block;font-size:16px;font-weight:600;padding:5px 14px;border-radius:999px;background:#EDEBE6;color:#4A5260}
+.chip.ok{background:var(--fl-verde-fondo);color:var(--fl-verde)}
+.chip.rep{background:var(--fl-menta);color:var(--fl-teal)}
+.chip.pend{background:var(--fl-ambar-fondo);color:var(--fl-ambar)}
+.chip.regla{background:var(--fl-rosa);color:var(--fl-granate)}
+
+/* Capturas reales */
+.captura{display:block;width:100%;border-radius:14px;border:1px solid #D9D5CD;background:#fff;box-shadow:0 18px 50px #1c22301c;cursor:zoom-in}
+.pie-captura{font-size:16px;color:var(--fl-texto-2);margin-top:10px}
+
+/* Barra inferior */
+.barra{position:absolute;left:0;right:0;bottom:0;height:72px;display:flex;align-items:center;gap:22px;padding:0 32px;border-top:1px solid var(--fl-linea);background:#FBFAF8}
+.barra .marca{display:flex;align-items:center;gap:10px;font-family:var(--fl-fuente-titulo);font-size:22px;text-decoration:none;color:var(--fl-tinta);background:none;border:0;padding:0}
+.barra .marca img{width:30px;height:30px}
+.progreso{flex:1;height:5px;border-radius:5px;background:#E4E1DA;overflow:hidden}
+.progreso div{height:100%;width:0;background:linear-gradient(90deg,var(--fl-granate),var(--fl-rojo));transition:width .5s ease}
+.ctl{display:flex;align-items:center;gap:8px}
+.ctl button{border:1px solid #D9D5CD;background:#fff;border-radius:12px;height:44px;min-width:44px;padding:0 14px;font-size:18px}
+.ctl button:hover{border-color:var(--fl-granate)}
+.contador{font-size:17px;color:var(--fl-texto-2);min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
+
+/* 01 Portada */
+.portada{display:grid;grid-template-columns:1fr 640px;align-items:center;height:100%}
+.portada .logo{height:92px}
+.portada h1{font-size:96px;line-height:1;margin:34px 0 18px}
+.portada .equipo{font-size:20px;color:var(--fl-texto-2);margin-top:44px;line-height:1.6}
+.red line,.red path{stroke-linecap:round;fill:none}
+.red .via{stroke-dasharray:600;stroke-dashoffset:600}
+.activa .red .via{animation:trazar 1.6s cubic-bezier(.4,0,.2,1) forwards;animation-delay:calc(var(--i,0) * 160ms + 300ms)}
+@keyframes trazar{to{stroke-dashoffset:0}}
+.red .nodo-p{transform-box:fill-box;transform-origin:center;transform:scale(0)}
+.activa .red .nodo-p{animation:brotar .5s cubic-bezier(.3,1.5,.5,1) forwards;animation-delay:calc(var(--i,0) * 160ms + 1100ms)}
+@keyframes brotar{to{transform:scale(1)}}
+.red text{font-size:19px;font-weight:600;fill:var(--fl-tinta)}
+
+/* 02 Problema */
+.dos-col{display:grid;grid-template-columns:1fr 1fr;gap:70px;align-items:center;height:100%}
+.islas{width:100%;height:600px}
+.islas .isla rect{fill:#fff;stroke:#D9D5CD;stroke-width:1.5}
+.islas .isla text{font-size:22px;font-weight:600;fill:var(--fl-tinta);text-anchor:middle}
+.islas .isla .sub{font-size:16px;font-weight:400;fill:var(--fl-texto-2)}
+.islas .roto{stroke:#C9C4BA;stroke-width:3;stroke-dasharray:6 12;fill:none;transition:opacity .6s}
+.islas .unido{stroke:var(--fl-rojo);stroke-width:5;fill:none;stroke-linecap:round;stroke-dasharray:420;stroke-dashoffset:420;transition:stroke-dashoffset 1.2s cubic-bezier(.4,0,.2,1)}
+.islas .centro{opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(.6);transition:opacity .5s .5s,transform .6s .5s cubic-bezier(.3,1.4,.5,1)}
+.islas.conectadas .roto{opacity:0}
+.islas.conectadas .unido{stroke-dashoffset:0}
+.islas.conectadas .centro{opacity:1;transform:none}
+.preguntas{display:flex;flex-direction:column;gap:12px;margin:30px 0 34px}
+.preguntas span{font-size:25px;font-family:var(--fl-fuente-titulo);color:var(--fl-granate);padding-left:22px;border-left:4px solid var(--fl-rojo)}
+
+/* 03 Recorrido */
+.recorrido{position:relative;margin-top:30px;height:280px}
+.recorrido svg{position:absolute;inset:0;width:100%;height:100%}
+.pasos{position:absolute;inset:0;display:grid;grid-template-columns:repeat(6,1fr)}
+.paso{display:flex;flex-direction:column;align-items:center;gap:16px;background:none;border:0;padding:0;padding-top:70px}
+.paso .punto{width:74px;height:74px;border-radius:50%;background:#fff;border:3px solid #D3CEC5;display:grid;place-items:center;font-size:26px;font-weight:700;color:#9A958C;transition:all .35s}
+.paso b{font-size:23px;font-family:var(--fl-fuente-titulo);font-weight:600;color:#8A857C;transition:color .35s}
+.paso.encendido .punto{border-color:var(--fl-granate);background:var(--fl-granate);color:#fff;box-shadow:0 0 0 10px #8C1D3518}
+.paso.encendido b{color:var(--fl-tinta)}
+.paso.final.encendido .punto{background:var(--fl-teal);border-color:var(--fl-teal);box-shadow:0 0 0 10px #157A7A1c}
+.recorrido .curso{stroke:var(--fl-rojo);stroke-width:6;fill:none;stroke-linecap:round;transition:stroke-dashoffset .7s ease}
+.explica{display:grid;grid-template-columns:1fr 520px;gap:48px;align-items:start;margin-top:8px;min-height:300px}
+.explica h3{font-size:34px;margin-bottom:12px}
+.explica .clase{margin-top:18px;font-size:18px;color:var(--fl-texto-2)}
+.explica img{border-radius:12px;border:1px solid #D9D5CD;width:100%;box-shadow:0 14px 40px #1c22301a;cursor:zoom-in}
+
+/* 04 Propuesta con puntos sobre captura real */
+.propuesta{display:grid;grid-template-columns:960px 1fr;gap:48px;align-items:start;margin-top:6px}
+.lienzo{position:relative}
+.pin{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:3px solid #fff;background:var(--fl-teal);color:#fff;font-size:20px;font-weight:700;box-shadow:0 6px 18px #0f3a3a55;transition:transform .2s,background .2s}
+.pin:hover{transform:scale(1.1)}
+.pin.sel{background:var(--fl-granate);transform:scale(1.15)}
+.ficha-pin{background:#fff;border:1px solid var(--fl-linea);border-radius:18px;padding:30px 32px;min-height:380px}
+.ficha-pin .n{font-size:16px;font-weight:700;letter-spacing:.14em;color:var(--fl-teal);text-transform:uppercase}
+.ficha-pin h3{margin:10px 0 14px}
+.ficha-pin .texto{font-size:21px}
+
+/* 05 Mapa del ecosistema */
+.mapa{position:absolute;left:40px;right:40px;top:170px;bottom:10px}
+.mapa svg{width:100%;height:100%}
+.mapa .rayo{stroke:#D8D3CA;stroke-width:2;transition:stroke .3s,stroke-width .3s}
+.mapa .rayo.on{stroke:var(--fl-rojo);stroke-width:4}
+.nodo{cursor:pointer;outline:none}
+.nodo circle.fondo{fill:#fff;stroke:#D3CEC5;stroke-width:2;transition:all .3s}
+.nodo .ico{fill:none;stroke:var(--fl-granate);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.nodo text{font-size:21px;font-weight:600;fill:var(--fl-tinta);text-anchor:middle}
+.nodo text.sub{font-size:15px;font-weight:400;fill:var(--fl-texto-2)}
+.nodo:hover circle.fondo,.nodo:focus-visible circle.fondo{stroke:var(--fl-granate);stroke-width:3}
+.nodo.on circle.fondo{fill:var(--fl-granate);stroke:var(--fl-granate)}
+.nodo.on .ico{stroke:#fff}
+.nodo.tec .ico{stroke:var(--fl-teal)}
+.nodo.tec.on circle.fondo{fill:var(--fl-teal);stroke:var(--fl-teal)}
+.nodo.tec.on .ico{stroke:#fff}
+
+/* Panel lateral del mapa */
+.panel{position:absolute;top:0;right:0;bottom:72px;width:660px;background:#fff;border-left:1px solid var(--fl-linea);box-shadow:-30px 0 80px #1c223022;padding:34px 44px;overflow:auto;transform:translateX(105%);visibility:hidden;transition:transform .5s cubic-bezier(.2,.75,.2,1),visibility 0s linear .5s;z-index:20}
+.panel.abierto{transform:none;visibility:visible;transition-delay:0s}
+.panel .cerrar{position:absolute;top:22px;right:22px;width:48px;height:48px;border-radius:50%;border:1px solid #D9D5CD;background:#fff;font-size:22px}
+.panel h3{font-size:38px;margin:6px 0 10px}
+.panel .bloque{margin-top:18px}
+.panel .captura{max-height:290px;object-fit:cover;object-position:top}
+.panel .bloque b{display:block;font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--fl-texto-2);margin-bottom:8px}
+.panel .tecnico{background:var(--fl-menta);border-radius:14px;padding:18px 22px;font-size:20px;line-height:1.5;color:#21403F}
+.panel .enlaces{display:flex;flex-wrap:wrap;gap:12px 22px}
+.hueco{border:2px dashed #CFC9BE;border-radius:14px;padding:28px;text-align:center;font-size:19px;color:var(--fl-texto-2);background:#FBFAF8}
+
+/* 06 Arquitectura */
+.arq{display:grid;grid-template-columns:1080px 1fr;gap:36px;margin-top:4px}
+.arq svg{width:100%;height:600px}
+.capa{cursor:pointer}
+.capa rect{transition:stroke .25s,stroke-width .25s,fill .25s}
+.capa:hover rect.caja,.capa.on rect.caja{stroke:var(--fl-granate);stroke-width:3}
+.capa text{font-size:20px;fill:var(--fl-tinta)}
+.capa text.t{font-family:var(--fl-fuente-titulo);font-weight:600;font-size:23px}
+.capa text.s{font-size:16px;fill:var(--fl-texto-2)}
+.arq .linea{stroke:#A9A397;stroke-width:2.5;fill:none}
+.ficha-capa{background:#fff;border:1px solid var(--fl-linea);border-radius:18px;padding:28px 30px}
+.ficha-capa h3{margin-bottom:12px}
+
+/* 07 Consistencia */
+.escenarios{display:flex;gap:12px;margin:6px 0 24px}
+.escenarios button{border:1.5px solid #D3CEC5;background:#fff;border-radius:999px;padding:10px 22px;font-size:19px;font-weight:600}
+.escenarios button.on{background:var(--fl-tinta);color:#fff;border-color:var(--fl-tinta)}
+.carrera{display:grid;grid-template-columns:1fr 470px;gap:48px}
+.pista{position:relative;height:360px;background:#fff;border:1px solid var(--fl-linea);border-radius:20px;overflow:hidden}
+.actor{position:absolute;left:34px;width:270px;padding:16px 20px;border-radius:14px;background:#F4F2EE;font-size:19px;line-height:1.35}
+.actor b{display:block;font-size:20px}
+.actor.a{top:40px}.actor.b{bottom:40px}
+.recurso{position:absolute;right:40px;top:50%;transform:translateY(-50%);width:230px;padding:22px;border-radius:16px;border:2px solid var(--fl-tinta);background:#fff;text-align:center;font-size:20px}
+.recurso b{display:block;font-size:30px;font-family:var(--fl-fuente-titulo)}
+.candado{position:absolute;top:-18px;right:-18px;width:42px;height:42px;border-radius:50%;background:var(--fl-tinta);color:#fff;display:grid;place-items:center;font-size:19px;opacity:0;transition:opacity .3s}
+.pista svg{position:absolute;inset:0;width:100%;height:100%}
+.pista .via{stroke-width:5;fill:none;stroke-linecap:round;stroke-dasharray:520;stroke-dashoffset:520}
+.pista .via.a{stroke:var(--fl-teal)}.pista .via.b{stroke:var(--fl-rojo)}
+.resultado{position:absolute;left:34px;right:34px;bottom:12px;font-size:18px;opacity:0;transition:opacity .4s}
+.pista.f1 .via.a{stroke-dashoffset:0;transition:stroke-dashoffset 1s ease}
+.pista.f1 .candado{opacity:1}
+.pista.f2 .via.b{stroke-dashoffset:260;transition:stroke-dashoffset .9s ease}
+.pista.f3 .actor.a{background:var(--fl-verde-fondo)}
+.pista.f3 .actor.b{background:#FCE4E2}
+.pista.f3 .resultado{opacity:1}
+.pista.f3 .candado{opacity:0}
+
+/* 08 Servicios e informes */
+.tres{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.pdf{background:#fff;border:1px solid var(--fl-linea);border-radius:18px;padding:24px 26px;display:flex;flex-direction:column;gap:10px}
+.pdf h3{font-size:25px}
+.pdf .param{font-family:Consolas,monospace;font-size:16px;color:var(--fl-granate)}
+.pdf .hueco{padding:18px;font-size:16px;margin-top:auto}
+
+/* 09 Colaboración */
+.flujo-git{position:relative;height:150px;margin:4px 0 26px}
+.flujo-git svg{position:absolute;inset:0;width:100%;height:100%}
+.flujo-git .etapa rect{fill:#fff;stroke:#D3CEC5;stroke-width:2}
+.flujo-git .etapa text{font-size:20px;font-weight:600;text-anchor:middle;fill:var(--fl-tinta)}
+.flujo-git .etapa.dev rect{fill:var(--fl-tinta);stroke:var(--fl-tinta)}
+.flujo-git .etapa.dev text{fill:#fff}
+.flujo-git .etapa.corr rect{fill:var(--fl-rosa);stroke:#EDC3CB}
+.flujo-git .pulso{fill:var(--fl-rojo);opacity:0}
+.activa .flujo-git .pulso{animation:viajar 3.2s cubic-bezier(.45,0,.3,1) .8s 2 both}
+@keyframes viajar{0%{offset-distance:0%;opacity:1}92%{opacity:1}100%{offset-distance:100%;opacity:0}}
+.colab{display:grid;grid-template-columns:600px 1fr;gap:36px}
+.prs{display:grid;grid-template-columns:1fr;gap:9px}
+.pr{display:grid;grid-template-columns:70px 1fr auto;align-items:center;gap:12px;background:#fff;border:1px solid var(--fl-linea);border-radius:12px;padding:9px 16px;text-decoration:none;font-size:18px;transition:border-color .2s}
+.pr:hover{border-color:var(--fl-granate)}
+.pr b{font-family:Consolas,monospace;color:var(--fl-granate)}
+.pr small{font-size:15px;color:var(--fl-texto-2)}
+.historias{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.historia{background:#fff;border:1px solid var(--fl-linea);border-radius:16px;padding:20px 22px;display:flex;flex-direction:column;gap:8px}
+.historia .q{font-size:15px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.historia .q.bloq{color:#B3261E}.historia .q.camb{color:var(--fl-ambar)}.historia .q.apr{color:var(--fl-verde)}
+.historia p{font-size:18px;line-height:1.45;color:#3A4250}
+
+/* 10 Pruebas */
+.matriz{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.req{background:#fff;border:1px solid var(--fl-linea);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:8px;min-height:132px}
+.req b{font-size:15px;letter-spacing:.1em;color:var(--fl-texto-2)}
+.req span.n{font-size:21px;font-family:var(--fl-fuente-titulo);line-height:1.2}
+.req .chip{align-self:flex-start;font-size:14px;margin-top:auto}
+.leyenda{display:flex;gap:14px;flex-wrap:wrap;margin:16px 0 0}
+.ejecucion{margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.ejecucion div{background:#fff;border:1px solid var(--fl-linea);border-radius:16px;padding:18px 22px;font-size:19px;line-height:1.45}
+.ejecucion strong{font-size:34px;font-family:var(--fl-fuente-titulo);color:var(--fl-teal);display:block}
+
+/* 11 Demostración */
+.demo{display:grid;grid-template-columns:800px 1fr;gap:48px;align-items:start}
+.guion{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.guion li{display:grid;grid-template-columns:52px 1fr;gap:14px;align-items:start;background:#fff;border:1px solid var(--fl-linea);border-radius:14px;padding:12px 18px}
+.guion .num{font-family:var(--fl-fuente-titulo);font-size:36px;color:var(--fl-rojo);line-height:1.1}
+.guion h3{font-size:23px}
+.guion p{font-size:18px;line-height:1.4;color:#3A4250}
+
+/* 12 Cierre */
+.cierre{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.cierre h2{font-size:64px;max-width:1200px;margin:34px auto 20px}
+
+/* Foto final: fuera del índice y del contador */
+.diapo.foto{padding:0;background:#111}
+.diapo.foto img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;opacity:0;transform:scale(1.03);transition:opacity 1.2s ease .2s,transform 2.4s cubic-bezier(.2,.7,.2,1) .2s}
+.diapo.foto.activa img{opacity:1;transform:none}
+.escenario.modo-foto .diapos{bottom:0}
+.barra{transition:transform .5s ease}
+.escenario.modo-foto .barra{transform:translateY(100%)}
+
+/* Capas superpuestas */
+.velo{position:fixed;inset:0;background:#141922d9;display:none;z-index:50;place-items:center;padding:3vh 3vw}
+.velo.abierto{display:grid}
+.velo img{max-width:94vw;max-height:84vh;border-radius:10px;background:#fff;box-shadow:0 30px 90px #0008}
+.velo p{color:#E8EAEE;font-size:16px;margin-top:12px;text-align:center;max-width:90vw}
+.velo .cerrar{position:fixed;top:18px;right:22px;width:48px;height:48px;border-radius:50%;border:0;background:#fff;font-size:22px}
+.menu{position:fixed;inset:0;z-index:40;background:#F7F6F3f2;backdrop-filter:blur(8px);display:none;overflow:auto;padding:5vh 6vw}
+.menu.abierto{display:block}
+.menu h2{font-size:34px;margin:0 0 24px}
+.menu ol{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.menu li button{width:100%;text-align:left;background:#fff;border:1px solid var(--fl-linea);border-radius:14px;padding:18px 20px;font-size:18px}
+.menu li button:hover,.menu li button.actual{border-color:var(--fl-granate)}
+.menu li span{display:block;font-size:14px;color:var(--fl-texto-2);letter-spacing:.1em}
+.menu .atajos{margin-top:26px;font-size:16px;color:var(--fl-texto-2)}
+.menu .cerrar{position:fixed;top:18px;right:22px;width:48px;height:48px;border-radius:50%;border:1px solid #D9D5CD;background:#fff;font-size:22px}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}
+  .flujo-git .pulso{display:none}
+}
+@media print{
+  @page{size:1600px 900px;margin:0}
+  html,body{overflow:visible;height:auto;background:#fff}
+  .escenario{position:static;transform:none;box-shadow:none;height:auto;overflow:visible}
+  .diapos{position:static;overflow:visible}
+  .diapo{position:relative;opacity:1;visibility:visible;transform:none;height:900px;overflow:hidden;break-after:page;transition:none}
+  .diapo .entra{animation:none!important}
+  .red .via{stroke-dashoffset:0}
+  .red .nodo-p{transform:none}
+  .diapo.foto img{opacity:1;transform:none}
+  .diapo.foto{break-after:auto}
+  .barra,.panel,.velo,.menu{display:none!important}
+}
+</style>
+</head>
+<body>
+<div class="escenario" id="escenario">
+<main class="diapos" id="diapos">
+
+<!-- 01 · Portada -->
+<section class="diapo" id="inicio" data-titulo="Portada">
+  <div class="portada">
+    <div>
+      <img class="logo entra" src="../marca/flevia-horizontal.svg" alt="Flevia">
+      <h1 class="entra" style="--i:1">Cada donación,<br><span class="acento">una conexión.</span></h1>
+      <p class="grande entra" style="--i:2;max-width:760px">Coordinación y trazabilidad del ciclo de donación sanguínea: del donante a la solicitud del hospital.</p>
+      <p class="equipo entra" style="--i:3">Erving Miranda · Víctor Alcocer · André Guido · Moisés Valle<br>Programación de Aplicaciones de Escritorio · Universidad Americana (UAM) · 2026</p>
+    </div>
+    <svg class="red" viewBox="0 0 640 620" aria-hidden="true">
+      <path class="via" style="--i:0" d="M170 560 V250 a110 110 0 0 1 110 -110 h120" stroke="#8C1D35" stroke-width="30"/>
+      <path class="via" style="--i:1" d="M170 420 a70 70 0 0 1 70 -70 h80" stroke="#D6506A" stroke-width="30"/>
+      <path class="via" style="--i:2" d="M450 140 C540 140 560 260 600 300" stroke="#E7E3DC" stroke-width="6"/>
+      <path class="via" style="--i:3" d="M380 350 C470 350 470 470 560 500" stroke="#E7E3DC" stroke-width="6"/>
+      <circle class="nodo-p" style="--i:2" cx="458" cy="140" r="42" fill="#157A7A"/>
+      <circle class="nodo-p" style="--i:3" cx="372" cy="350" r="34" fill="#157A7A"/>
+      <circle class="nodo-p" style="--i:4" cx="600" cy="300" r="14" fill="#4FC3BB"/>
+      <circle class="nodo-p" style="--i:5" cx="560" cy="500" r="14" fill="#4FC3BB"/>
+      <text x="458" y="72" text-anchor="middle">Donante</text>
+      <text x="372" y="420" text-anchor="middle">Unidad</text>
+      <text x="560" y="548" text-anchor="middle">Hospital</text>
+    </svg>
+  </div>
+</section>
+
+<!-- 02 · Problema -->
+<section class="diapo" id="problema" data-titulo="El punto de partida">
+  <div class="dos-col">
+    <div>
+      <div class="ceja entra">01 · El punto de partida</div>
+      <h2 class="entra" style="--i:1">Los recursos y las necesidades existen. Lo difícil es que se encuentren a tiempo.</h2>
+      <div class="preguntas entra" style="--i:2"><span>¿Qué unidades tenemos y cuándo vencen?</span><span>¿Qué está pidiendo cada hospital?</span><span>Si no alcanza, ¿a quién podemos acudir?</span></div>
+      <p class="texto entra" style="--i:3">Cuando donantes, donaciones, unidades y solicitudes viven en registros separados, responder estas preguntas cuesta tiempo. Esa falta de coordinación, que percibimos en el contexto nicaragüense, motivó el proyecto.</p>
+      <p class="nota entra" style="--i:4;margin-top:18px">Es una motivación, no una estadística: no presentamos cifras nacionales.</p>
+    </div>
+    <div class="entra" style="--i:2">
+      <svg class="islas" id="islas" viewBox="0 0 640 600" role="img" aria-label="Cuatro registros aislados que Flevia conecta">
+        <path class="roto" d="M170 130 L470 130 M150 170 L150 430 M490 170 L490 430 M170 470 L470 470"/>
+        <path class="unido" d="M200 150 Q320 300 320 300"/><path class="unido" d="M440 150 Q320 300 320 300"/>
+        <path class="unido" d="M200 450 Q320 300 320 300"/><path class="unido" d="M440 450 Q320 300 320 300"/>
+        <g class="isla"><rect x="40" y="90" width="230" height="90" rx="18"/><text x="155" y="132">Donantes</text><text class="sub" x="155" y="158">aptitud e historial</text></g>
+        <g class="isla"><rect x="370" y="90" width="230" height="90" rx="18"/><text x="485" y="132">Campañas</text><text class="sub" x="485" y="158">jornadas y lugares</text></g>
+        <g class="isla"><rect x="40" y="420" width="230" height="90" rx="18"/><text x="155" y="462">Unidades</text><text class="sub" x="155" y="488">grupo y caducidad</text></g>
+        <g class="isla"><rect x="370" y="420" width="230" height="90" rx="18"/><text x="485" y="462">Solicitudes</text><text class="sub" x="485" y="488">urgencia y saldo</text></g>
+        <g class="centro"><circle cx="320" cy="300" r="66" fill="#fff" stroke="#8C1D35" stroke-width="3"/><image href="../marca/flevia-isotipo.svg" x="290" y="268" width="62" height="62"/></g>
+      </svg>
+      <div style="text-align:center"><button class="boton primario" id="btnConectar">Conectar los registros</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- 03 · Recorrido -->
+<section class="diapo" id="recorrido" data-titulo="El recorrido de una donación">
+  <div class="ceja entra">02 · Qué conecta Flevia</div>
+  <h2 class="entra" style="--i:1">El recorrido de una donación, de punta a punta.</h2>
+  <div class="recorrido entra" style="--i:2">
+    <svg viewBox="0 0 1424 280" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M118 107 H1306" stroke="#E2DED6" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path class="curso" id="curso" d="M118 107 H1306" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+    </svg>
+    <div class="pasos" id="pasos"></div>
+  </div>
+  <div class="explica" id="explica">
+    <div><h3 id="expTitulo"></h3><p class="texto" id="expTexto"></p><p class="clase" id="expClase"></p></div>
+    <figure style="margin:0"><img id="expImg" alt=""><figcaption class="pie-captura" id="expPie"></figcaption></figure>
+  </div>
+  <div style="position:absolute;right:88px;top:74px;display:flex;gap:12px">
+    <button class="boton primario" id="btnReproducir">▶ Reproducir</button>
+  </div>
+</section>
+
+<!-- 04 · Propuesta -->
+<section class="diapo" id="propuesta" data-titulo="Propuestas y candidatos">
+  <div class="ceja entra">03 · Lo que nos diferencia</div>
+  <h2 class="entra" style="--i:1">No solo registra: propone y orienta.</h2>
+  <div class="propuesta">
+    <div class="lienzo entra" style="--i:2" id="lienzo">
+      <img class="captura" src="../evidencias/F2-solicitudes-candidatos.png" alt="Solicitudes: propuesta de unidades y candidatos orientativos" data-pie="Solicitudes (entrega F2): SOL-003 con saldo 2, una unidad propuesta y dos candidatos orientativos.">
+    </div>
+    <div class="ficha-pin entra" style="--i:3" aria-live="polite">
+      <div class="n" id="pinNum">Toque un punto</div>
+      <h3 id="pinTitulo">Una solicitud real, paso a paso</h3>
+      <p class="texto" id="pinTexto">Esta captura es de la aplicación con datos de demostración. Cada punto explica qué decide Flevia y qué decide el operador.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 05 · Mapa del ecosistema -->
+<section class="diapo" id="mapa" data-titulo="Mapa del ecosistema">
+  <div class="ceja entra">04 · Exploración libre</div>
+  <h2 class="entra" style="--i:1;font-size:48px">Explore Flevia por módulos.</h2>
+  <p class="nota entra" style="--i:1;margin-top:-10px">Seleccione un nodo: qué aporta, una captura real, un detalle técnico y sus enlaces.</p>
+  <div class="mapa entra" style="--i:2"><svg id="svgMapa" viewBox="0 0 1520 640" role="group" aria-label="Mapa de módulos de Flevia"></svg></div>
+</section>
+
+<!-- 06 · Arquitectura -->
+<section class="diapo" id="arquitectura" data-titulo="Arquitectura">
+  <div class="ceja entra">05 · Arquitectura</div>
+  <h2 class="entra" style="--i:1;font-size:48px;margin-bottom:10px">Capas claras, operaciones lentas fuera de la interfaz.</h2>
+  <div class="arq">
+    <svg class="entra" style="--i:2" viewBox="0 0 1080 600" role="group" aria-label="Diagrama de arquitectura de Flevia">
+      <defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#A9A397"/></marker></defs>
+      <path class="linea" d="M330 114 V140" marker-end="url(#fl)"/>
+      <path class="linea" d="M330 234 V260" marker-end="url(#fl)"/>
+      <path class="linea" d="M330 354 V384" marker-end="url(#fl)"/>
+      <path class="linea" d="M630 66 H700" marker-end="url(#fl)"/>
+      <path class="linea" d="M630 188 H700" marker-end="url(#fl)"/>
+      <g class="capa" data-capa="ui"><rect class="caja" x="30" y="20" width="600" height="94" rx="16" fill="#fff" stroke="#D3CEC5" stroke-width="2"/><text class="t" x="56" y="58">JavaFX · FXML · CSS</text><text class="s" x="56" y="88">Controladores y TareaSegundoPlano (BD, HTTP y PDF fuera del hilo de la interfaz)</text></g>
+      <g class="capa" data-capa="servicios"><rect class="caja" x="30" y="142" width="600" height="92" rx="16" fill="#fff" stroke="#D3CEC5" stroke-width="2"/><text class="t" x="56" y="180">Servicios de negocio</text><text class="s" x="56" y="210">Donantes · Donaciones · Inventario · Solicitudes · Informes</text></g>
+      <g class="capa" data-capa="dao"><rect class="caja" x="30" y="262" width="600" height="92" rx="16" fill="#fff" stroke="#D3CEC5" stroke-width="2"/><text class="t" x="56" y="300">DAO · JPA / Hibernate</text><text class="s" x="56" y="330">Transacciones con rollback y bloqueos de fila en las operaciones rivales</text></g>
+      <g class="capa" data-capa="bd"><rect class="caja" x="30" y="386" width="600" height="96" rx="16" fill="#F1F5F5" stroke="#B9DCDA" stroke-width="2"/><text class="t" x="56" y="426">PostgreSQL en Supabase</text><text class="s" x="56" y="456">Esquema por scripts SQL versionados; Hibernate solo valida</text></g>
+      <g class="capa" data-capa="rest"><rect class="caja" x="700" y="20" width="350" height="94" rx="16" fill="#fff" stroke="#D3CEC5" stroke-width="2"/><text class="t" x="724" y="58">Servicios REST</text><text class="s" x="724" y="88">Open-Meteo (localidades) · Nager.Date (feriados)</text></g>
+      <g class="capa" data-capa="informes"><rect class="caja" x="700" y="142" width="350" height="212" rx="16" fill="#fff" stroke="#D3CEC5" stroke-width="2"/><text class="t" x="724" y="180">JasperReports</text><text class="s" x="724" y="210">MotorInformes compila 3 JRXML</text><text x="724" y="252">▢ Carnet de donante</text><text x="724" y="284">▢ Constancia de donación</text><text x="724" y="316">▢ Unidades próximas a vencer</text></g>
+      <g class="capa" data-capa="git"><rect class="caja" x="30" y="520" width="1020" height="70" rx="16" fill="none" stroke="#B5AFA4" stroke-width="2" stroke-dasharray="8 8"/><text class="t" x="56" y="563">GitHub</text><text class="s" x="170" y="562">Proceso de desarrollo: ramas feature/*, PR, revisiones y merge. No se ejecuta junto con la aplicación.</text></g>
+    </svg>
+    <div class="ficha-capa entra" style="--i:3" aria-live="polite">
+      <div class="ceja" id="capaCeja" style="font-size:14px">Seleccione una capa</div>
+      <h3 id="capaTitulo">Cómo se organiza</h3>
+      <p class="texto" id="capaTexto" style="font-size:20px">Cada capa tiene una responsabilidad. Toque una caja del diagrama para ver qué hace y dónde está en el código.</p>
+      <p style="margin-top:18px" id="capaEnlace"></p>
+      <p style="margin-top:22px"><a class="boton" href="https://app.eraser.io/workspace/b7blp4H88CKVS6VMaj0o" target="_blank" rel="noopener">Abrir el diagrama en Eraser ↗</a></p>
+      <p class="nota" style="margin-top:18px;font-size:16px">Ajuste respecto del código: los clientes REST los llama <code>CampaniasController</code>, no un servicio.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 07 · Consistencia -->
+<section class="diapo" id="consistencia" data-titulo="Concurrencia y consistencia">
+  <div class="ceja entra">06 · Concurrencia y consistencia</div>
+  <h2 class="entra" style="--i:1;font-size:50px">Dos operadores, una misma unidad: solo uno puede ganar.</h2>
+  <div class="escenarios entra" style="--i:2" id="escenarios"></div>
+  <div class="carrera">
+    <div class="pista entra" style="--i:3" id="pista">
+      <svg viewBox="0 0 900 360" preserveAspectRatio="none" aria-hidden="true">
+        <path class="via a" d="M310 90 C470 90 470 180 630 180"/>
+        <path class="via b" d="M310 270 C470 270 470 180 630 180"/>
+      </svg>
+      <div class="actor a"><b id="actorA"></b><span id="actorAt"></span></div>
+      <div class="actor b"><b id="actorB"></b><span id="actorBt"></span></div>
+      <div class="recurso"><span class="candado">🔒</span><span id="recursoT"></span><b id="recursoN"></b></div>
+      <p class="resultado" id="resultado"></p>
+    </div>
+    <div class="entra" style="--i:4">
+      <img class="captura" src="../evidencias/F2-solicitudes-conflicto.png" alt="Conflicto: la unidad fue descartada y no se asignó ninguna" data-pie="Solicitudes (F2): la unidad U-006 fue descartada por otra operación; la asignación se revierte completa.">
+      <p class="pie-captura">Captura real del conflicto (S3). Clic para ampliar.</p>
+      <p class="texto" style="font-size:19px;margin-top:16px" id="explicaEscenario"></p>
+      <p style="margin-top:14px"><button class="boton" id="btnSimular">▶ Simular</button> <a class="enlace" href="../evidencias/F2-T05-T06-S2-S4.txt" target="_blank">Evidencia S2–S4</a> · <a class="enlace" href="../evidencias/E-T03.txt" target="_blank">S1</a></p>
+    </div>
+  </div>
+</section>
+
+<!-- 08 · Servicios e informes -->
+<section class="diapo" id="servicios" data-titulo="Servicios web e informes">
+  <div class="ceja entra">07 · Servicios web e informes</div>
+  <h2 class="entra" style="--i:1;font-size:50px">Datos de afuera, documentos hacia afuera.</h2>
+  <div style="display:grid;grid-template-columns:780px 1fr;gap:44px">
+    <div class="entra" style="--i:2">
+      <img class="captura" src="../evidencias/D-campanias-1200.png" alt="Campañas con sugerencias de localidad y aviso de feriado" data-pie="Campañas (entrega D): localidades sugeridas por Open-Meteo y aviso de feriado de Nager.Date para el 08/12/2026.">
+      <p class="pie-captura">Campañas: localidades de Open-Meteo y aviso de feriado de Nager.Date.</p>
+      <p class="texto" style="font-size:19px;margin-top:12px">Si el servicio no responde, se avisa junto al campo y el lugar se escribe a mano. La campaña se guarda igual.</p>
+    </div>
+    <div class="entra" style="--i:3">
+      <div class="tres" style="grid-template-columns:1fr">
+        <div class="pdf"><h3>Carnet de donante</h3><span class="param">P_ID_DONANTE</span><p class="nota">Tamaño CR80; solo para donantes activos.</p></div>
+        <div class="pdf"><h3>Constancia de donación</h3><span class="param">P_ID_DONACION</span><p class="nota">Distingue la fecha de donación de la de emisión.</p></div>
+        <div class="pdf"><h3>Unidades próximas a vencer</h3><span class="param">P_FECHA_INICIO · P_FECHA_FIN · P_COMPONENTE · P_GRUPO</span><p class="nota">Agrupado por componente, con subtotales, total y estado vacío.</p></div>
+      </div>
+      <div class="hueco" style="margin-top:16px">Muestras PDF pendientes: se incorporarán cuando se verifiquen a mano desde <code>Launcher</code>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 09 · Colaboración -->
+<section class="diapo" id="equipo" data-titulo="Desarrollo colaborativo">
+  <div class="ceja entra">08 · Cómo trabajamos</div>
+  <h2 class="entra" style="--i:1;font-size:48px;margin-bottom:8px">Cada módulo entró por un PR revisado.</h2>
+  <div class="flujo-git entra" style="--i:2">
+    <svg viewBox="0 0 1424 150" aria-hidden="true">
+      <path id="rutaGit" d="M110 75 H1320" stroke="#D8D3CA" stroke-width="4" fill="none"/>
+      <path d="M830 45 C830 4 590 4 590 45" stroke="#EDC3CB" stroke-width="3" fill="none" stroke-dasharray="6 7"/>
+      <text x="710" y="14" text-anchor="middle" font-size="15" fill="#8C1D35">se repite hasta aprobar</text>
+      <circle class="pulso" r="11" style="offset-path:path('M110 75 H1310')"/>
+      <g class="etapa"><rect x="20" y="45" width="180" height="60" rx="14"/><text x="110" y="82">feature/*</text></g>
+      <g class="etapa"><rect x="260" y="45" width="180" height="60" rx="14"/><text x="350" y="82">Pull request</text></g>
+      <g class="etapa"><rect x="500" y="45" width="180" height="60" rx="14"/><text x="590" y="82">Revisión</text></g>
+      <g class="etapa corr"><rect x="740" y="45" width="180" height="60" rx="14"/><text x="830" y="82">Correcciones</text></g>
+      <g class="etapa"><rect x="980" y="45" width="180" height="60" rx="14"/><text x="1070" y="82">Merge commit</text></g>
+      <g class="etapa dev"><rect x="1220" y="45" width="180" height="60" rx="14"/><text x="1310" y="82">develop</text></g>
+    </svg>
+  </div>
+  <div class="colab">
+    <div class="prs entra" style="--i:3" id="listaPR"></div>
+    <div class="historias entra" style="--i:4">
+      <div class="historia"><span class="q bloq">Bloqueante · PR #6</span><p>André bloqueó la integración REST: el código usaba la columna <code>version</code>, pero la migración V005 no estaba aplicada en Supabase. Se aplicó, se documentó y luego aprobó.</p><a class="enlace ext" href="https://github.com/ErvingMiranda/RedDonantes/pull/6#pullrequestreview-6124087550" target="_blank" rel="noopener">Ver revisión</a></div>
+      <div class="historia"><span class="q camb">Cambios pedidos · PR #3</span><p>Erving pidió avisar cuando falta un FXML y actualizar las pruebas documentadas. André lo corrigió y la ventana principal se aprobó.</p><a class="enlace ext" href="https://github.com/ErvingMiranda/RedDonantes/pull/3#pullrequestreview-6105873625" target="_blank" rel="noopener">Ver aprobación</a></div>
+      <div class="historia"><span class="q camb">Cambios pedidos · PR #4</span><p>En Donantes se pidió una prueba de conflicto entre ediciones independientes y la revisión manual desde Launcher. Víctor y André la agregaron.</p><a class="enlace ext" href="https://github.com/ErvingMiranda/RedDonantes/pull/4#pullrequestreview-6120325763" target="_blank" rel="noopener">Ver revisión</a></div>
+      <div class="historia"><span class="q apr">Aprobado con correcciones · PR #7</span><p>La revisión de Donaciones encontró cuatro problemas; se corrigieron sobre el trabajo inicial de Moisés antes de fusionar.</p><a class="enlace ext" href="https://github.com/ErvingMiranda/RedDonantes/pull/7#pullrequestreview-6132017142" target="_blank" rel="noopener">Ver revisión</a></div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 · Pruebas -->
+<section class="diapo" id="pruebas" data-titulo="Pruebas y evidencias">
+  <div class="ceja entra">09 · Pruebas y evidencias</div>
+  <h2 class="entra" style="--i:1;font-size:48px;margin-bottom:16px">Cada requisito apunta a una prueba y a su evidencia.</h2>
+  <div class="matriz entra" style="--i:2" id="matriz"></div>
+  <div class="leyenda entra" style="--i:3"><span class="chip ok">Documentada</span><span class="chip rep">Reportada por el responsable</span><span class="chip pend">Pendiente</span><span class="chip regla">Regla por confirmar</span></div>
+  <div class="ejecucion entra" style="--i:4">
+    <div><strong>220 pruebas · 0 fallos</strong><code>.\mvnw.cmd clean verify</code> sobre esta rama, que ya incluye F2 y G (1/12/2026, JDK 21.0.13). No incluye las pruebas de integración con PostgreSQL.</div>
+    <div><strong class="acento" style="color:var(--fl-granate)">No se suman</strong>Los conteos de F2 y G se ejecutaron en ramas distintas antes de integrarse. Detalle en la <a class="enlace" href="../requisitos/matriz-pruebas.md" target="_blank">matriz R1–R10</a>.</div>
+  </div>
+</section>
+
+<!-- 11 · Demostración -->
+<section class="diapo" id="demo" data-titulo="Guion de la demostración">
+  <div class="ceja entra">10 · Demostración</div>
+  <h2 class="entra" style="--i:1;font-size:50px">Una historia operativa, no un paseo por pestañas.</h2>
+  <div class="demo">
+    <figure class="entra" style="--i:2;margin:0">
+      <img class="captura" src="../evidencias/FL-inicio-marca.png" alt="Flevia al abrirse: barra lateral con la marca y la vista Inicio" data-pie="Flevia abierta desde javafx:run el 1/12/2026: marca en la barra lateral, título e ícono de la ventana. La vista Inicio todavía muestra datos de muestra.">
+      <figcaption class="pie-captura">Así abre Flevia hoy: marca, título e ícono de ventana. Inicio aún usa datos de muestra.</figcaption>
+    </figure>
+    <ol class="guion">
+      <li class="entra" style="--i:3"><span class="num">1</span><div><h3>Registrar</h3><p>Un donante ficticio y su donación: se generan las unidades.</p></div></li>
+      <li class="entra" style="--i:4"><span class="num">2</span><div><h3>Seguir</h3><p>Las unidades en Inventario, con filtros y caducidad.</p></div></li>
+      <li class="entra" style="--i:5"><span class="num">3</span><div><h3>Coordinar</h3><p>Solicitud urgente: propuesta, asignación parcial y candidatos.</p></div></li>
+      <li class="entra" style="--i:6"><span class="num">4</span><div><h3>Documentar</h3><p>Carnet, constancia por número de donación e informe por vencer.</p></div></li>
+      <li class="entra" style="--i:7"><span class="num">5</span><div><h3>Resistir</h3><p>Feriados y localidades por REST; conflicto o pérdida de conexión.</p></div></li>
+    </ol>
+  </div>
+  <p class="nota entra" style="--i:8;margin-top:18px">Plan B: si algo no responde en el aula, mostramos la evidencia documentada y lo decimos. No improvisamos resultados.</p>
+</section>
+
+<!-- 12 · Cierre -->
+<section class="diapo" id="cierre" data-titulo="Cierre">
+  <div class="cierre">
+    <img class="entra" src="../marca/flevia-logo.svg" alt="Flevia. Cada donación, una conexión" style="height:220px">
+    <h2 class="entra" style="--i:1">Conectar la información cambia lo que un equipo puede hacer con ella.</h2>
+    <p class="grande entra" style="--i:2;max-width:1100px">Flevia es un prototipo académico con datos ficticios y reglas simuladas. No sustituye el criterio médico ni representa un convenio con ninguna institución.</p>
+    <div class="entra" style="--i:3;display:flex;gap:16px;margin-top:40px">
+      <button class="boton primario" data-ir="mapa">Volver al mapa</button>
+      <a class="boton" href="https://github.com/ErvingMiranda/RedDonantes" target="_blank" rel="noopener">Repositorio ↗</a>
+      <a class="boton" href="../requisitos/matriz-pruebas.md" target="_blank">Matriz de pruebas</a>
+    </div>
+    <p class="grande entra" style="--i:4;margin-top:46px;font-family:var(--fl-fuente-titulo);color:var(--fl-granate)">¿Preguntas?</p>
+  </div>
+</section>
+
+<section class="diapo foto" id="final" data-titulo="Final" data-oculta aria-label="Foto del equipo">
+  <img src="img/equipo.jpg" alt="Foto de cierre del equipo de Flevia">
+</section>
+
+</main>
+
+<aside class="panel" id="panel" aria-label="Detalle del módulo" aria-hidden="true">
+  <button class="cerrar" id="cerrarPanel" aria-label="Cerrar panel">✕</button>
+  <div class="ceja" id="pCeja">Módulo</div>
+  <h3 id="pTitulo"></h3>
+  <p class="texto" id="pAporta" style="font-size:21px"></p>
+  <div class="bloque" id="pFigura"></div>
+  <div class="bloque"><b>Detalle técnico</b><div class="tecnico" id="pTecnico"></div></div>
+  <div class="bloque"><b>Código y evidencia</b><div class="enlaces" id="pEnlaces"></div></div>
+</aside>
+
+<nav class="barra" aria-label="Navegación de la presentación">
+  <button class="marca" data-ir="inicio" title="Ir a la portada"><img src="../marca/flevia-isotipo.svg" alt="">Flevia</button>
+  <div class="progreso"><div id="progreso"></div></div>
+  <div class="ctl">
+    <button id="btnMenu" title="Índice (M)">☰ Índice</button>
+    <button data-ir="mapa" title="Mapa interactivo">◎ Mapa</button>
+    <button id="btnPantalla" title="Pantalla completa (F)">⛶</button>
+    <button id="btnAnterior" aria-label="Anterior">←</button>
+    <span class="contador" id="contador">1 / 12</span>
+    <button id="btnSiguiente" aria-label="Siguiente">→</button>
+  </div>
+</nav>
+</div>
+
+<div class="menu" id="menu" role="dialog" aria-label="Índice" aria-hidden="true">
+  <button class="cerrar" id="cerrarMenu" aria-label="Cerrar índice">✕</button>
+  <h2>Índice</h2>
+  <ol id="listaMenu"></ol>
+  <p class="atajos">Atajos: ← → o Re Pág/Av Pág para avanzar · Inicio/Fin · M índice · F pantalla completa · Esc cierra paneles</p>
+</div>
+<div class="velo" id="velo" role="dialog" aria-label="Imagen ampliada" aria-hidden="true">
+  <button class="cerrar" id="cerrarVelo" aria-label="Cerrar imagen">✕</button>
+  <div style="text-align:center"><img id="veloImg" alt=""><p id="veloPie"></p></div>
+</div>
+
+<script>
+const GH = 'https://github.com/ErvingMiranda/RedDonantes';
+const SRC = GH + '/blob/develop/src/main/java/ni/edu/uam/reddonantes/';
+const EV = '../evidencias/';
+const $ = s => document.querySelector(s);
+const reducir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* Escala del escenario */
+function escalar() {
+  document.documentElement.style.setProperty('--s', Math.min(innerWidth / 1600, innerHeight / 900));
+}
+addEventListener('resize', escalar);
+escalar();
+
+/* Navegación */
+const diapos = [...document.querySelectorAll('.diapo')];
+const visibles = diapos.filter(d => !d.hasAttribute('data-oculta'));
+let actual = -1;
+function ir(i) {
+  i = Math.max(0, Math.min(diapos.length - 1, i));
+  if (i === actual) return;
+  diapos.forEach((d, k) => {
+    d.classList.toggle('activa', k === i);
+    d.classList.toggle('atras', k < i);
+  });
+  actual = i;
+  // Una diapositiva oculta no aparece en el índice ni en el contador: la barra se retira y el conteo queda completo.
+  const oculta = diapos[i].hasAttribute('data-oculta');
+  const n = oculta ? visibles.length : visibles.indexOf(diapos[i]) + 1;
+  $('#escenario').classList.toggle('modo-foto', oculta);
+  $('#contador').textContent = n + ' / ' + visibles.length;
+  $('#progreso').style.width = (n / visibles.length * 100) + '%';
+  history.replaceState(null, '', '#' + diapos[i].id);
+  cerrarPanel();
+  cerrarMenu();
+  diapos[i].dispatchEvent(new Event('entrar'));
+}
+const irA = id => ir(diapos.findIndex(d => d.id === id));
+$('#btnAnterior').onclick = () => ir(actual - 1);
+$('#btnSiguiente').onclick = () => ir(actual + 1);
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-ir]');
+  if (b) irA(b.dataset.ir);
+  const img = e.target.closest('img.captura, #expImg, #pFigura img');
+  if (img) ampliar(img);
+});
+
+/* Índice */
+const listaMenu = $('#listaMenu');
+visibles.forEach((d, k) => {
+  const li = document.createElement('li');
+  li.innerHTML = '<button><span>' + String(k + 1).padStart(2, '0') + '</span>' + d.dataset.titulo + '</button>';
+  li.firstChild.onclick = () => ir(diapos.indexOf(d));
+  listaMenu.appendChild(li);
+});
+function abrirMenu() {
+  const botones = [...listaMenu.querySelectorAll('button')];
+  const k = Math.max(0, visibles.indexOf(diapos[actual]));
+  botones.forEach((b, j) => b.classList.toggle('actual', j === k));
+  $('#menu').classList.add('abierto'); $('#menu').setAttribute('aria-hidden', 'false');
+  botones[k].focus();
+}
+function cerrarMenu() { $('#menu').classList.remove('abierto'); $('#menu').setAttribute('aria-hidden', 'true'); }
+$('#btnMenu').onclick = abrirMenu;
+$('#cerrarMenu').onclick = cerrarMenu;
+
+/* Pantalla completa */
+function pantallaCompleta() {
+  if (!document.fullscreenEnabled) return;
+  document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+}
+$('#btnPantalla').onclick = pantallaCompleta;
+
+/* Imagen ampliada */
+function ampliar(img) {
+  $('#veloImg').src = img.src; $('#veloImg').alt = img.alt;
+  $('#veloPie').textContent = img.dataset.pie || img.alt;
+  $('#velo').classList.add('abierto'); $('#velo').setAttribute('aria-hidden', 'false');
+  $('#cerrarVelo').focus();
+}
+function cerrarVelo() { $('#velo').classList.remove('abierto'); $('#velo').setAttribute('aria-hidden', 'true'); }
+$('#cerrarVelo').onclick = cerrarVelo;
+$('#velo').onclick = e => { if (e.target.id === 'velo') cerrarVelo(); };
+
+/* Teclado */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if ($('#velo').classList.contains('abierto')) return cerrarVelo();
+    if ($('#menu').classList.contains('abierto')) return cerrarMenu();
+    if ($('#panel').classList.contains('abierto')) return cerrarPanel();
+    return;
+  }
+  if ($('#velo').classList.contains('abierto') || $('#menu').classList.contains('abierto')) return;
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  const enControl = e.target.closest && e.target.closest('button, a, .nodo, .capa');
+  if (['ArrowRight', 'PageDown'].includes(e.key) || (e.key === ' ' && !enControl)) { e.preventDefault(); ir(actual + 1); }
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); ir(actual - 1); }
+  else if (e.key === 'Home') ir(0);
+  else if (e.key === 'End') ir(diapos.indexOf(visibles.at(-1)));
+  else if (e.key === 'm' || e.key === 'M') abrirMenu();
+  else if (e.key === 'f' || e.key === 'F') pantallaCompleta();
+});
+
+/* 02 · Conectar registros */
+$('#btnConectar').onclick = () => {
+  const c = $('#islas').classList.toggle('conectadas');
+  $('#btnConectar').textContent = c ? 'Volver a separarlos' : 'Conectar los registros';
+};
+
+/* 03 · Recorrido */
+const PASOS = [
+  ['Donante', 'Se registra una sola vez por cédula. Su aptitud se evalúa con reglas simuladas y su historial se conserva aunque se dé de baja.', 'DonanteService · DonanteDAO', 'C1-donantes-lista.png', 'Lista de donantes (entrega C1).'],
+  ['Donación', 'En una transacción se bloquea al donante, se revalida su aptitud con su última donación real y se guardan la donación y sus unidades. Si algo falla, no queda nada a medias.', 'DonacionService · DonacionDAO', 'B-donaciones-apto.png', 'Formulario de Donaciones (interfaz de la entrega B, con datos de muestra).'],
+  ['Unidad', 'Cada unidad lleva componente, grupo ABO/Rh y caducidad. El inventario muestra primero las que vencen antes.', 'InventarioService · UnidadSanguineaDAO', 'F1-inventario-1200.png', 'Inventario de unidades (entrega F1).'],
+  ['Solicitud', 'Un hospital pide componente, grupo, cantidad y prioridad. El saldo pendiente se calcula a partir de las unidades ya asignadas.', 'SolicitudService · SolicitudDAO', 'F2-solicitudes-1200.png', 'Lista de solicitudes con saldo y estado (entrega F2).'],
+  ['Propuesta', 'Flevia preselecciona unidades compatibles y elegibles que vencen antes. Si no alcanzan y es urgente, muestra donantes candidatos como orientación.', 'SolicitudService.consultarDetalle · Compatibilidad', 'F2-solicitudes-candidatos.png', 'Propuesta y candidatos orientativos (entrega F2).'],
+  ['Asignación', 'El operador confirma. Se bloquean la solicitud y las unidades, se revalida todo y se asigna completo o nada.', 'SolicitudService.asignar · SolicitudDAO', 'F2-solicitudes-asignacion.png', 'Asignación parcial: 1 asignada, falta 1 (entrega F2).']
+];
+const pasos = $('#pasos');
+PASOS.forEach((p, k) => {
+  const b = document.createElement('button');
+  b.className = 'paso' + (k === PASOS.length - 1 ? ' final' : '');
+  b.innerHTML = '<span class="punto">' + (k + 1) + '</span><b>' + p[0] + '</b>';
+  b.onclick = () => { detenerRecorrido(); mostrarPaso(k); };
+  pasos.appendChild(b);
+});
+function mostrarPaso(k) {
+  [...pasos.children].forEach((b, j) => b.classList.toggle('encendido', j <= k));
+  $('#curso').style.strokeDashoffset = 100 - (k / (PASOS.length - 1)) * 100;
+  const p = PASOS[k];
+  $('#expTitulo').textContent = (k + 1) + '. ' + p[0];
+  $('#expTexto').textContent = p[1];
+  $('#expClase').innerHTML = 'En el código: <code>' + p[2] + '</code>';
+  $('#expImg').src = EV + p[3]; $('#expImg').alt = p[4]; $('#expImg').dataset.pie = p[4];
+  $('#expPie').textContent = p[4] + ' Clic para ampliar.';
+}
+let temporizador = null;
+function detenerRecorrido() { clearTimeout(temporizador); temporizador = null; $('#btnReproducir').textContent = '▶ Reproducir'; }
+$('#btnReproducir').onclick = () => {
+  if (temporizador) return detenerRecorrido();
+  if (reducir) return mostrarPaso(PASOS.length - 1);
+  $('#btnReproducir').textContent = '■ Detener';
+  let k = 0;
+  const avanzar = () => {
+    mostrarPaso(k);
+    if (++k < PASOS.length) temporizador = setTimeout(avanzar, 2600); else detenerRecorrido();
+  };
+  avanzar();
+};
+mostrarPaso(0);
+document.getElementById('recorrido').addEventListener('entrar', () => { detenerRecorrido(); mostrarPaso(0); });
+
+/* 04 · Puntos sobre la captura de Solicitudes (coordenadas en % de la imagen) */
+const PINES = [
+  [97, 17, 'Saldo y estado', 'SOL-003 pidió 3 unidades y ya recibió una: el saldo es 2 y el estado «Parcial». Ambos se derivan de las unidades asignadas, no se escriben a mano.'],
+  [56, 59, 'Historial de la solicitud', 'Cada asignación queda registrada con su unidad, fecha y vencimiento. Así se puede seguir qué recibió cada hospital.'],
+  [97, 53.5, 'Propuesta por vencimiento', 'Se preseleccionan las unidades compatibles que vencen antes y cubren el saldo. Mostrarlas no las reserva: el operador puede cambiar la selección.'],
+  [74, 63, 'El operador confirma', 'La asignación se revalida con bloqueos. Si otra persona tomó o descartó la unidad, no se asigna ninguna y se explica el motivo.'],
+  [88, 86, 'Candidatos orientativos', 'La unidad propuesta no cubre el saldo y la solicitud es urgente: Flevia lista donantes aptos y compatibles, primero los del departamento del hospital. No reserva ni sustituye el criterio médico.']
+];
+const lienzo = $('#lienzo');
+PINES.forEach((p, k) => {
+  const b = document.createElement('button');
+  b.className = 'pin'; b.textContent = k + 1; b.style.left = p[0] + '%'; b.style.top = p[1] + '%';
+  b.setAttribute('aria-label', 'Punto ' + (k + 1) + ': ' + p[2]);
+  b.onclick = () => {
+    lienzo.querySelectorAll('.pin').forEach(x => x.classList.toggle('sel', x === b));
+    $('#pinNum').textContent = 'Punto ' + (k + 1) + ' de ' + PINES.length;
+    $('#pinTitulo').textContent = p[2];
+    $('#pinTexto').textContent = p[3];
+  };
+  lienzo.appendChild(b);
+});
+
+/* 05 · Mapa del ecosistema */
+const ICONOS = {
+  persona: 'M0 -10a7 7 0 1 0 0.1 0M-13 16c2-9 8-12 13-12s11 3 13 12',
+  campana: 'M-12 14V-6l12-8 12 8v20M-5 14V3h10v11',
+  gota: 'M0 -15C0 -15 -11 -2 -11 5a11 11 0 0 0 22 0C11 -2 0 -15 0 -15Z',
+  caja: 'M-13 -8h26v22h-26zM-13 -8l4-7h18l4 7M-4 1h8',
+  flechas: 'M-13 -5h22l-5-5M13 5h-22l5 5',
+  doc: 'M-9 -15h12l7 7v23h-19zM3 -15v7h7M-4 2h9M-4 8h9',
+  nube: 'M-10 10a8 8 0 0 1 0-16 11 11 0 0 1 20 2 7 7 0 0 1 0 14z',
+  capas: 'M0 -14l15 8-15 8-15-8zM-15 2l15 8 15-8M-15 9l15 8 15-8',
+  rama: 'M-8 -13v26M-8 -2c0-6 16-4 16-11M8 -13a3 3 0 1 0 .1 0M-8 13a3 3 0 1 0 .1 0',
+  check: 'M-12 0l8 8 16-16'
+};
+const NODOS = [
+  {k: 'donantes', t: 'Donantes', s: 'registro y aptitud', i: 'persona',
+    aporta: 'El punto de partida: cédula única, filtros, ficha con historial y baja lógica que no borra donaciones previas.',
+    img: 'C1-donantes-lista.png', pie: 'Lista de donantes (entrega C1).',
+    tec: '<code>DonanteDAO</code> bloquea la fila (FOR UPDATE) antes de editar o dar de baja: dos ediciones simultáneas del mismo donante no se pisan.',
+    links: [['DonanteService.java', SRC + 'service/DonanteService.java'], ['DonanteDAO.java', SRC + 'dao/DonanteDAO.java'], ['PR #4 · C1', GH + '/pull/4']]},
+  {k: 'campanias', t: 'Campañas y hospitales', s: 'jornadas y destinos', i: 'campana',
+    aporta: 'Organiza las jornadas de donación y los hospitales que solicitan unidades, con estados, fechas válidas y nombres únicos.',
+    img: 'C2-hospitales-lista.png', pie: 'Lista de hospitales (entrega C2).',
+    tec: 'La edición bloquea la fila y usa la columna <code>version</code> (migración V005) para avisar si otra sesión cambió la ficha mientras se editaba.',
+    links: [['CampaniaDAO.java', SRC + 'dao/CampaniaDAO.java'], ['HospitalDAO.java', SRC + 'dao/HospitalDAO.java'], ['PR #5 · C2', GH + '/pull/5']]},
+  {k: 'donaciones', t: 'Donaciones', s: 'origen de las unidades', i: 'gota',
+    aporta: 'Registra la donación y genera sus unidades en una sola operación, vinculadas al donante y, si aplica, a la campaña.',
+    img: 'B-donaciones-apto.png', pie: 'Formulario de Donaciones (interfaz de la entrega B, con datos de muestra). El registro persistido se documenta en E-T03.',
+    tec: '<code>DonacionDAO</code> bloquea al donante y revalida su aptitud con la última donación real dentro de la misma transacción (escenario S1).',
+    links: [['DonacionService.java', SRC + 'service/DonacionService.java'], ['DonacionDAO.java', SRC + 'dao/DonacionDAO.java'], ['PR #7 · E', GH + '/pull/7']]},
+  {k: 'inventario', t: 'Inventario', s: 'disponibilidad y caducidad', i: 'caja',
+    aporta: 'Muestra qué hay, de qué grupo y cuándo vence. Permite descartar con motivo y fecha, y avisa de las unidades por vencer.',
+    img: 'F1-inventario-1200.png', pie: 'Inventario de unidades (entrega F1).',
+    tec: 'Descarte y asignación compiten por la misma fila: solo una transición final gana y la otra se revierte (escenario S3).',
+    links: [['InventarioService.java', SRC + 'service/InventarioService.java'], ['UnidadSanguineaDAO.java', SRC + 'dao/UnidadSanguineaDAO.java'], ['PR #8 · F1', GH + '/pull/8']]},
+  {k: 'solicitudes', t: 'Solicitudes', s: 'propuestas y candidatos', i: 'flechas',
+    aporta: 'Atiende pedidos de hospitales: propone unidades compatibles, permite asignaciones parciales y orienta con candidatos ante faltantes urgentes.',
+    img: 'F2-solicitudes-candidatos.png', pie: 'Propuesta y candidatos orientativos (entrega F2).',
+    tec: '<code>asignar()</code> bloquea la solicitud y cada unidad por ID ascendente, lee el saldo con los bloqueos tomados y revalida antes de guardar. Cualquier fallo hace rollback.',
+    links: [['SolicitudService.java', SRC + 'service/SolicitudService.java'], ['Compatibilidad.java', SRC + 'service/Compatibilidad.java'], ['PR #10 · F2', GH + '/pull/10']]},
+  {k: 'informes', t: 'Informes', s: 'JasperReports', i: 'doc',
+    aporta: 'Tres PDF parametrizados: carnet del donante, constancia de una donación y unidades próximas a vencer con filtros y totales.',
+    img: null, pie: 'Muestras PDF pendientes de verificación manual desde Launcher.',
+    tec: '<code>MotorInformes</code> compila los JRXML desde el classpath. La marca puede venir de una URL pública opcional y, si falla, se usa la copia local: un informe nunca falla por la imagen.',
+    links: [['MotorInformes.java', SRC + 'informes/MotorInformes.java'], ['inventario-vencimientos.jrxml', GH + '/blob/develop/src/main/resources/ni/edu/uam/reddonantes/reportes/inventario-vencimientos.jrxml'], ['PR #9 · G', GH + '/pull/9']]},
+  {k: 'rest', t: 'Servicios web', s: 'Open-Meteo y Nager.Date', i: 'nube', tec2: true,
+    aporta: 'Sugiere localidades de Nicaragua al crear una campaña y avisa si alguna fecha cae en feriado.',
+    img: 'D-campanias-1200.png', pie: 'Campañas con sugerencias de localidad y aviso de feriado (entrega D).',
+    tec: '<code>HttpClient</code> y Jackson, fuera del hilo de JavaFX. Si el servicio falla, se avisa junto al campo y el formulario sigue funcionando a mano.',
+    links: [['ClienteLocalidades.java', SRC + 'integration/ClienteLocalidades.java'], ['ClienteFeriados.java', SRC + 'integration/ClienteFeriados.java'], ['PR #6 · D', GH + '/pull/6']]},
+  {k: 'arquitectura', t: 'Arquitectura', s: 'capas y datos', i: 'capas', tec2: true,
+    aporta: 'Controladores que delegan, servicios con las reglas, DAO con JPA y PostgreSQL en Supabase.',
+    img: null, ir: 'arquitectura', pie: '',
+    tec: 'El esquema lo definen los scripts SQL versionados; Hibernate solo lo valida (<code>validate</code>) y nunca crea tablas.',
+    links: [['Paquetes Java', GH + '/tree/develop/src/main/java/ni/edu/uam/reddonantes'], ['Scripts SQL', GH + '/tree/develop/sql'], ['Diagrama en Eraser', 'https://app.eraser.io/workspace/b7blp4H88CKVS6VMaj0o']]},
+  {k: 'equipo', t: 'Colaboración', s: 'ramas, PR y revisiones', i: 'rama', tec2: true,
+    aporta: 'Cuatro integrantes, una rama por entrega y PR hacia develop con revisiones cruzadas antes de cada merge.',
+    img: null, ir: 'equipo', pie: '',
+    tec: 'Hubo cambios pedidos y un bloqueo real (PR #6: faltaba una migración en Supabase) que se resolvieron antes de fusionar.',
+    links: [['Pull requests', GH + '/pulls?q=is%3Apr'], ['Historial de develop', GH + '/commits/develop/']]},
+  {k: 'pruebas', t: 'Pruebas', s: 'R1–R10 · S1–S4', i: 'check', tec2: true,
+    aporta: 'Una matriz enlaza cada requisito con su prueba, su evidencia y su estado real, incluidos los pendientes.',
+    img: 'F2-solicitudes-conflicto.png', pie: 'Conflicto S3: la unidad fue descartada y la asignación se revirtió (entrega F2).',
+    tec: 'Los escenarios S2–S4 se prueban con dos transacciones reales que compiten; la evidencia registra quién gana y que la otra se revierte.',
+    links: [['Matriz de pruebas', '../requisitos/matriz-pruebas.md', true], ['Evidencia S2–S4', EV + 'F2-T05-T06-S2-S4.txt', true], ['Registro de pruebas', GH + '/blob/develop/docs/PRUEBAS.md']]}
+];
+const svgMapa = $('#svgMapa');
+const NS = 'http://www.w3.org/2000/svg';
+const cx = 760, cy = 298, rx = 600, ry = 222;
+const pos = NODOS.map((n, k) => {
+  const a = -Math.PI / 2 + k * 2 * Math.PI / NODOS.length;
+  return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
+});
+function el(tag, attrs, padre) {
+  const e = document.createElementNS(NS, tag);
+  for (const a in attrs) e.setAttribute(a, attrs[a]);
+  (padre || svgMapa).appendChild(e);
+  return e;
+}
+const rayos = pos.map(p => el('line', {class: 'rayo', x1: cx, y1: cy, x2: p[0], y2: p[1]}));
+const centro = el('g', {});
+el('circle', {cx, cy, r: 92, fill: '#fff', stroke: '#8C1D35', 'stroke-width': 3}, centro);
+el('image', {href: '../marca/flevia-isotipo.svg', x: cx - 40, y: cy - 62, width: 80, height: 80}, centro);
+const tc = el('text', {x: cx, y: cy + 50, 'text-anchor': 'middle', 'font-size': 24, 'font-weight': 600, fill: '#1C2230'}, centro);
+tc.textContent = 'Flevia';
+const nodosSvg = NODOS.map((n, k) => {
+  const g = el('g', {class: 'nodo' + (n.tec2 ? ' tec' : ''), tabindex: 0, role: 'button', 'aria-label': n.t + ': ' + n.s, transform: 'translate(' + pos[k] + ')'});
+  el('circle', {class: 'fondo', r: 40}, g);
+  el('path', {class: 'ico', d: ICONOS[n.i]}, g);
+  const t = el('text', {y: 66}, g); t.textContent = n.t;
+  const s = el('text', {class: 'sub', y: 87}, g); s.textContent = n.s;
+  g.addEventListener('click', () => abrirNodo(k));
+  g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirNodo(k); } });
+  return g;
+});
+function abrirNodo(k) {
+  const n = NODOS[k];
+  nodosSvg.forEach((g, j) => g.classList.toggle('on', j === k));
+  rayos.forEach((r, j) => r.classList.toggle('on', j === k));
+  $('#pCeja').textContent = 'Módulo ' + (k + 1) + ' de ' + NODOS.length;
+  $('#pTitulo').textContent = n.t;
+  $('#pAporta').textContent = n.aporta;
+  let fig;
+  if (n.img) fig = '<b>Captura real</b><img class="captura" src="' + EV + n.img + '" alt="' + n.pie + '" data-pie="' + n.pie + '"><p class="pie-captura">' + n.pie + ' Clic para ampliar.</p>';
+  else if (n.ir) fig = '<b>Vista ampliada</b><button class="boton" data-ir="' + n.ir + '">Abrir la diapositiva de ' + n.t.toLowerCase() + ' →</button>';
+  else fig = '<b>Captura</b><div class="hueco">' + n.pie + '</div>';
+  $('#pFigura').innerHTML = fig;
+  $('#pTecnico').innerHTML = n.tec;
+  $('#pEnlaces').innerHTML = n.links.map(l => '<a class="enlace' + (l[2] ? '' : ' ext') + '" href="' + l[1] + '" target="_blank" rel="noopener">' + l[0] + '</a>').join('');
+  $('#panel').classList.add('abierto'); $('#panel').setAttribute('aria-hidden', 'false');
+  $('#cerrarPanel').focus({preventScroll: true});
+}
+function cerrarPanel() {
+  if (!$('#panel').classList.contains('abierto')) return;
+  $('#panel').classList.remove('abierto'); $('#panel').setAttribute('aria-hidden', 'true');
+  nodosSvg.forEach(g => g.classList.remove('on')); rayos.forEach(r => r.classList.remove('on'));
+}
+$('#cerrarPanel').onclick = cerrarPanel;
+
+/* 06 · Capas de la arquitectura */
+const CAPAS = {
+  ui: ['Presentación', 'JavaFX con FXML y CSS', 'Los controladores manejan la vista y delegan. Toda consulta a la base, llamada HTTP o generación de PDF corre en TareaSegundoPlano para que la ventana no se congele.', ['TareaSegundoPlano.java', SRC + 'controller/TareaSegundoPlano.java']],
+  servicios: ['Reglas', 'Servicios de negocio', 'Validan entradas, aplican las reglas simuladas (aptitud, compatibilidad, caducidad) y traducen los conflictos de la base en mensajes comprensibles.', ['Compatibilidad.java', SRC + 'service/Compatibilidad.java']],
+  dao: ['Datos', 'DAO con JPA / Hibernate', 'Cada escritura conjunta comparte una transacción con rollback. Las operaciones rivales bloquean la fila antes de revalidar y guardar.', ['DAOBase.java', SRC + 'dao/DAOBase.java']],
+  bd: ['Persistencia', 'PostgreSQL en Supabase', 'El esquema lo definen los scripts de sql/; Hibernate solo lo valida. La conexión usa BD_URL, BD_USER y BD_PASSWORD, nunca credenciales en el repositorio.', ['Scripts SQL', GH + '/tree/develop/sql']],
+  rest: ['Integración', 'Open-Meteo y Nager.Date', 'CampaniasController llama a ClienteLocalidades y ClienteFeriados (HttpClient + Jackson). Un fallo se avisa junto al campo; la campaña se puede guardar igual.', ['ClienteFeriados.java', SRC + 'integration/ClienteFeriados.java']],
+  informes: ['Documentos', 'JasperReports', 'InformeService prepara filas y parámetros con los DAO; MotorInformes compila los JRXML y exporta el PDF en memoria; GeneracionPdf lo guarda donde elija el usuario.', ['MotorInformes.java', SRC + 'informes/MotorInformes.java']],
+  git: ['Proceso', 'GitHub', 'Es parte de cómo construimos Flevia, no de cómo se ejecuta: ramas feature/*, PR hacia develop, revisiones y merge commits.', ['Pull requests', GH + '/pulls?q=is%3Apr']]
+};
+document.querySelectorAll('.capa').forEach(g => {
+  g.setAttribute('tabindex', 0); g.setAttribute('role', 'button');
+  const elegir = () => {
+    const c = CAPAS[g.dataset.capa];
+    document.querySelectorAll('.capa').forEach(x => x.classList.toggle('on', x === g));
+    $('#capaCeja').textContent = c[0]; $('#capaTitulo').textContent = c[1]; $('#capaTexto').textContent = c[2];
+    $('#capaEnlace').innerHTML = '<a class="enlace ext" href="' + c[3][1] + '" target="_blank" rel="noopener">' + c[3][0] + '</a>';
+  };
+  g.addEventListener('click', elegir);
+  g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); elegir(); } });
+});
+
+/* 07 · Escenarios de concurrencia */
+const ESCENARIOS = {
+  S1: ['Operador A', 'registra una donación', 'Operador B', 'registra otra del mismo donante', 'Donante', 'el mismo', 'A guarda. B espera el bloqueo, ya no cumple la aptitud por la donación de A y revierte.', 'Dos registros simultáneos del mismo donante: el donante se bloquea y la aptitud se revalida con su última donación real dentro de la transacción (caso E-S1 de la entrega E).'],
+  S2: ['Operador A', 'asigna la unidad a una solicitud', 'Operador B', 'asigna la misma unidad a otra', 'Unidad', 'la misma', 'A confirma. B recibe «Otro operador asignó o descartó una de las unidades al mismo tiempo» y no se asigna nada.', 'Dos solicitudes eligen la misma unidad. La primera la bloquea; la segunda revalida, encuentra el destino ya tomado y revierte.'],
+  S3: ['Operador A', 'descarta U-006', 'Operador B', 'asigna U-006 a SOL-002 (captura)', 'Unidad', 'U-006', 'Solo una transición final gana. La asignación se revierte completa, como muestra la captura.', 'Asignación contra descarte: la unidad solo puede terminar en un destino final. La operación que llega después se rechaza sin cambios parciales.'],
+  S4: ['Operador A', 'asigna la última unidad pendiente', 'Operador B', 'asigna otra a la misma solicitud', 'Solicitud', 'saldo 1', 'A completa la solicitud. B lee saldo 0 con el bloqueo tomado y revierte.', 'Dos asignaciones al último cupo se ejecutan en fila porque ambas bloquean la solicitud primero.']
+};
+const pista = $('#pista');
+let simulacion = [];
+function elegirEscenario(id) {
+  simulacion.forEach(clearTimeout); simulacion = [];
+  pista.classList.remove('f1', 'f2', 'f3');
+  document.querySelectorAll('#escenarios button').forEach(b => b.classList.toggle('on', b.dataset.e === id));
+  const e = ESCENARIOS[id];
+  $('#actorA').textContent = e[0]; $('#actorAt').textContent = e[1];
+  $('#actorB').textContent = e[2]; $('#actorBt').textContent = e[3];
+  $('#recursoT').textContent = e[4]; $('#recursoN').textContent = e[5];
+  $('#resultado').textContent = e[6]; $('#explicaEscenario').textContent = e[7];
+}
+Object.keys(ESCENARIOS).forEach(id => {
+  const b = document.createElement('button');
+  b.dataset.e = id; b.textContent = id;
+  b.onclick = () => elegirEscenario(id);
+  $('#escenarios').appendChild(b);
+});
+$('#btnSimular').onclick = () => {
+  const id = $('#escenarios .on').dataset.e;
+  elegirEscenario(id);
+  if (reducir) { pista.classList.add('f1', 'f2', 'f3'); return; }
+  void pista.offsetWidth;
+  simulacion.push(setTimeout(() => pista.classList.add('f1'), 100));
+  simulacion.push(setTimeout(() => pista.classList.add('f2'), 900));
+  simulacion.push(setTimeout(() => pista.classList.add('f3'), 2200));
+};
+elegirEscenario('S3');
+
+/* 09 · Pull requests fusionados (datos de GitHub) */
+const PRS = [
+  [2, 'Base de datos y persistencia (A)', 'Víctor Alcocer'],
+  [3, 'Ventana, navegación y estilos (B)', 'André Guido'],
+  [4, 'Donantes (C1)', 'Víctor Alcocer · André Guido'],
+  [5, 'Campañas y Hospitales (C2)', 'Erving Miranda'],
+  [6, 'Integraciones REST (D)', 'Erving Miranda · André Guido'],
+  [7, 'Donaciones y aptitud (E)', 'Moisés Valle · Erving Miranda'],
+  [8, 'Inventario (F1)', 'Erving Miranda'],
+  [10, 'Solicitudes y asignación (F2)', 'Erving Miranda · Víctor Alcocer'],
+  [9, 'Informes JasperReports (G)', 'André Guido · Erving Miranda']
+];
+$('#listaPR').innerHTML = PRS.map(p => '<a class="pr" href="' + GH + '/pull/' + p[0] + '" target="_blank" rel="noopener"><b>#' + p[0] + '</b><span>' + p[1] + '</span><small>' + p[2] + '</small></a>').join('');
+
+/* 10 · Matriz resumida (fuente: docs/requisitos/matriz-pruebas.md) */
+const MATRIZ = [
+  ['R1 · T01', 'Donantes', 'ok', 'Documentada'],
+  ['R2 · T02', 'Campañas y hospitales', 'ok', 'Documentada'],
+  ['R3 · T03', 'Donaciones', 'ok', 'Documentada'],
+  ['R4 · T04', 'Inventario', 'ok', 'Documentada'],
+  ['R5 · T05', 'Solicitudes', 'ok', 'Documentada'],
+  ['R6 · T06', 'Compatibilidad', 'regla', 'Reglas por confirmar'],
+  ['R7 · T07', 'Caducidad', 'regla', 'Umbral por confirmar'],
+  ['R8 · T08', 'Informes PDF', 'rep', 'Reportada; PDF manual pendiente'],
+  ['R9 · T09', 'Servicios REST', 'ok', 'Documentada'],
+  ['R10 · T10', 'Instalación Windows', 'pend', 'Pendiente']
+];
+$('#matriz').innerHTML = MATRIZ.map(m => '<div class="req"><b>' + m[0] + '</b><span class="n">' + m[1] + '</span><span class="chip ' + m[2] + '">' + m[3] + '</span></div>').join('');
+
+/* Inicio: abre la diapositiva del enlace o la portada */
+const destino = diapos.findIndex(d => d.id === location.hash.slice(1));
+ir(destino >= 0 ? destino : 0);
+addEventListener('hashchange', () => irA(location.hash.slice(1)));
+</script>
+</body>
+</html>

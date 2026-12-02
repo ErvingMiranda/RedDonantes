@@ -27,7 +27,7 @@
 			<expression><![CDATA[$P{P_MARCA}]]></expression>
 		</element>
 		<element kind="staticText" uuid="211b6b48-94cd-4f8d-a79c-c681b1b7b576" x="32" y="2" width="300" height="16" fontSize="12.0" bold="true">
-			<text><![CDATA[RedDonantes]]></text>
+			<text><![CDATA[Flevia]]></text>
 		</element>
 		<element kind="staticText" uuid="de1c66a2-b9df-4a37-8f9a-87b2e1ea7391" x="32" y="18" width="300" height="12" style="Etiqueta">
 			<text><![CDATA[Simulación académica de un banco de sangre]]></text>
@@ -57,7 +57,7 @@
 				<expression><![CDATA["Se hace constar que " + $F{donante} + ", c\u00e9dula " + $F{cedula}
 	+ ", grupo sangu\u00edneo " + $F{grupo} + ", realiz\u00f3 una donaci\u00f3n de sangre el "
 	+ java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format($F{fechaDonacion})
-	+ ", registrada en RedDonantes con el n\u00famero " + $F{idDonacion} + "."]]></expression>
+	+ ", registrada en Flevia con el n\u00famero " + $F{idDonacion} + "."]]></expression>
 			</element>
 			<element kind="staticText" uuid="ca4f7642-2469-4d4b-9b96-2ade9e3d92ae" positionType="Float" x="0" y="116" width="150" height="16" style="Etiqueta" vTextAlign="Middle">
 				<text><![CDATA[Fecha de donación]]></text>
@@ -104,7 +104,7 @@
 	</detail>
 	<pageFooter height="18">
 		<element kind="textField" uuid="2db31387-cda8-49fa-b0a7-7f1a7bd72db0" x="0" y="6" width="499" height="11" style="Etiqueta" fontSize="7.5">
-			<expression><![CDATA["RedDonantes \u00b7 constancia emitida el " + java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format($P{P_FECHA_EMISION})]]></expression>
+			<expression><![CDATA["Flevia \u00b7 constancia emitida el " + java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format($P{P_FECHA_EMISION})]]></expression>
 		</element>
 	</pageFooter>
 	<noData height="60">
