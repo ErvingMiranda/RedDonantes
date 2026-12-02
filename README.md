@@ -20,7 +20,7 @@
 [Presentación interactiva](docs/defensa/presentacion-interactiva.html) ·
 [Matriz de pruebas](docs/requisitos/matriz-pruebas.md) ·
 [Registro de pruebas](docs/PRUEBAS.md) ·
-[Arquitectura en Eraser](https://app.eraser.io/workspace/b7blp4H88CKVS6VMaj0o?diagram=1qJvdsRbFDV1L86LwrVf&layout=canvas) ·
+[Arquitectura en Eraser](https://app.eraser.io/workspace/b7blp4H88CKVS6VMaj0o) ·
 [Pull requests](https://github.com/ErvingMiranda/RedDonantes/pulls?q=is%3Apr)
 
 </div>
@@ -102,7 +102,7 @@ flowchart TD
 
 - Las operaciones lentas (base de datos, HTTP y PDF) corren fuera del hilo de JavaFX.
 - El esquema lo definen los scripts de [`sql/`](sql); Hibernate solo lo valida y nunca crea tablas.
-- Los clientes REST los usa `CampaniasController`; no pasan por un servicio. El diagrama de [Eraser](https://app.eraser.io/workspace/b7blp4H88CKVS6VMaj0o?diagram=1qJvdsRbFDV1L86LwrVf&layout=canvas) es la versión editable para la defensa.
+- Los clientes REST los usa `CampaniasController`; no pasan por un servicio. El diagrama de [Eraser](https://app.eraser.io/workspace/b7blp4H88CKVS6VMaj0o) es la versión editable para la defensa.
 - GitHub forma parte del proceso de desarrollo, no de la ejecución.
 
 ## Ejecutar en desarrollo
@@ -116,6 +116,8 @@ flowchart TD
 ```powershell
 .\mvnw.cmd javafx:run
 ```
+
+Para crear la base desde cero con datos ficticios de demostración, aplica [`sql/entrega/flevia-estructura-y-datos.sql`](sql/entrega/flevia-estructura-y-datos.sql), que reúne en orden las migraciones V001–V005 y la semilla S001.
 
 El punto de entrada de la aplicación completa es `ni.edu.uam.reddonantes.Launcher`. Las convenciones del proyecto están en [`AGENTS.md`](AGENTS.md).
 

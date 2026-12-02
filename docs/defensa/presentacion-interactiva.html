@@ -239,6 +239,14 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.88em;background:#
 .cierre{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .cierre h2{font-size:64px;max-width:1200px;margin:34px auto 20px}
 
+/* Foto final: fuera del índice y del contador */
+.diapo.foto{padding:0;background:#111}
+.diapo.foto img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;opacity:0;transform:scale(1.03);transition:opacity 1.2s ease .2s,transform 2.4s cubic-bezier(.2,.7,.2,1) .2s}
+.diapo.foto.activa img{opacity:1;transform:none}
+.escenario.modo-foto .diapos{bottom:0}
+.barra{transition:transform .5s ease}
+.escenario.modo-foto .barra{transform:translateY(100%)}
+
 /* Capas superpuestas */
 .velo{position:fixed;inset:0;background:#141922d9;display:none;z-index:50;place-items:center;padding:3vh 3vw}
 .velo.abierto{display:grid}
@@ -260,10 +268,16 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.88em;background:#
   .flujo-git .pulso{display:none}
 }
 @media print{
+  @page{size:1600px 900px;margin:0}
   html,body{overflow:visible;height:auto;background:#fff}
-  .escenario{position:static;transform:none;box-shadow:none;height:auto}
-  .diapos{position:static}
-  .diapo{position:relative;opacity:1;visibility:visible;transform:none;height:836px;page-break-after:always}
+  .escenario{position:static;transform:none;box-shadow:none;height:auto;overflow:visible}
+  .diapos{position:static;overflow:visible}
+  .diapo{position:relative;opacity:1;visibility:visible;transform:none;height:900px;overflow:hidden;break-after:page;transition:none}
+  .diapo .entra{animation:none!important}
+  .red .via{stroke-dashoffset:0}
+  .red .nodo-p{transform:none}
+  .diapo.foto img{opacity:1;transform:none}
+  .diapo.foto{break-after:auto}
   .barra,.panel,.velo,.menu{display:none!important}
 }
 </style>
@@ -392,7 +406,8 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.88em;background:#
       <h3 id="capaTitulo">Cómo se organiza</h3>
       <p class="texto" id="capaTexto" style="font-size:20px">Cada capa tiene una responsabilidad. Toque una caja del diagrama para ver qué hace y dónde está en el código.</p>
       <p style="margin-top:18px" id="capaEnlace"></p>
-      <p class="nota" style="margin-top:26px;font-size:16px">Diagrama editable en <a class="enlace ext" href="https://app.eraser.io/workspace/b7blp4H88CKVS6VMaj0o?diagram=1qJvdsRbFDV1L86LwrVf&amp;layout=canvas" target="_blank" rel="noopener">Eraser</a>. Ajuste respecto del código: los clientes REST los llama <code>CampaniasController</code>, no un servicio.</p>
+      <p style="margin-top:22px"><a class="boton" href="https://app.eraser.io/workspace/b7blp4H88CKVS6VMaj0o" target="_blank" rel="noopener">Abrir el diagrama en Eraser ↗</a></p>
+      <p class="nota" style="margin-top:18px;font-size:16px">Ajuste respecto del código: los clientes REST los llama <code>CampaniasController</code>, no un servicio.</p>
     </div>
   </div>
 </section>
@@ -519,6 +534,10 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.88em;background:#
   </div>
 </section>
 
+<section class="diapo foto" id="final" data-titulo="Final" data-oculta aria-label="Foto del equipo">
+  <img src="img/equipo.jpg" alt="Foto de cierre del equipo de Flevia">
+</section>
+
 </main>
 
 <aside class="panel" id="panel" aria-label="Detalle del módulo" aria-hidden="true">
@@ -572,6 +591,7 @@ escalar();
 
 /* Navegación */
 const diapos = [...document.querySelectorAll('.diapo')];
+const visibles = diapos.filter(d => !d.hasAttribute('data-oculta'));
 let actual = -1;
 function ir(i) {
   i = Math.max(0, Math.min(diapos.length - 1, i));
@@ -581,8 +601,12 @@ function ir(i) {
     d.classList.toggle('atras', k < i);
   });
   actual = i;
-  $('#contador').textContent = (i + 1) + ' / ' + diapos.length;
-  $('#progreso').style.width = ((i + 1) / diapos.length * 100) + '%';
+  // Una diapositiva oculta no aparece en el índice ni en el contador: la barra se retira y el conteo queda completo.
+  const oculta = diapos[i].hasAttribute('data-oculta');
+  const n = oculta ? visibles.length : visibles.indexOf(diapos[i]) + 1;
+  $('#escenario').classList.toggle('modo-foto', oculta);
+  $('#contador').textContent = n + ' / ' + visibles.length;
+  $('#progreso').style.width = (n / visibles.length * 100) + '%';
   history.replaceState(null, '', '#' + diapos[i].id);
   cerrarPanel();
   cerrarMenu();
@@ -600,16 +624,18 @@ document.addEventListener('click', e => {
 
 /* Índice */
 const listaMenu = $('#listaMenu');
-diapos.forEach((d, k) => {
+visibles.forEach((d, k) => {
   const li = document.createElement('li');
   li.innerHTML = '<button><span>' + String(k + 1).padStart(2, '0') + '</span>' + d.dataset.titulo + '</button>';
-  li.firstChild.onclick = () => ir(k);
+  li.firstChild.onclick = () => ir(diapos.indexOf(d));
   listaMenu.appendChild(li);
 });
 function abrirMenu() {
-  [...listaMenu.querySelectorAll('button')].forEach((b, k) => b.classList.toggle('actual', k === actual));
+  const botones = [...listaMenu.querySelectorAll('button')];
+  const k = Math.max(0, visibles.indexOf(diapos[actual]));
+  botones.forEach((b, j) => b.classList.toggle('actual', j === k));
   $('#menu').classList.add('abierto'); $('#menu').setAttribute('aria-hidden', 'false');
-  listaMenu.querySelectorAll('button')[actual].focus();
+  botones[k].focus();
 }
 function cerrarMenu() { $('#menu').classList.remove('abierto'); $('#menu').setAttribute('aria-hidden', 'true'); }
 $('#btnMenu').onclick = abrirMenu;
@@ -647,7 +673,7 @@ document.addEventListener('keydown', e => {
   if (['ArrowRight', 'PageDown'].includes(e.key) || (e.key === ' ' && !enControl)) { e.preventDefault(); ir(actual + 1); }
   else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); ir(actual - 1); }
   else if (e.key === 'Home') ir(0);
-  else if (e.key === 'End') ir(diapos.length - 1);
+  else if (e.key === 'End') ir(diapos.indexOf(visibles.at(-1)));
   else if (e.key === 'm' || e.key === 'M') abrirMenu();
   else if (e.key === 'f' || e.key === 'F') pantallaCompleta();
 });
@@ -776,7 +802,7 @@ const NODOS = [
     aporta: 'Controladores que delegan, servicios con las reglas, DAO con JPA y PostgreSQL en Supabase.',
     img: null, ir: 'arquitectura', pie: '',
     tec: 'El esquema lo definen los scripts SQL versionados; Hibernate solo lo valida (<code>validate</code>) y nunca crea tablas.',
-    links: [['Paquetes Java', GH + '/tree/develop/src/main/java/ni/edu/uam/reddonantes'], ['Scripts SQL', GH + '/tree/develop/sql'], ['Diagrama en Eraser', 'https://app.eraser.io/workspace/b7blp4H88CKVS6VMaj0o?diagram=1qJvdsRbFDV1L86LwrVf&layout=canvas']]},
+    links: [['Paquetes Java', GH + '/tree/develop/src/main/java/ni/edu/uam/reddonantes'], ['Scripts SQL', GH + '/tree/develop/sql'], ['Diagrama en Eraser', 'https://app.eraser.io/workspace/b7blp4H88CKVS6VMaj0o']]},
   {k: 'equipo', t: 'Colaboración', s: 'ramas, PR y revisiones', i: 'rama', tec2: true,
     aporta: 'Cuatro integrantes, una rama por entrega y PR hacia develop con revisiones cruzadas antes de cada merge.',
     img: null, ir: 'equipo', pie: '',
