@@ -69,7 +69,11 @@ Esa falta de coordinación, que percibimos en el contexto nicaragüense, motivó
   </tr>
 </table>
 
-Las capturas de cada entrega conservan el nombre provisional «RedDonantes». Las muestras de los tres PDF se agregarán cuando se verifiquen a mano desde `Launcher`.
+Las capturas de cada entrega conservan el nombre provisional «RedDonantes».
+
+**Informes PDF** generados con las plantillas de la aplicación y datos ficticios: [carnet de donante](docs/evidencias/G-carnet.pdf), [constancia de donación](docs/evidencias/G-constancia.pdf) y [unidades próximas a vencer](docs/evidencias/G-inventario.pdf).
+
+<p align="center"><img src="docs/evidencias/G-carnet.png" alt="Carnet de donante" width="300"> &nbsp; <img src="docs/evidencias/G-inventario.png" alt="Unidades próximas a vencer" width="360"></p>
 
 ## El ciclo que conecta
 

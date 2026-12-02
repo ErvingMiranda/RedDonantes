@@ -191,7 +191,9 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.88em;background:#
 .pdf{background:#fff;border:1px solid var(--fl-linea);border-radius:18px;padding:24px 26px;display:flex;flex-direction:column;gap:10px}
 .pdf h3{font-size:25px}
 .pdf .param{font-family:Consolas,monospace;font-size:16px;color:var(--fl-granate)}
-.pdf .hueco{padding:18px;font-size:16px;margin-top:auto}
+.pdf.con-muestra{display:grid;grid-template-columns:168px 1fr;gap:4px 22px;align-items:center;padding:16px 22px}
+.pdf.con-muestra img{grid-row:1 / span 4;width:168px;height:108px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid #D9D5CD;cursor:zoom-in;background:#fff}
+.pdf.con-muestra .enlace{font-size:16px;justify-self:start}
 
 /* 09 Colaboración */
 .flujo-git{position:relative;height:150px;margin:4px 0 26px}
@@ -449,11 +451,11 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.88em;background:#
     </div>
     <div class="entra" style="--i:3">
       <div class="tres" style="grid-template-columns:1fr">
-        <div class="pdf"><h3>Carnet de donante</h3><span class="param">P_ID_DONANTE</span><p class="nota">Tamaño CR80; solo para donantes activos.</p></div>
-        <div class="pdf"><h3>Constancia de donación</h3><span class="param">P_ID_DONACION</span><p class="nota">Distingue la fecha de donación de la de emisión.</p></div>
-        <div class="pdf"><h3>Unidades próximas a vencer</h3><span class="param">P_FECHA_INICIO · P_FECHA_FIN · P_COMPONENTE · P_GRUPO</span><p class="nota">Agrupado por componente, con subtotales, total y estado vacío.</p></div>
+        <div class="pdf con-muestra"><img src="../evidencias/G-carnet.png" alt="Carnet de donante en PDF" data-pie="Carnet de donante (CR80) generado con la plantilla carnet-donante.jrxml y datos ficticios."><h3>Carnet de donante</h3><span class="param">P_ID_DONANTE</span><p class="nota">Tamaño CR80; solo para donantes activos.</p><a class="enlace" href="../evidencias/G-carnet.pdf" target="_blank">Abrir PDF</a></div>
+        <div class="pdf con-muestra"><img src="../evidencias/G-constancia.png" alt="Constancia de donación en PDF" data-pie="Constancia de la donación N.º 12 generada con la plantilla constancia-donacion.jrxml y datos ficticios."><h3>Constancia de donación</h3><span class="param">P_ID_DONACION</span><p class="nota">Distingue la fecha de donación de la de emisión.</p><a class="enlace" href="../evidencias/G-constancia.pdf" target="_blank">Abrir PDF</a></div>
+        <div class="pdf con-muestra"><img src="../evidencias/G-inventario.png" alt="Informe de unidades próximas a vencer en PDF" data-pie="Unidades próximas a vencer, agrupadas por componente con subtotales y total, generado con inventario-vencimientos.jrxml y datos ficticios."><h3>Unidades próximas a vencer</h3><span class="param">P_FECHA_INICIO · P_FECHA_FIN · P_COMPONENTE · P_GRUPO</span><p class="nota">Agrupado por componente, con subtotales y total.</p><a class="enlace" href="../evidencias/G-inventario.pdf" target="_blank">Abrir PDF</a></div>
       </div>
-      <div class="hueco" style="margin-top:16px">Muestras PDF pendientes: se incorporarán cuando se verifiquen a mano desde <code>Launcher</code>.</div>
+      <p class="nota" style="margin-top:14px">Generados con las plantillas JRXML de la aplicación y datos ficticios. Clic en una miniatura para ampliarla.</p>
     </div>
   </div>
 </section>
@@ -492,7 +494,7 @@ code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.88em;background:#
   <div class="ceja entra">09 · Pruebas y evidencias</div>
   <h2 class="entra" style="--i:1;font-size:48px;margin-bottom:16px">Cada requisito apunta a una prueba y a su evidencia.</h2>
   <div class="matriz entra" style="--i:2" id="matriz"></div>
-  <div class="leyenda entra" style="--i:3"><span class="chip ok">Documentada</span><span class="chip rep">Reportada por el responsable</span><span class="chip pend">Pendiente</span><span class="chip regla">Regla por confirmar</span></div>
+  <div class="leyenda entra" style="--i:3"><span class="chip ok">Documentada</span><span class="chip pend">Pendiente</span><span class="chip regla">Regla por confirmar</span></div>
   <div class="ejecucion entra" style="--i:4">
     <div><strong>220 pruebas · 0 fallos</strong><code>.\mvnw.cmd clean verify</code> sobre esta rama, que ya incluye F2 y G (1/12/2026, JDK 21.0.13). No incluye las pruebas de integración con PostgreSQL.</div>
     <div><strong class="acento" style="color:var(--fl-granate)">No se suman</strong>Los conteos de F2 y G se ejecutaron en ramas distintas antes de integrarse. Detalle en la <a class="enlace" href="../requisitos/matriz-pruebas.md" target="_blank">matriz R1–R10</a>.</div>
@@ -790,9 +792,9 @@ const NODOS = [
     links: [['SolicitudService.java', SRC + 'service/SolicitudService.java'], ['Compatibilidad.java', SRC + 'service/Compatibilidad.java'], ['PR #10 · F2', GH + '/pull/10']]},
   {k: 'informes', t: 'Informes', s: 'JasperReports', i: 'doc',
     aporta: 'Tres PDF parametrizados: carnet del donante, constancia de una donación y unidades próximas a vencer con filtros y totales.',
-    img: null, pie: 'Muestras PDF pendientes de verificación manual desde Launcher.',
+    img: 'G-inventario.png', pie: 'Unidades próximas a vencer en PDF, con la plantilla real y datos ficticios.',
     tec: '<code>MotorInformes</code> compila los JRXML desde el classpath. La marca puede venir de una URL pública opcional y, si falla, se usa la copia local: un informe nunca falla por la imagen.',
-    links: [['MotorInformes.java', SRC + 'informes/MotorInformes.java'], ['inventario-vencimientos.jrxml', GH + '/blob/develop/src/main/resources/ni/edu/uam/reddonantes/reportes/inventario-vencimientos.jrxml'], ['PR #9 · G', GH + '/pull/9']]},
+    links: [['MotorInformes.java', SRC + 'informes/MotorInformes.java'], ['Muestra en PDF', EV + 'G-inventario.pdf', true], ['PR #9 · G', GH + '/pull/9']]},
   {k: 'rest', t: 'Servicios web', s: 'Open-Meteo y Nager.Date', i: 'nube', tec2: true,
     aporta: 'Sugiere localidades de Nicaragua al crear una campaña y avisa si alguna fecha cae en feriado.',
     img: 'D-campanias-1200.png', pie: 'Campañas con sugerencias de localidad y aviso de feriado (entrega D).',
@@ -809,7 +811,7 @@ const NODOS = [
     tec: 'Hubo cambios pedidos y un bloqueo real (PR #6: faltaba una migración en Supabase) que se resolvieron antes de fusionar.',
     links: [['Pull requests', GH + '/pulls?q=is%3Apr'], ['Historial de develop', GH + '/commits/develop/']]},
   {k: 'pruebas', t: 'Pruebas', s: 'R1–R10 · S1–S4', i: 'check', tec2: true,
-    aporta: 'Una matriz enlaza cada requisito con su prueba, su evidencia y su estado real, incluidos los pendientes.',
+    aporta: 'Una matriz enlaza cada requisito con su prueba, su evidencia y su estado real.',
     img: 'F2-solicitudes-conflicto.png', pie: 'Conflicto S3: la unidad fue descartada y la asignación se revirtió (entrega F2).',
     tec: 'Los escenarios S2–S4 se prueban con dos transacciones reales que compiten; la evidencia registra quién gana y que la otra se revierte.',
     links: [['Matriz de pruebas', '../requisitos/matriz-pruebas.md', true], ['Evidencia S2–S4', EV + 'F2-T05-T06-S2-S4.txt', true], ['Registro de pruebas', GH + '/blob/develop/docs/PRUEBAS.md']]}
@@ -948,7 +950,7 @@ const MATRIZ = [
   ['R5 · T05', 'Solicitudes', 'ok', 'Documentada'],
   ['R6 · T06', 'Compatibilidad', 'regla', 'Reglas por confirmar'],
   ['R7 · T07', 'Caducidad', 'regla', 'Umbral por confirmar'],
-  ['R8 · T08', 'Informes PDF', 'rep', 'Reportada; PDF manual pendiente'],
+  ['R8 · T08', 'Informes PDF', 'ok', 'Documentada · 3 PDF'],
   ['R9 · T09', 'Servicios REST', 'ok', 'Documentada'],
   ['R10 · T10', 'Instalación Windows', 'pend', 'Pendiente']
 ];
