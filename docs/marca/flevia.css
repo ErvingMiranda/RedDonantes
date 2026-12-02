@@ -1,0 +1,23 @@
+/* Paleta y tipografía de Flevia. La usan la presentación y los recursos web; la aplicación JavaFX
+   reproduce los mismos valores en css/estilos.css y en las imágenes de img/. */
+:root {
+  --fl-granate: #8C1D35;
+  --fl-granate-oscuro: #6E1428;
+  --fl-rojo: #D6506A;
+  --fl-rosa: #FBEDEF;
+  --fl-teal: #157A7A;
+  --fl-teal-claro: #4FC3BB;
+  --fl-menta: #E6F3F2;
+  --fl-grafito: #1E222B;
+  --fl-tinta: #1C2230;
+  --fl-texto-2: #5B6472;
+  --fl-linea: #E3E1DC;
+  --fl-fondo: #F7F6F3;
+  --fl-papel: #FFFFFF;
+  --fl-ambar: #9A5B0C;
+  --fl-ambar-fondo: #FCEFD8;
+  --fl-verde: #1C7448;
+  --fl-verde-fondo: #E3F3EA;
+  --fl-fuente: "Segoe UI", Inter, "Helvetica Neue", Arial, sans-serif;
+  --fl-fuente-titulo: "Segoe UI Semibold", "Segoe UI", Inter, "Helvetica Neue", Arial, sans-serif;
+}
