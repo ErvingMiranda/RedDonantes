@@ -26,7 +26,7 @@ Todas las pruebas que escriben datos se ejecutan en un PostgreSQL local desechab
 | **R5** · Solicitudes | T05 | Solicitud de 3 con asignación 1 + 2, historial, saldo y límite de cantidad | [F2](../PRUEBAS.md#f2--t05-t06-s2-s3-y-s4--solicitudes-hospitalarias), [F2-T05-T06-S2-S4.txt](../evidencias/F2-T05-T06-S2-S4.txt) | [#10](https://github.com/ErvingMiranda/RedDonantes/pull/10) | ✅ Documentada |
 | **R6** · Compatibilidad y candidatos | T06 | Matriz ABO/Rh por componente, propuesta por vencimiento y candidatos orientativos | [F2](../PRUEBAS.md#f2--t05-t06-s2-s3-y-s4--solicitudes-hospitalarias), [decisiones F2](../PRUEBAS.md#f2--decisiones-provisionales-y-pendientes) | [#10](https://github.com/ErvingMiranda/RedDonantes/pull/10) | ✅ Documentada · ⚖️ matriz ABO/Rh provisional, pendiente de validar con el docente |
 | **R7** · Caducidad | T07 | Día anterior, el mismo día y el siguiente; prioridad por vencimiento e ID | [F1](../PRUEBAS.md#f1--t04-t07-y-s3--inventario-y-descartes), [F1-T04-T07-S3.txt](../evidencias/F1-T04-T07-S3.txt) | [#8](https://github.com/ErvingMiranda/RedDonantes/pull/8) | ✅ Documentada · ⚖️ «Por vencer» usa 7 días para todos los componentes; el umbral por componente sigue sin decidir |
-| **R8** · Informes PDF | T08 | Carnet, constancia con `P_ID_DONACION`, inventario por rango, componente y grupo, totales y estado vacío | [Entrega G](../arquitectura/entrega-G.md) | [#9](https://github.com/ErvingMiranda/RedDonantes/pull/9) | 🔷 Automatizadas reportadas · ⏳ recorrido manual y muestras PDF |
+| **R8** · Informes PDF | T08 | Carnet, constancia con `P_ID_DONACION`, inventario por rango, componente y grupo, totales y estado vacío | [Entrega G](../arquitectura/entrega-G.md), muestras: [carnet](../evidencias/G-carnet.pdf), [constancia](../evidencias/G-constancia.pdf), [inventario](../evidencias/G-inventario.pdf) | [#9](https://github.com/ErvingMiranda/RedDonantes/pull/9) | ✅ Documentada; pruebas automatizadas reportadas en el PR #9 y tres PDF de muestra |
 | **R9** · Servicios REST | T09 | Open-Meteo y Nager.Date: éxito, sin resultados, fallo y continuidad a mano | [D-CLIENTES](../PRUEBAS.md#d-clientes--clientes-de-open-meteo-y-nagerdate-sin-internet), [D-MANUAL](../PRUEBAS.md#d-manual--campañas-desde-launcher-con-las-apis-reales-y-sin-ellas), [D-PRUEBAS.txt](../evidencias/D-PRUEBAS.txt) | [#6](https://github.com/ErvingMiranda/RedDonantes/pull/6) | ✅ Documentada |
 | **R10** · Instalación | T10 | Instalación limpia en Windows sin JDK, conexión externa y PDF desde el paquete | Fase H | — | ⏳ Pendiente; no hay instalador disponible |
 
@@ -54,7 +54,6 @@ Cada línea es una ejecución distinta. **Los conteos no se suman**: corresponde
 ## Pendientes antes de la demostración
 
 - Ejecutar las pruebas de integración (`*IT`) sobre `develop` ya fusionado con F2 y G, en PostgreSQL desechable, y registrar el resultado con fecha.
-- Generar los tres PDF desde `Launcher` con datos ficticios y agregar sus muestras a `docs/evidencias`.
 - Validar con el docente la matriz ABO/Rh y el umbral de «Por vencer» por componente.
 - Confirmar el estado del empaquetado para Windows (R10); mientras no exista, se presenta como pendiente.
 - Antes de exponer, revisar que los enlaces a capturas, PR y commits sigan funcionando.
