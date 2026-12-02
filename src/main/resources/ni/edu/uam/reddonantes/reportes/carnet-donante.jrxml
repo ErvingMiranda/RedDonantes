@@ -26,7 +26,7 @@
 				<expression><![CDATA[$P{P_MARCA}]]></expression>
 			</element>
 			<element kind="staticText" uuid="add5a98d-03bc-4b66-9ebc-e5c8dabdb800" x="34" y="12" width="140" height="12" fontSize="10.0" bold="true">
-				<text><![CDATA[RedDonantes]]></text>
+				<text><![CDATA[Flevia]]></text>
 			</element>
 			<element kind="staticText" uuid="56d6d7b1-8df6-4640-883a-36e1c2569cc1" x="34" y="24" width="140" height="9" style="Etiqueta" fontSize="7.0">
 				<text><![CDATA[Carnet de donante]]></text>

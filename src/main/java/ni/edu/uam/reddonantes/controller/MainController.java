@@ -15,7 +15,7 @@ import java.io.IOException;
 import java.net.URL;
 
 public class MainController {
-    private static final String NOMBRE_APLICACION = "RedDonantes";
+    private static final String NOMBRE_APLICACION = "Flevia";
     private static final System.Logger REGISTRO = System.getLogger(MainController.class.getName());
 
     @FXML private StackPane panelContenido;

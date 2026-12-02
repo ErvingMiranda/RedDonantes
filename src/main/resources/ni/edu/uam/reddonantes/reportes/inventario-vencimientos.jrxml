@@ -104,7 +104,7 @@
 			<expression><![CDATA[$P{P_MARCA}]]></expression>
 		</element>
 		<element kind="staticText" uuid="556798fe-d930-4435-b387-971a53d2dbe8" x="30" y="1" width="250" height="14" fontSize="11.0" bold="true">
-			<text><![CDATA[RedDonantes]]></text>
+			<text><![CDATA[Flevia]]></text>
 		</element>
 		<element kind="staticText" uuid="e50c2bab-bb38-40d5-9d90-48805489de5c" x="30" y="15" width="250" height="11" style="Secundario">
 			<text><![CDATA[Simulación académica de un banco de sangre]]></text>
@@ -191,7 +191,7 @@
 	</detail>
 	<pageFooter height="20">
 		<element kind="textField" uuid="1dc3489f-f58e-468c-8290-58635463a91a" x="0" y="6" width="400" height="11" style="Secundario">
-			<expression><![CDATA["RedDonantes \u00b7 simulaci\u00f3n acad\u00e9mica, sin validez cl\u00ednica ni legal"]]></expression>
+			<expression><![CDATA["Flevia \u00b7 simulaci\u00f3n acad\u00e9mica, sin validez cl\u00ednica ni legal"]]></expression>
 		</element>
 		<element kind="textField" uuid="23b0304a-6093-4a1b-bada-6fcecc8efc6c" x="400" y="6" width="95" height="11" style="Secundario" hTextAlign="Right">
 			<expression><![CDATA["P\u00e1gina " + $V{PAGE_NUMBER} + " de"]]></expression>

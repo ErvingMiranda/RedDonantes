@@ -8,7 +8,8 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.shape.SVGPath?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
 
 <BorderPane prefHeight="700.0" prefWidth="1200.0" styleClass="ventana" stylesheets="@css/estilos.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="ni.edu.uam.reddonantes.controller.MainController">
    <left>
@@ -16,8 +17,12 @@
          <children>
             <HBox alignment="CENTER_LEFT" spacing="9.0">
                <children>
-                  <SVGPath content="M7 0 C7 0 0 8 0 12 A7 7 0 0 0 14 12 C14 8 7 0 7 0 Z" styleClass="gota" />
-                  <Label styleClass="marca" text="RedDonantes" />
+                  <ImageView fitHeight="28.0" fitWidth="28.0" pickOnBounds="true" preserveRatio="true" smooth="true">
+                     <image>
+                        <Image url="@img/flevia-isotipo-inverso.png" />
+                     </image>
+                  </ImageView>
+                  <Label styleClass="marca" text="Flevia" />
                </children>
                <padding>
                   <Insets bottom="16.0" left="8.0" right="8.0" top="2.0" />
@@ -83,7 +88,7 @@
                </padding>
             </Button>
             <Region VBox.vgrow="ALWAYS" />
-            <Label maxWidth="1.7976931348623157E308" styleClass="pie-lateral" text="Simulación académica.&#10;No sustituye el criterio médico." wrapText="true">
+            <Label maxWidth="1.7976931348623157E308" styleClass="pie-lateral" text="Cada donación, una conexión.&#10;&#10;Simulación académica.&#10;No sustituye el criterio médico." wrapText="true">
                <padding>
                   <Insets bottom="2.0" left="8.0" right="8.0" top="10.0" />
                </padding>

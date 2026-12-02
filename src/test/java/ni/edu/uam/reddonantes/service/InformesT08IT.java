@@ -103,7 +103,7 @@ class InformesT08IT {
         guardar(constancia);
         assertEquals(segunda.id(), motor.parametros.get("P_ID_DONACION"));
         assertTrue(motor.texto.contains("realizó una donación de sangre el " + segunda.fecha().format(FECHA)
-                + ", registrada en RedDonantes con el número " + segunda.id() + "."));
+                + ", registrada en Flevia con el número " + segunda.id() + "."));
         assertTrue(motor.texto.contains("2 · Glóbulos rojos (" + codigo(idUnidad(segunda.id(), "GLOBULOS_ROJOS"))
                 + "), Plaquetas (" + codigo(idUnidad(segunda.id(), "PLAQUETAS")) + ")"));
         assertTrue(motor.texto.contains("Fecha de emisión\n" + LocalDate.now().format(FECHA)));

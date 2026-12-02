@@ -47,14 +47,10 @@
     -fx-background-color: -rd-lateral;
 }
 
-.gota {
-    -fx-fill: -rd-acento;
-}
-
 .marca {
+    -fx-font-family: "Segoe UI Semibold";
     -fx-text-fill: white;
-    -fx-font-size: 15px;
-    -fx-font-weight: bold;
+    -fx-font-size: 19px;
 }
 
 .nav {
