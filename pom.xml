@@ -48,6 +48,26 @@
             <artifactId>hibernate-core</artifactId>
             <version>6.6.59.Final</version>
         </dependency>
+        <!-- Pool de conexiones HikariCP: con todas las conexiones ocupadas, la siguiente consulta espera su turno.
+             El pool interno de Hibernate fallaba en el acto («No se pudo completar la operación»). -->
+        <dependency>
+            <groupId>org.hibernate.orm</groupId>
+            <artifactId>hibernate-hikaricp</artifactId>
+            <version>6.6.59.Final</version>
+        </dependency>
+        <!-- hibernate-hikaricp trae HikariCP 3.2.0 (2018); se fija una versión actual. -->
+        <dependency>
+            <groupId>com.zaxxer</groupId>
+            <artifactId>HikariCP</artifactId>
+            <version>7.1.0</version>
+        </dependency>
+        <!-- HikariCP escribe sus avisos con SLF4J; este puente los envía a java.util.logging, como los de Hibernate. -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-jdk14</artifactId>
+            <version>2.0.17</version>
+            <scope>runtime</scope>
+        </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
