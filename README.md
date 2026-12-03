@@ -78,7 +78,11 @@ Las capturas de cada entrega conservan el nombre provisional «RedDonantes».
 ## El ciclo que conecta
 
 ```mermaid
-flowchart LR
+---
+config:
+  htmlLabels: false
+---
+flowchart TB
   A[Donante] --> B[Donación]
   C[Campaña] -.-> B
   B --> D[Unidades]
@@ -93,15 +97,28 @@ flowchart LR
 ## Arquitectura
 
 ```mermaid
+---
+config:
+  htmlLabels: false
+---
 flowchart TD
-  UI["JavaFX · FXML · CSS<br>controladores + TareaSegundoPlano"] --> S[Servicios de negocio]
-  UI --> REST["Clientes REST<br>HttpClient + Jackson"]
-  REST --> OM[Open-Meteo Geocoding]
+  UI["`JavaFX · FXML · CSS
+  controladores +
+  TareaSegundoPlano`"] --> S["`Servicios de
+  negocio`"]
+  UI --> REST["`Clientes REST
+  HttpClient + Jackson`"]
+  REST --> OM["`Open-Meteo
+  Geocoding`"]
   REST --> ND[Nager.Date]
-  S --> DAO["DAO · JPA / Hibernate"]
-  DAO --> BD[("PostgreSQL · Supabase")]
-  S --> INF["MotorInformes · 3 JRXML"]
-  INF --> PDF["PDF: carnet · constancia · por vencer"]
+  S --> DAO["`DAO · JPA /
+  Hibernate`"]
+  DAO --> BD[("`PostgreSQL ·
+  Supabase`")]
+  S --> INF["`MotorInformes ·
+  3 JRXML`"]
+  INF --> PDF["`PDF: carnet ·
+  constancia · por vencer`"]
 ```
 
 - Las operaciones lentas (base de datos, HTTP y PDF) corren fuera del hilo de JavaFX.
