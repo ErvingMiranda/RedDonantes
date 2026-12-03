@@ -1,5 +1,6 @@
 package ni.edu.uam.reddonantes.controller;
 
+import javafx.event.ActionEvent;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.DatePicker;
@@ -75,6 +76,33 @@ class DonacionesControllerTest {
     }
 
     @Test
+    void clicYEnterRepetidosCompartenConsultaYDevuelvenElControlAlFallarOCancelar() {
+        Button boton = (Button) vista.get("btnBuscar");
+        enFx(() -> {
+            cedula().setText(CEDULA_ANA);
+            boton.fire();
+            assertTrue(boton.isDisable());
+            assertEquals("Buscando…", boton.getText());
+            for (int pulsacion = 0; pulsacion < 50; pulsacion++) {
+                boton.fire();
+                cedula().fireEvent(new ActionEvent(cedula(), cedula()));
+            }
+        });
+        esperar("una consulta", () -> servicio.consultas.size() == 1);
+        servicio.consultas.getFirst().respuesta()
+                .completeExceptionally(new ServicioException("Sin conexión", true, null));
+        esperar("controles recuperados", () -> visible(vista, "boxDesconexion") && !boton.isDisable());
+        assertFalse(visible(vista, "pgrCarga"));
+
+        enFx(boton::fire);
+        esperar("reintento", () -> servicio.consultas.size() == 2);
+        servicio.consultas.getLast().respuesta().cancel(false);
+        esperar("fin de la cancelación", () -> !boton.isDisable());
+        assertFalse(visible(vista, "pgrCarga"));
+        assertEquals("Buscar", enFx(boton::getText));
+    }
+
+    @Test
     void unaRespuestaAntiguaNoRestauraLaFichaTrasCambiarLaCedula() {
         buscar(CEDULA_ANA);
         esperar("consulta de Ana", () -> servicio.consultas.size() == 1);
@@ -91,14 +119,15 @@ class DonacionesControllerTest {
     @Test
     void soloLaConsultaMasRecienteMuestraElDonanteYRegistraConSuId() {
         buscar(CEDULA_ANA);
+        esperar("primera consulta", () -> servicio.consultas.size() == 1);
         buscar(CEDULA_BETO);
-        esperar("dos consultas", () -> servicio.consultas.size() == 2);
+        assertEquals(1, servicio.consultas.size());
+        servicio.consultas.get(0).respuesta().complete(consulta(ANA, Aptitud.Estado.APTO));
+        esperar("segunda consulta", () -> servicio.consultas.size() == 2);
+        assertFalse(visible(vista, "boxDonante"));
 
-        // Termina primero la más reciente; la de Ana llega después.
         servicio.consultas.get(1).respuesta().complete(consulta(BETO, Aptitud.Estado.APTO));
         esperar("ficha de Beto", () -> visible(vista, "boxDonante"));
-        assertTrue(visible(vista, "pgrCarga"), "La consulta de Ana sigue pendiente: el indicador debe seguir visible.");
-        servicio.consultas.get(0).respuesta().complete(consulta(ANA, Aptitud.Estado.APTO));
         esperar("fin de las consultas", () -> !visible(vista, "pgrCarga"));
 
         assertEquals("Beto Prueba", texto("lblNombreDonante"));
@@ -108,6 +137,11 @@ class DonacionesControllerTest {
         });
         esperar("registro", () -> servicio.registrados.size() == 1);
         assertEquals(BETO.getId(), servicio.registrados.get(0));
+        servicio.guardado.complete(new Donacion());
+        esperar("recarga tras el guardado", () -> servicio.consultas.size() == 3);
+        servicio.consultas.get(2).respuesta().complete(consulta(BETO, Aptitud.Estado.NO_APTO));
+        esperar("recarga aplicada", () -> !visible(vista, "pgrCarga"));
+        assertEquals("No apto", texto("lblAptitud"));
     }
 
     @Test
@@ -117,14 +151,14 @@ class DonacionesControllerTest {
         buscar(CEDULA_ANA);
         esperar("consulta para hoy", () -> servicio.consultas.size() == 1);
         enFx(() -> fecha().setValue(ayer));
+        assertEquals(1, servicio.consultas.size());
+        servicio.consultas.get(0).respuesta().complete(consulta(ANA, Aptitud.Estado.APTO));
         esperar("consulta para ayer", () -> servicio.consultas.size() == 2);
         assertEquals(hoy, servicio.consultas.get(0).fecha());
         assertEquals(ayer, servicio.consultas.get(1).fecha());
 
         servicio.consultas.get(1).respuesta().complete(consulta(ANA, Aptitud.Estado.NO_APTO));
         esperar("ficha evaluada para ayer", () -> visible(vista, "boxDonante"));
-        // La evaluación para hoy llega tarde y no puede reemplazar la de ayer.
-        servicio.consultas.get(0).respuesta().complete(consulta(ANA, Aptitud.Estado.APTO));
         esperar("fin de las consultas", () -> !visible(vista, "pgrCarga"));
 
         assertEquals("No apto", texto("lblAptitud"));
@@ -174,16 +208,15 @@ class DonacionesControllerTest {
     @Test
     void losErroresDeConsultasAntiguasNoReemplazanElEstadoActual() {
         buscar(CEDULA_ANA);
+        esperar("primera consulta", () -> servicio.consultas.size() == 1);
         buscar("001-150390-0003C");
         buscar(CEDULA_BETO);
-        esperar("tres consultas", () -> servicio.consultas.size() == 3);
-
-        servicio.consultas.get(2).respuesta().complete(consulta(BETO, Aptitud.Estado.APTO));
-        esperar("ficha de Beto", () -> visible(vista, "boxDonante"));
+        assertEquals(1, servicio.consultas.size());
         servicio.consultas.get(0).respuesta()
                 .completeExceptionally(new ServicioException("Desconexión anterior", true, null));
-        servicio.consultas.get(1).respuesta()
-                .completeExceptionally(new ValidacionException("No hay un donante registrado con esa cédula."));
+        esperar("solo la última consulta", () -> servicio.consultas.size() == 2);
+        assertEquals(CEDULA_BETO, servicio.consultas.get(1).cedula());
+        servicio.consultas.get(1).respuesta().complete(consulta(BETO, Aptitud.Estado.APTO));
         esperar("fin de las consultas", () -> !visible(vista, "pgrCarga"));
 
         assertFalse(visible(vista, "boxDesconexion"));
@@ -227,7 +260,7 @@ class DonacionesControllerTest {
     private void buscar(String cedula) {
         enFx(() -> {
             cedula().setText(cedula);
-            ((Button) vista.get("btnBuscar")).fire();
+            cedula().fireEvent(new ActionEvent(cedula(), cedula()));
         });
     }
 

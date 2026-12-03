@@ -126,7 +126,9 @@ public class DonantesController {
     private Donante donanteCargado;
     private Control campoConError;
     private final TareaSegundoPlano tareasBD = new TareaSegundoPlano(this::mostrarCarga);
-    private long ultimaConsulta;
+    private final ConsultaSecuencial<FiltroDonantes, DatosIniciales> consultaFilas =
+            new ConsultaSecuencial<>(tareasBD, this::consultarDatos, this::mostrarDatos, this::mostrarFallo);
+    private volatile boolean departamentosCargados;
     private long revisionFicha;
     private boolean actualizandoTabla;
     // Cambiar el valor de un combo dispara su onAction; mientras se ajustan varios a la vez no se consulta.
@@ -214,7 +216,10 @@ public class DonantesController {
                 new Opcion<>("Inactivos", false)));
         cmbFiltroEstado.setValue(Opcion.todos());
 
-        txtFiltroNombre.textProperty().addListener((propiedad, antes, ahora) -> pausaFiltroNombre.playFromStart());
+        txtFiltroNombre.textProperty().addListener((propiedad, antes, ahora) -> {
+            consultaFilas.invalidar();
+            pausaFiltroNombre.playFromStart();
+        });
         pausaFiltroNombre.setOnFinished(evento -> aplicarFiltros());
     }
 
@@ -250,25 +255,20 @@ public class DonantesController {
     }
 
     private void cargarDatos() {
-        FiltroDonantes filtro = filtroActual();
-        long consulta = ++ultimaConsulta;
-        boolean cargarCatalogo = cmbDepartamento.getItems().isEmpty();
-        tareasBD.ejecutarConIndicador(() -> new DatosIniciales(
-                        cargarCatalogo ? servicio.listarDepartamentos() : List.of(), consultarFilas(filtro)),
-                datos -> {
-                    if (consulta == ultimaConsulta) {
-                        if (cargarCatalogo) {
-                            mostrarDepartamentos(datos.departamentos());
-                        }
-                        mostrarFilas(datos.filas(), donanteCargado);
-                        mostrarNodo(boxDesconexion, false);
-                    }
-                },
-                error -> {
-                    if (consulta == ultimaConsulta) {
-                        mostrarFallo(error);
-                    }
-                });
+        consultaFilas.solicitar(filtroActual());
+    }
+
+    private DatosIniciales consultarDatos(FiltroDonantes filtro) {
+        return new DatosIniciales(departamentosCargados ? List.of() : servicio.listarDepartamentos(), consultarFilas(filtro));
+    }
+
+    private void mostrarDatos(DatosIniciales datos) {
+        if (!departamentosCargados) {
+            mostrarDepartamentos(datos.departamentos());
+            departamentosCargados = true;
+        }
+        mostrarFilas(datos.filas(), donanteCargado);
+        mostrarNodo(boxDesconexion, false);
     }
 
     @FXML
@@ -404,6 +404,7 @@ public class DonantesController {
                     ocultarAvisos();
                     mostrarEnFicha(guardado);
                     lblResultado.setText(mensajeExito);
+                    consultaFilas.invalidar();
                     cargarDatos();
                 },
                 error -> {
@@ -574,6 +575,7 @@ public class DonantesController {
             fichaEnConflicto = true;
             actualizarBotones();
             mostrarError(conflicto.getMessage() + " Se conserva el borrador. Seleccione el registro para abrir la ficha actual.");
+            consultaFilas.invalidar();
             cargarDatos();
         } else if (error instanceof ServicioException servicioError && servicioError.isSinConexion()) {
             mostrarDesconexion(servicioError.getMessage());
