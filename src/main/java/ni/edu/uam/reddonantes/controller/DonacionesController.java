@@ -99,6 +99,7 @@ public class DonacionesController {
     private boolean otrasTareas;
     private boolean guardando;
     private boolean generandoPdf;
+    private long revisionConstancia;
 
     public DonacionesController() {
         this(new DonacionService());
@@ -168,6 +169,7 @@ public class DonacionesController {
             }
         });
         txtNumeroDonacion.textProperty().addListener((propiedad, antes, ahora) -> {
+            revisionConstancia++;
             ocultarErrorNumero();
             actualizarBotonConstancia();
         });
@@ -327,8 +329,10 @@ public class DonacionesController {
             mostrarErrorNumero(e.getMessage());
             return;
         }
+        long revision = revisionConstancia;
         GeneracionPdf.generar(btnConstanciaPdf, tareas, informes, selectorArchivo,
                 () -> informes.prepararConstancia(numero),
+                () -> revisionConstancia == revision, null,
                 ocupado -> {
                     generandoPdf = ocupado;
                     actualizarBotonConstancia();

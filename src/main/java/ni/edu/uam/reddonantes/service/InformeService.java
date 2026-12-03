@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
 
 /**
  * Prepara los tres PDF de la entrega G: consulta las filas con los DAO, las pasa a MotorInformes y entrega el PDF
- * en memoria. El controlador elige después el archivo y llama a guardar(); nada se escribe antes de esa elección.
+ * en memoria. La vista previa y guardar() reciben el mismo informe preparado.
  */
 public class InformeService {
 

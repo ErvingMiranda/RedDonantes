@@ -370,8 +370,10 @@ public class DonantesController {
         }
         ocultarAvisos();
         Long id = donanteCargado.getId();
-        lblResultado.setText("Generando el carnet…");
+        long revision = revisionFicha;
+        lblResultado.setText("Preparando el carnet…");
         GeneracionPdf.generar(btnCarnetPdf, tareasBD, informes, selectorArchivo, () -> informes.prepararCarnet(id),
+                () -> revisionFicha == revision, null,
                 ocupado -> {
                     generandoPdf = ocupado;
                     actualizarBotones();
