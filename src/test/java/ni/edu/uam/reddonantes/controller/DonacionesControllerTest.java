@@ -249,6 +249,49 @@ class DonacionesControllerTest {
         assertFalse(enFx(() -> registrar().isDisable()));
     }
 
+    @Test
+    void unFalloAlGuardarTrasCambiarLaFechaRecuperaElDonanteYConservaElFormulario() {
+        cargarDonanteApto(BETO);
+        LocalDate fechaActual = enFx(fecha()::getValue).minusDays(2);
+        TextField observaciones = (TextField) vista.get("txtObservaciones");
+        CheckBox plasma = (CheckBox) vista.get("chkPlasma");
+        enFx(() -> {
+            plasma.setSelected(true);
+            observaciones.setText("Nota del operador");
+            registrar().fire();
+        });
+        esperar("registro pendiente", () -> servicio.registrados.size() == 1);
+        enFx(() -> {
+            fecha().setValue(fechaActual.plusDays(1));
+            fecha().setValue(fechaActual);
+        });
+        assertFalse(visible(vista, "boxDonante"));
+        assertEquals(1, servicio.consultas.size());
+
+        String mensaje = "No se pudo guardar la donación.";
+        servicio.guardado.completeExceptionally(new ValidacionException(mensaje));
+        esperar("recuperación del donante", () -> servicio.consultas.size() == 2);
+        Consulta recuperacion = servicio.consultas.getLast();
+        assertEquals(CEDULA_BETO, recuperacion.cedula());
+        assertEquals(fechaActual, recuperacion.fecha());
+        assertTrue(visible(vista, "lblError"));
+        assertFalse(visible(vista, "boxDonante"));
+
+        recuperacion.respuesta().complete(consulta(BETO, Aptitud.Estado.NO_APTO));
+        esperar("panel con la evaluación actual", () -> visible(vista, "boxDonante"));
+        assertEquals("Beto Prueba", texto("lblNombreDonante"));
+        assertEquals("No apto", texto("lblAptitud"));
+        assertTrue(visible(vista, "lblError"));
+        assertEquals(mensaje, texto("lblError"));
+        assertEquals(fechaActual, enFx(fecha()::getValue));
+        assertEquals("Nota del operador", enFx(() -> observaciones.getText()));
+        assertTrue(enFx(() -> plasma.isSelected()));
+        assertTrue(enFx(registrar()::isDisable));
+        assertFalse(visible(vista, "pgrCarga"));
+        assertEquals(2, servicio.consultas.size());
+        assertEquals(List.of(BETO.getId()), servicio.registrados);
+    }
+
     private void cargarDonanteApto(Donante donante) {
         int anteriores = servicio.consultas.size();
         buscar(donante.getCedula());

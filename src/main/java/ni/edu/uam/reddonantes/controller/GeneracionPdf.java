@@ -15,6 +15,8 @@ import java.util.concurrent.Callable;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
+// Los tres informes se preparan en segundo plano y se abren en el visor si aún corresponden a la vista.
+// El visor guarda el mismo PDF preparado cuando el operador elige un destino.
 final class GeneracionPdf {
 
     @FunctionalInterface

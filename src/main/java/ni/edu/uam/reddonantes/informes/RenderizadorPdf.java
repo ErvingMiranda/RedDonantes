@@ -12,6 +12,8 @@ import java.io.IOException;
 
 public final class RenderizadorPdf {
 
+    public static final float ESCALA_RENDER = 2f;
+
     private RenderizadorPdf() {
     }
 
@@ -21,7 +23,7 @@ public final class RenderizadorPdf {
             if (indice < 0 || indice >= total) {
                 throw new IOException("El PDF no contiene la página solicitada.");
             }
-            BufferedImage imagen = new PDFRenderer(documento).renderImage(indice, 2f);
+            BufferedImage imagen = new PDFRenderer(documento).renderImage(indice, ESCALA_RENDER);
             ByteArrayOutputStream png = new ByteArrayOutputStream();
             try (var salida = new MemoryCacheImageOutputStream(png)) {
                 if (!ImageIO.write(imagen, "png", salida)) {

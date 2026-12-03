@@ -100,6 +100,7 @@ public class DonacionesController implements ModificaDatosInicio {
     private boolean cargandoCampanias;
     private boolean otrasTareas;
     private boolean guardando;
+    private boolean avisoDeGuardado;
     private boolean generandoPdf;
     private long revisionConstancia;
 
@@ -117,13 +118,15 @@ public class DonacionesController implements ModificaDatosInicio {
         busqueda = new ConsultaSecuencial<>(new TareaSegundoPlano(this::mostrarCargaBusqueda),
                 clave -> donacionService.consultarPorCedula(clave.cedula(), clave.fecha()),
                 resultado -> {
-                    ocultarAvisos();
+                    if (!avisoDeGuardado) {
+                        ocultarAvisos();
+                    }
                     mostrarDonante(resultado);
                 },
                 error -> {
                     if (error instanceof ValidacionException) {
                         marcarError(txtCedula, lblErrorCedula, error.getMessage());
-                    } else {
+                    } else if (!avisoDeGuardado) {
                         mostrarFallo(error, "");
                     }
                 });
@@ -309,15 +312,11 @@ public class DonacionesController implements ModificaDatosInicio {
                     guardando = false;
                     btnBuscar.setDisable(consultandoDonante);
                     actualizarBotonRegistrar();
-                    if (error instanceof ValidacionException) {
-                        mostrarError(error.getMessage());
-                    } else if (error instanceof ConflictoException) {
-                        mostrarError(error.getMessage());
-                        if (cedula.equals(cedulaBuscada)) {
-                            consultarDonanteBuscado();
-                        }
-                    } else {
-                        mostrarFallo(error, " El formulario conserva lo escrito: pulse «Reintentar» y vuelva a guardar.");
+                    avisoDeGuardado = true;
+                    mostrarFallo(error, " El formulario conserva lo escrito: pulse «Reintentar» y vuelva a guardar.");
+                    // Un cambio de fecha durante el guardado invalida la evaluación; un conflicto también exige releerla.
+                    if (cedulaBuscada != null && (consultaActual == null || error instanceof ConflictoException)) {
+                        consultarDonanteBuscado();
                     }
                 });
     }
@@ -527,6 +526,7 @@ public class DonacionesController implements ModificaDatosInicio {
     }
 
     private void ocultarAvisos() {
+        avisoDeGuardado = false;
         mostrarNodo(boxDesconexion, false);
         mostrarNodo(lblError, false);
     }

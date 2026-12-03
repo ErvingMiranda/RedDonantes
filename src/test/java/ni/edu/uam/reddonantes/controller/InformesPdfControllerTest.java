@@ -6,6 +6,7 @@ import javafx.stage.Window;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
@@ -104,7 +105,15 @@ class InformesPdfControllerTest {
         assertTrue(nombresSugeridos.isEmpty());
         enFx(() -> controlPdf("#pagina-siguiente", Button.class).fire());
         esperarPagina(2);
-        enFx(() -> controlPdf("#ampliar-pdf", Button.class).fire());
+        enFx(() -> {
+            ImageView pagina = controlPdf("#imagen-pdf", ImageView.class);
+            assertEquals(1224.0, pagina.getImage().getWidth());
+            assertEquals(612.0, pagina.getFitWidth());
+            controlPdf("#ampliar-pdf", Button.class).fire();
+            assertEquals(765.0, pagina.getFitWidth());
+            controlPdf("#reducir-pdf", Button.class).fire();
+            assertEquals(612.0, pagina.getFitWidth());
+        });
         guardarVistaPrevia();
         esperar("PDF guardado", () -> visible(vista, "lblResultado"));
         assertEquals("Informe de vencimientos (3 unidades) guardado en «vencimientos.pdf».", texto(vista, "lblResultado"));
@@ -215,11 +224,14 @@ class InformesPdfControllerTest {
         esperar("carnet pedido", () -> informes.pedidos.size() == 1);
         assertEquals("carnet 7", informes.pedidos.get(0));
         assertTrue(enFx(() -> boton(vista, "btnCarnetPdf").isDisabled()));
-        respuesta.complete(new InformePreparado("carnet-donante-7.pdf", PDF, 1, "Carnet de Ana Prueba"));
+        byte[] carnet = pdf(20, new PDRectangle(240, 150));
+        respuesta.complete(new InformePreparado("carnet-donante-7.pdf", carnet, 1, "Carnet de Ana Prueba"));
+        esperarPagina(1);
+        assertEquals(420.0, enFx(() -> controlPdf("#imagen-pdf", ImageView.class).getFitWidth()));
         guardarVistaPrevia();
         esperar("carnet guardado", () -> texto(vista, "lblResultado").contains("guardado"));
         assertEquals("Carnet de Ana Prueba guardado en «carnet.pdf».", texto(vista, "lblResultado"));
-        assertTrue(Files.exists(carpeta.resolve("carnet.pdf")));
+        assertArrayEquals(carnet, Files.readAllBytes(carpeta.resolve("carnet.pdf")));
         assertFalse(enFx(() -> boton(vista, "btnCarnetPdf").isDisabled()));
     }
 
@@ -301,9 +313,13 @@ class InformesPdfControllerTest {
     }
 
     private static byte[] pdf(int posicion) {
+        return pdf(posicion, PDRectangle.LETTER);
+    }
+
+    private static byte[] pdf(int posicion, PDRectangle tamano) {
         try (var documento = new PDDocument(); var bytes = new ByteArrayOutputStream()) {
             for (int pagina = 0; pagina < 2; pagina++) {
-                var hoja = new PDPage();
+                var hoja = new PDPage(tamano);
                 documento.addPage(hoja);
                 try (var dibujo = new PDPageContentStream(documento, hoja)) {
                     dibujo.addRect(posicion + pagina * 100, 20, 150, 220);

@@ -275,6 +275,7 @@ public class CampaniasController {
         busquedaLocalidad.solicitar(texto);
     }
 
+    // Cambiar el texto o la ficha retira los resultados y deja sin efecto la búsqueda pendiente.
     private void descartarBusquedaLocalidad() {
         busquedaLocalidad.invalidar();
         ocultarResultadosLocalidad();

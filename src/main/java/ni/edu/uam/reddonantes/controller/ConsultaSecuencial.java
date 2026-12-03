@@ -31,6 +31,7 @@ final class ConsultaSecuencial<K, V> {
         }
     }
 
+    // Después de invalidar, solicitar la misma clave inicia otra consulta cuando termina la activa.
     void invalidar() {
         deseada = null;
     }

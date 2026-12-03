@@ -30,6 +30,9 @@ import java.util.function.Consumer;
 final class VistaPreviaPdf {
 
     private static final System.Logger REGISTRO = System.getLogger(VistaPreviaPdf.class.getName());
+    private static final int ZOOM_INICIAL_CARNET = 175;
+    private static final int ANCHO_RENDER_PAGINA_PEQUENA = 800;
+    private static final double PORCENTAJE_TAMANO_REAL = 100.0;
     private static final int ZOOM_MINIMO = 50;
     private static final int ZOOM_MAXIMO = 200;
     private final Dialog<ButtonType> dialogo = new Dialog<>();
@@ -143,8 +146,8 @@ final class VistaPreviaPdf {
             if (!dialogo.isShowing()) {
                 return;
             }
-            if (total == 0 && resultado.imagen().getWidth() < 800) {
-                zoom = 175;
+            if (total == 0 && resultado.imagen().getWidth() < ANCHO_RENDER_PAGINA_PEQUENA) {
+                zoom = ZOOM_INICIAL_CARNET;
             }
             pagina = indice;
             total = resultado.total();
@@ -170,7 +173,8 @@ final class VistaPreviaPdf {
         zoom = porcentaje;
         escala.setText(zoom + " %");
         if (imagen.getImage() != null) {
-            imagen.setFitWidth(imagen.getImage().getWidth() * zoom / 200.0);
+            imagen.setFitWidth(imagen.getImage().getWidth() * zoom
+                    / (RenderizadorPdf.ESCALA_RENDER * PORCENTAJE_TAMANO_REAL));
         }
         actualizarControles();
     }

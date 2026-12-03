@@ -70,7 +70,7 @@
             <VBox spacing="2.0" styleClass="tarjeta" GridPane.columnIndex="1">
                <children>
                   <Label fx:id="lblUnidadesDisponibles" styleClass="indicador-valor" text="—" />
-                  <Label styleClass="indicador-texto" text="Disponibles por destino" />
+                  <Label styleClass="indicador-texto" text="Unidades disponibles" />
                   <Label fx:id="lblElegibles" styleClass="texto-secundario" text="Elegibles: —" />
                </children>
                <padding>
