@@ -8,11 +8,13 @@ import ni.edu.uam.reddonantes.model.FactorRh;
 import ni.edu.uam.reddonantes.model.GrupoAbo;
 import ni.edu.uam.reddonantes.model.Sexo;
 import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.JDBCConnectionException;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.net.SocketException;
 import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -272,11 +274,25 @@ class DonanteServiceTest {
 
         @Test
         void fallosDeConexionOfrecenReintentar() {
+            // La última: HikariCP agotó la espera porque la base no respondía; trae el SQLSTATE de ese fallo.
             for (RuntimeException error : List.of(errorSql("08006"), errorSql("08001"), errorSql("57P01"),
-                    errorSql("53300"), new PersistenceException("red", new SocketException("Connection reset")))) {
+                    errorSql("53300"), new PersistenceException("red", new SocketException("Connection reset")),
+                    new JDBCConnectionException("Unable to acquire JDBC Connection",
+                            new SQLTransientConnectionException("simulado", "08001")))) {
                 ServicioException servicio = assertInstanceOf(ServicioException.class, DonanteService.traducir(error));
                 assertTrue(servicio.isSinConexion(), error.getCause().toString());
             }
+        }
+
+        // Como llega cuando las conexiones del pool siguen ocupadas al acabar la espera de HikariCP: sin SQLSTATE.
+        @Test
+        void poolOcupadoPideEsperarSinMarcarDesconexion() {
+            RuntimeException espera = new JDBCConnectionException("Unable to acquire JDBC Connection",
+                    new SQLTransientConnectionException("simulado"));
+            ServicioException servicio = assertInstanceOf(ServicioException.class, DonanteService.traducir(espera));
+
+            assertFalse(servicio.isSinConexion());
+            assertEquals("La base de datos está ocupada. Espere unos segundos e intente de nuevo.", servicio.getMessage());
         }
 
         @Test

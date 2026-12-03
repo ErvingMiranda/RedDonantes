@@ -898,3 +898,18 @@ $env:BD_INICIO_PRUEBA = '1'
 Capturas de `Launcher` con datos ficticios. [Carnet](evidencias/post-defensa-vista-previa-carnet.png), [constancia](evidencias/post-defensa-vista-previa-constancia.png), [vencimientos](evidencias/post-defensa-vista-previa-vencimientos.png) y [vencimientos después de cambiar el filtro](evidencias/post-defensa-vista-previa-vencimientos-filtrado.png). [Inicio](evidencias/post-defensa-inicio.png), [sin conexión](evidencias/post-defensa-inicio-sin-conexion.png) y [tras registrar una donación](evidencias/post-defensa-inicio-tras-donacion.png).
 
 La primera ejecución de la suite en una base con configuración regional `C` detectó dos fallos de comparación de mayúsculas y acentos. Se repitió en `C.UTF-8`. También se corrigió un caso de `DonacionServiceTest` que usaba una fecha fija como fecha futura. En el cierre mediante `Platform.exit()` del programa que automatizó el recorrido, Prism registró una excepción después de completar todas las comprobaciones. El cierre normal de la ventana de la imagen Windows terminó sin esa excepción.
+
+## Pool de conexiones HikariCP (`feature/pool-conexiones`)
+
+El pool interno de Hibernate tenía 3 conexiones y fallaba en el acto si coincidían 4 operaciones: el módulo mostraba «No se pudo completar la operación», a veces con el guardado ya hecho y solo una recarga fallida. Pasaba al guardar y cambiar enseguida de módulo, y al recorrer la tabla de Donantes con las flechas. Ahora el pool es HikariCP 7.1.0 con las mismas 3 conexiones, por el límite del Session pooler de Supabase: la operación que no encuentra una conexión libre espera hasta 10 s. Si la espera se agota, el módulo muestra «La base de datos está ocupada. Espere unos segundos e intente de nuevo.» y no la trata como una desconexión. En Donantes, el resumen de la ficha usa `ConsultaSecuencial`: solo hay uno en curso y, al recorrer la tabla, se salta a la última fila elegida.
+
+| Comprobación en Windows 11 y Java 21 | Resultado |
+| --- | --- |
+| `PoolConexionesIT` contra Supabase, solo lecturas con `pg_sleep` | 6 operaciones simultáneas de 1 s con 3 conexiones terminan sin errores en 2,3 s. Con las 3 conexiones ocupadas durante 13 s, la cuarta operación recibe el aviso de base ocupada a los 10 s. |
+| Ventana real desde `Launcher` contra Supabase, solo lecturas: flecha abajo cada 40 ms por 50 filas de Donantes y cambio de módulo cada 60 ms durante 6 vueltas | Con `develop`, 46 errores de pool agotado (35 en Donantes). Con esta rama, ninguno. |
+| `mvnw javafx:run` contra Supabase | Hibernate usa el pool `RedDonantes` de HikariCP e Inicio carga sin errores. Los avisos de HikariCP salen por `java.util.logging`, como los de Hibernate. |
+| `DonantesControllerTest` | Al seleccionar 5 filas seguidas se piden 2 resúmenes, el de la primera y el de la última, y nunca a la vez. Con el código anterior se pedían los 5 a la vez. |
+| `DonanteServiceTest` | La espera agotada sin SQLSTATE se traduce como base ocupada. Si trae un SQLSTATE de clase 08, sigue siendo una desconexión. |
+| `.\mvnw.cmd clean verify` | 239 pruebas, 0 fallos, 0 errores y 0 omitidas. |
+| `clean verify '-Dtest=*Test,*IT,!InicioIT'` contra la base local con S001 (PostgreSQL 18.4) | 296 pruebas, 0 fallos, 0 errores y 0 omitidas. En una pasada anterior, `InventarioT04T07IT.s3SiElDescarteEntraPrimeroLaAsignacionSeRevierteYNoConsumeSaldo` no vio a tiempo (4 s) el `UPDATE` de su conexión directa, que no usa el pool, esperando el bloqueo; pasó en 3 repeticiones por separado y en la pasada siguiente. |
+| `test '-Dtest=InicioIT'` con `BD_INICIO_PRUEBA=1` y base local vacía | 1 prueba, 0 fallos, 0 errores y 0 omitidas. |
