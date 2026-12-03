@@ -103,8 +103,8 @@ config:
 ---
 flowchart TD
   UI["`JavaFX · FXML · CSS
-  controladores +
-  TareaSegundoPlano`"] --> S["`Servicios de
+  Controladores
+  Tareas en segundo plano`"] --> S["`Servicios de
   negocio`"]
   UI --> REST["`Clientes REST
   HttpClient + Jackson`"]
@@ -119,9 +119,13 @@ flowchart TD
   3 JRXML`"]
   INF --> PDF["`PDF: carnet ·
   constancia · por vencer`"]
+  %% Espacio inferior para los controles flotantes de GitHub en pantallas estrechas.
+  PDF ~~~ margen[" "] ~~~ margen2[" "]
+  classDef margen fill:none,stroke:none
+  class margen,margen2 margen
 ```
 
-- Las operaciones lentas (base de datos, HTTP y PDF) corren fuera del hilo de JavaFX.
+- Las operaciones lentas (base de datos, HTTP y PDF) corren fuera del hilo de JavaFX mediante `TareaSegundoPlano`.
 - El esquema lo definen los scripts de [`sql/`](sql); Hibernate solo lo valida y nunca crea tablas.
 - Los clientes REST los usa `CampaniasController`; no pasan por un servicio. El diagrama de [Eraser](https://app.eraser.io/workspace/b7blp4H88CKVS6VMaj0o) es la versión editable para la defensa.
 - GitHub forma parte del proceso de desarrollo, no de la ejecución.
