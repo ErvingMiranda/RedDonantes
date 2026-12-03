@@ -233,7 +233,7 @@ public class DonacionesController implements ModificaDatosInicio {
         mostrarDonante(null);
         quitarError(dpFecha, lblErrorFecha);
         LocalDate fecha = dpFecha.getValue();
-        String errorFecha = validarFecha(fecha);
+        String errorFecha = FormatoFecha.tieneTextoInvalido(dpFecha) ? FormatoFecha.MENSAJE_INVALIDA : validarFecha(fecha);
         if (errorFecha != null) {
             busqueda.invalidar();
             marcarError(dpFecha, lblErrorFecha, errorFecha);
@@ -262,9 +262,9 @@ public class DonacionesController implements ModificaDatosInicio {
         // se lee el texto para no registrar con una fecha diferente de la que ve el operador.
         LocalDate fecha;
         try {
-            fecha = dpFecha.getConverter().fromString(dpFecha.getEditor().getText());
+            fecha = FormatoFecha.fechaEscrita(dpFecha);
         } catch (DateTimeParseException e) {
-            marcarError(dpFecha, lblErrorFecha, "Escriba una fecha válida (dd/mm/aaaa).");
+            marcarError(dpFecha, lblErrorFecha, FormatoFecha.MENSAJE_INVALIDA);
             return;
         }
         if (!Objects.equals(fecha, dpFecha.getValue())) {
@@ -438,7 +438,7 @@ public class DonacionesController implements ModificaDatosInicio {
 
     private void limpiarFormulario() {
         limpiarErrores();
-        dpFecha.setValue(LocalDate.now());
+        FormatoFecha.mostrar(dpFecha, LocalDate.now());
         cmbCampania.setValue(SIN_CAMPANIA);
         chkGlobulosRojos.setSelected(false);
         chkPlasma.setSelected(false);

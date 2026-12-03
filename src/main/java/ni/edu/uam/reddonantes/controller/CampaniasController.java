@@ -405,10 +405,14 @@ public class CampaniasController {
         }
         LocalDate inicio = dpInicio.getValue();
         LocalDate fin = dpFin.getValue();
-        if (inicio == null) {
+        if (FormatoFecha.tieneTextoInvalido(dpInicio)) {
+            marcarError(dpInicio, lblErrorInicio, FormatoFecha.MENSAJE_INVALIDA);
+        } else if (inicio == null) {
             marcarError(dpInicio, lblErrorInicio, "Elija la fecha de inicio.");
         }
-        if (fin == null) {
+        if (FormatoFecha.tieneTextoInvalido(dpFin)) {
+            marcarError(dpFin, lblErrorFin, FormatoFecha.MENSAJE_INVALIDA);
+        } else if (fin == null) {
             marcarError(dpFin, lblErrorFin, "Elija la fecha de fin.");
         } else if (inicio != null && fin.isBefore(inicio)) {
             marcarError(dpFin, lblErrorFin, "El fin no puede ser anterior al inicio.");
@@ -475,8 +479,8 @@ public class CampaniasController {
             txtNombre.clear();
             txtLugar.clear();
             cmbDepartamento.setValue(null);
-            dpInicio.setValue(null);
-            dpFin.setValue(null);
+            FormatoFecha.mostrar(dpInicio, null);
+            FormatoFecha.mostrar(dpFin, null);
             txtMeta.clear();
             cmbEstado.setValue(null);
             latitud = null;
@@ -486,8 +490,8 @@ public class CampaniasController {
             txtNombre.setText(campania.getNombre());
             txtLugar.setText(campania.getLugar());
             cmbDepartamento.setValue(campania.getDepartamento());
-            dpInicio.setValue(campania.getFechaInicio());
-            dpFin.setValue(campania.getFechaFin());
+            FormatoFecha.mostrar(dpInicio, campania.getFechaInicio());
+            FormatoFecha.mostrar(dpFin, campania.getFechaFin());
             txtMeta.setText(String.valueOf(campania.getMetaUnidades()));
             cmbEstado.setValue(campania.getEstado());
             latitud = campania.getLatitud();

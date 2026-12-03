@@ -436,7 +436,7 @@ public class SolicitudesController implements ModificaDatosInicio {
         cmbGrupoReceptor.setValue(null);
         txtCantidad.clear();
         cmbPrioridad.setValue(PrioridadSolicitud.NORMAL);
-        dpFechaSolicitud.setValue(servicio.hoy());
+        FormatoFecha.mostrar(dpFechaSolicitud, servicio.hoy());
         txtObservaciones.clear();
         mostrarNodo(boxNuevaSolicitud, true);
         cmbHospital.requestFocus();
@@ -462,6 +462,9 @@ public class SolicitudesController implements ModificaDatosInicio {
         limpiarErrores();
         NuevaSolicitud datos = datosDelFormulario();
         Map<CampoSolicitud, String> errores = SolicitudService.validar(datos, servicio.hoy());
+        if (FormatoFecha.tieneTextoInvalido(dpFechaSolicitud)) {
+            errores.put(CampoSolicitud.FECHA, FormatoFecha.MENSAJE_INVALIDA);
+        }
         if (!errores.isEmpty()) {
             errores.forEach(this::marcarError);
             return;
