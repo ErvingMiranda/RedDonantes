@@ -863,8 +863,9 @@ Los tres informes generan un `InformePreparado` mediante JasperReports. PDFBox 3
 | Indicador | Qué cuenta |
 | --- | --- |
 | Donantes activos | Registros de donantes con el indicador `activo`. |
-| Disponibles por destino y distribución ABO/Rh | Unidades de cualquier componente con destino `DISPONIBLE`, incluso las vencidas que siguen en ese destino. |
-| Elegibles | Disponibles cuya fecha de vencimiento es hoy o posterior. |
+| Unidades elegibles | Unidades de cualquier componente con destino `DISPONIBLE` cuya fecha de vencimiento es hoy o posterior. |
+| Vencidas sin descartar | Unidades con destino `DISPONIBLE` y vencimiento anterior a hoy: siguen en inventario hasta que se descarten. |
+| Glóbulos rojos elegibles por grupo | Solo glóbulos rojos elegibles, por grupo ABO/Rh. Un grupo en 0 se resalta en rojo; no hay umbral de existencia baja aprobado. |
 | Por vencer y contador de Inventario | Disponibles con vencimiento desde hoy hasta hoy + 2 (plaquetas), + 7 (glóbulos rojos) o + 30 (plasma), inclusive, con fecha de referencia de Managua. La tabla muestra las primeras 20 por vencimiento e ID. |
 | Urgentes con saldo | Solicitudes urgentes con saldo mayor que cero en `v_solicitud_saldo`, incluidas las parciales. La lista muestra hasta 20 por fecha e ID y señala las unidades pendientes de cada solicitud. |
 | Contador de Solicitudes | Solicitudes urgentes y normales con saldo mayor que cero en la misma vista. |

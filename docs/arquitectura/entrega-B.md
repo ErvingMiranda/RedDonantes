@@ -67,7 +67,7 @@ Todos los datos son ficticios y las reglas son simulaciones académicas. La inte
 
 | Parte | Detalle |
 |---|---|
-| Nodos | `lblSubtitulo`, `lblAvisoPorVencer`, `lblDonantesActivos`, `lblUnidadesDisponibles`, `lblPorVencer`, `lblSolicitudesUrgentes`, `lblGrupoOMenos` … `lblGrupoABMas`, `boxSolicitudesUrgentes`, `lblSinSolicitudesUrgentes`, `tblProximasVencer` (`colUnidad`, `colComponente`, `colGrupo`, `colDias`) |
+| Nodos | `lblSubtitulo`, `lblAvisoPorVencer`, `lblDonantesActivos`, `lblUnidadesElegibles`, `lblVencidasSinDescartar`, `lblPorVencer`, `lblSolicitudesUrgentes`, `lblGrupoOMenos` … `lblGrupoABMas`, `boxSolicitudesUrgentes`, `lblSinSolicitudesUrgentes`, `tblProximasVencer` (`colUnidad`, `colComponente`, `colGrupo`, `colDias`) |
 | `onAction` | `#reintentar` |
 | Métodos de datos | `mostrarResumen(…)`, `mostrarGrupo(label, cantidad, existenciaBaja)`, `mostrarSolicitudesUrgentes(lista)` |
 | Muestras | Indicadores 24, 38, 3 y 2; grupos O−, A−, B− y AB− en rojo; SOL-014 «1 disponible» y SOL-015 «Sin existencias»; U-024, U-030 y U-031 por vencer. El rojo de los grupos, la disponibilidad y el color de los días vienen en la muestra. |

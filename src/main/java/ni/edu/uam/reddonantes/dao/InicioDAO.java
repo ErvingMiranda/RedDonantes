@@ -25,6 +25,8 @@ public class InicioDAO extends DAOBase {
     private static final String INVENTARIO = """
             SELECT grupo_abo, factor_rh, count(*) AS disponibles,
                    count(*) FILTER (WHERE fecha_vencimiento >= :hoy) AS elegibles,
+                   count(*) FILTER (WHERE componente = 'GLOBULOS_ROJOS' AND fecha_vencimiento >= :hoy)
+                       AS globulos_rojos_elegibles,
                    count(*) FILTER (WHERE %s) AS por_vencer
             FROM banco_sangre.unidad_sanguinea
             WHERE destino = 'DISPONIBLE'
@@ -60,7 +62,8 @@ public class InicioDAO extends DAOBase {
                     .getSingleResult();
             List<Existencia> existencias = conFechas(filas(em, INVENTARIO), hoy, finAviso).getResultList().stream()
                     .map(fila -> new Existencia(abo(fila), rh(fila), numero(fila, "disponibles"),
-                            numero(fila, "elegibles"), numero(fila, "por_vencer")))
+                            numero(fila, "elegibles"), numero(fila, "globulos_rojos_elegibles"),
+                            numero(fila, "por_vencer")))
                     .toList();
             Tuple solicitudes = filas(em, TOTALES_SOLICITUDES).getSingleResult();
             List<SolicitudUrgente> urgentes = filas(em, URGENTES).setMaxResults(limite).getResultList().stream()
@@ -115,12 +118,17 @@ public class InicioDAO extends DAOBase {
             return existencias.stream().mapToLong(Existencia::elegibles).sum();
         }
 
+        public long vencidasSinDescartar() {
+            return disponibles() - elegibles();
+        }
+
         public long porVencer() {
             return existencias.stream().mapToLong(Existencia::porVencer).sum();
         }
     }
 
-    public record Existencia(GrupoAbo abo, FactorRh rh, long disponibles, long elegibles, long porVencer) {
+    public record Existencia(GrupoAbo abo, FactorRh rh, long disponibles, long elegibles, long globulosRojosElegibles,
+                             long porVencer) {
     }
 
     public record SolicitudUrgente(long id, String hospital, Componente componente, GrupoAbo abo, FactorRh rh, int saldo) {

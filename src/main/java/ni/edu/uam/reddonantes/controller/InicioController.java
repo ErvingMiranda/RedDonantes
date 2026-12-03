@@ -46,7 +46,7 @@ public class InicioController {
 
     @FXML private Button btnActualizar;
     @FXML private Label lblEstadoUnidades;
-    @FXML private Label lblElegibles;
+    @FXML private Label lblVencidasSinDescartar;
     @FXML private Label lblConteoUrgentes;
     @FXML private Label lblConteoVencimientos;
     @FXML private Label lblSubtitulo;
@@ -56,7 +56,7 @@ public class InicioController {
     @FXML private Label lblDesconexion;
     @FXML private Label lblError;
     @FXML private Label lblDonantesActivos;
-    @FXML private Label lblUnidadesDisponibles;
+    @FXML private Label lblUnidadesElegibles;
     @FXML private Label lblPorVencer;
     @FXML private Label lblSolicitudesUrgentes;
     @FXML private Label lblGrupoOMenos;
@@ -151,16 +151,17 @@ public class InicioController {
     private void mostrarResumen(DatosInicio datos) {
         ultimaActualizacion = reloj.instant();
         lblDonantesActivos.setText(Long.toString(datos.donantesActivos()));
-        lblUnidadesDisponibles.setText(Long.toString(datos.disponibles()));
-        lblElegibles.setText("Elegibles: " + datos.elegibles());
+        lblUnidadesElegibles.setText(Long.toString(datos.elegibles()));
+        lblVencidasSinDescartar.setText("Vencidas sin descartar: " + datos.vencidasSinDescartar());
         lblPorVencer.setText(Long.toString(datos.porVencer()));
         lblSolicitudesUrgentes.setText(Long.toString(datos.urgentesConSaldo()));
         lblAvisoPorVencer.setText(datos.porVencer() + (datos.porVencer() == 1 ? " unidad por vencer" : " unidades por vencer"));
         mostrarNodo(lblAvisoPorVencer, datos.porVencer() > 0);
-        etiquetasGrupos.values().forEach(etiqueta -> etiqueta.setText("0"));
+        // La cuadrícula muestra solo glóbulos rojos elegibles: es el componente que se pide por grupo ABO/Rh.
+        etiquetasGrupos.values().forEach(etiqueta -> mostrarGrupo(etiqueta, 0));
         for (var existencia : datos.existencias()) {
             var grupo = new Grupo(existencia.abo(), existencia.rh());
-            etiquetasGrupos.get(grupo).setText(Long.toString(existencia.disponibles()));
+            mostrarGrupo(etiquetasGrupos.get(grupo), existencia.globulosRojosElegibles());
         }
         lblSinSolicitudesUrgentes.setText("No hay solicitudes urgentes con saldo.");
         lblEstadoUnidades.setText("No hay unidades próximas a vencer.");
@@ -171,17 +172,29 @@ public class InicioController {
         totalesLaterales.accept(datos);
     }
 
+    // Sin umbral de existencia baja aprobado, solo se resalta el grupo que se quedó sin unidades.
+    private static void mostrarGrupo(Label etiqueta, long cantidad) {
+        etiqueta.setText(Long.toString(cantidad));
+        etiqueta.getParent().getStyleClass().remove("grupo-agotado");
+        if (cantidad == 0) {
+            etiqueta.getParent().getStyleClass().add("grupo-agotado");
+        }
+    }
+
     private static void mostrarConteo(Label etiqueta, int visibles, long total) {
         etiqueta.setText("Se muestran " + visibles + " de " + total + ".");
         mostrarNodo(etiqueta, visibles < total);
     }
 
     private void limpiarResumen(String estado) {
-        for (Label etiqueta : List.of(lblDonantesActivos, lblUnidadesDisponibles, lblPorVencer, lblSolicitudesUrgentes)) {
+        for (Label etiqueta : List.of(lblDonantesActivos, lblUnidadesElegibles, lblPorVencer, lblSolicitudesUrgentes)) {
             etiqueta.setText("—");
         }
-        lblElegibles.setText("Elegibles: —");
-        etiquetasGrupos.values().forEach(etiqueta -> etiqueta.setText("—"));
+        lblVencidasSinDescartar.setText("Vencidas sin descartar: —");
+        etiquetasGrupos.values().forEach(etiqueta -> {
+            etiqueta.setText("—");
+            etiqueta.getParent().getStyleClass().remove("grupo-agotado");
+        });
         mostrarNodo(lblAvisoPorVencer, false);
         mostrarNodo(lblConteoUrgentes, false);
         mostrarNodo(lblConteoVencimientos, false);

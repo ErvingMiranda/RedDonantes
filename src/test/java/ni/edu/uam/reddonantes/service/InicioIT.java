@@ -58,6 +58,7 @@ class InicioIT {
             DatosInicio inicial = comparar(bd);
             assertEquals(4, inicial.disponibles());
             assertEquals(3, inicial.elegibles());
+            assertEquals(1, inicial.vencidasSinDescartar());
             assertEquals(List.of(venceHoy, venceEnSiete), inicial.unidades().stream().map(UnidadPorVencer::id).toList());
             assertEquals(List.of(urgente), inicial.urgentes().stream().map(SolicitudUrgente::id).toList());
             assertEquals(2, inicial.urgentes().getFirst().saldo());
@@ -97,6 +98,11 @@ class InicioIT {
                     SELECT count(*) FROM unidad_sanguinea
                     WHERE destino = 'DISPONIBLE' AND grupo_abo = ? AND factor_rh = ?
                     """, grupo.abo().name(), grupo.rh().name()), grupo.disponibles());
+            assertEquals(escalar(bd, """
+                    SELECT count(*) FROM unidad_sanguinea
+                    WHERE destino = 'DISPONIBLE' AND grupo_abo = ? AND factor_rh = ?
+                    AND componente = 'GLOBULOS_ROJOS' AND fecha_vencimiento >= ?
+                    """, grupo.abo().name(), grupo.rh().name(), hoy), grupo.globulosRojosElegibles());
         }
         String conSaldo = """
                 SELECT count(*) FROM solicitud s WHERE s.cantidad >
