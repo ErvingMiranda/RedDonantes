@@ -381,11 +381,11 @@
     -fx-font-weight: bold;
 }
 
-.grupo-bajo {
+.grupo-agotado {
     -fx-background-color: -rd-error-fondo;
     -fx-border-color: -rd-error-borde;
 }
 
-.grupo-bajo .grupo-cantidad {
+.grupo-agotado .grupo-cantidad {
     -fx-text-fill: -rd-error;
 }

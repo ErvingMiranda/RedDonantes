@@ -42,6 +42,7 @@ import ni.edu.uam.reddonantes.service.ValidacionException;
 import ni.edu.uam.reddonantes.ui.BotonPredeterminado;
 import ni.edu.uam.reddonantes.ui.CeldaBotonCombo;
 import ni.edu.uam.reddonantes.ui.CeldaEtiqueta;
+import ni.edu.uam.reddonantes.ui.Deshabilitar;
 import ni.edu.uam.reddonantes.ui.Etiqueta;
 import ni.edu.uam.reddonantes.ui.FormatoFecha;
 import ni.edu.uam.reddonantes.ui.VarianteEtiqueta;
@@ -316,6 +317,8 @@ public class DonantesController implements ModificaDatosInicio {
         limpiarErrores();
         DatosDonante datos = leerFicha();
         Map<CampoDonante, String> errores = DonanteService.validar(datos, LocalDate.now());
+        marcarFechaInvalida(errores, dpFechaNacimiento, CampoDonante.FECHA_NACIMIENTO);
+        marcarFechaInvalida(errores, dpFinImpedimento, CampoDonante.IMPEDIMENTO_HASTA);
         if (!errores.isEmpty()) {
             marcarErrores(errores);
             return;
@@ -328,7 +331,7 @@ public class DonantesController implements ModificaDatosInicio {
     @FXML
     private void darDeBaja() {
         limpiarErrores();
-        dpFechaBaja.setValue(LocalDate.now());
+        FormatoFecha.mostrar(dpFechaBaja, LocalDate.now());
         txtMotivoBaja.clear();
         mostrarNodo(boxBaja, true);
         txtMotivoBaja.requestFocus();
@@ -344,6 +347,7 @@ public class DonantesController implements ModificaDatosInicio {
         String motivo = txtMotivoBaja.getText();
         Map<CampoDonante, String> errores = DonanteService.validarBaja(fecha, motivo == null ? null : motivo.strip(),
                 LocalDate.now());
+        marcarFechaInvalida(errores, dpFechaBaja, CampoDonante.FECHA_BAJA);
         if (!errores.isEmpty()) {
             marcarErrores(errores);
             return;
@@ -493,8 +497,8 @@ public class DonantesController implements ModificaDatosInicio {
             cmbSexo.setValue(null);
             cmbGrupo.setValue(null);
             cmbDepartamento.setValue(null);
-            dpFechaNacimiento.setValue(null);
-            dpFinImpedimento.setValue(null);
+            FormatoFecha.mostrar(dpFechaNacimiento, null);
+            FormatoFecha.mostrar(dpFinImpedimento, null);
             actualizarBotones();
             return;
         }
@@ -506,13 +510,13 @@ public class DonantesController implements ModificaDatosInicio {
         txtCedula.setText(donante.getCedula());
         txtNombres.setText(donante.getNombres());
         txtApellidos.setText(donante.getApellidos());
-        dpFechaNacimiento.setValue(donante.getFechaNacimiento());
+        FormatoFecha.mostrar(dpFechaNacimiento, donante.getFechaNacimiento());
         cmbSexo.setValue(donante.getSexo());
         cmbGrupo.setValue(GrupoSanguineo.de(donante));
         cmbDepartamento.setValue(donante.getDepartamento());
         txtTelefono.setText(Objects.requireNonNullElse(donante.getTelefono(), ""));
         txtCorreo.setText(Objects.requireNonNullElse(donante.getCorreo(), ""));
-        dpFinImpedimento.setValue(donante.getImpedimentoHasta());
+        FormatoFecha.mostrar(dpFinImpedimento, donante.getImpedimentoHasta());
         txtMotivoImpedimento.setText(Objects.requireNonNullElse(donante.getImpedimentoMotivo(), ""));
         actualizarBotones();
         cargarResumen(donante);
@@ -549,7 +553,7 @@ public class DonantesController implements ModificaDatosInicio {
     }
 
     private void actualizarBotones() {
-        boxFicha.setDisable(guardando);
+        Deshabilitar.conservandoFoco(boxFicha, guardando);
         tblDonantes.setDisable(guardando);
         btnNuevo.setDisable(guardando);
         boolean inactivo = donanteCargado != null && !donanteCargado.isActivo();
@@ -600,6 +604,13 @@ public class DonantesController implements ModificaDatosInicio {
     private void registrarCampo(CampoDonante campo, Control control, Label mensaje) {
         campos.put(campo, control);
         mensajes.put(campo, mensaje);
+    }
+
+    // Lo escrito que no es una fecha llega como fecha vacía: se avisa que no es válida en lugar de pedir la fecha.
+    private static void marcarFechaInvalida(Map<CampoDonante, String> errores, DatePicker selector, CampoDonante campo) {
+        if (FormatoFecha.tieneTextoInvalido(selector)) {
+            errores.put(campo, FormatoFecha.MENSAJE_INVALIDA);
+        }
     }
 
     private void marcarErrores(Map<CampoDonante, String> errores) {

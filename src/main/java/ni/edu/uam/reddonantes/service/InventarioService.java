@@ -9,14 +9,15 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 public class InventarioService {
 
     private static final System.Logger REGISTRO = System.getLogger(InventarioService.class.getName());
-    private static final int DIAS_DE_AVISO = 7;
     private static final int LIMITE_MOTIVO = 200;
     private static final Pattern ESPACIOS_EN_EXTREMOS = Pattern.compile("(?U)^\\s+|\\s+\\z");
 
@@ -38,8 +39,34 @@ public class InventarioService {
         return conTraduccion(() -> clasificar(unidadDAO.listarElegibles(componente, fechaReferencia), fechaReferencia));
     }
 
+    // Regla simulada aprobada por el docente: el aviso «Por vencer» depende de cuánto dura cada componente.
+    public static int diasDeAviso(Componente componente) {
+        return switch (componente) {
+            case PLAQUETAS -> 2;
+            case GLOBULOS_ROJOS -> 7;
+            case PLASMA -> 30;
+        };
+    }
+
+    public static LocalDate finAvisoVencimiento(Componente componente, LocalDate hoy) {
+        return hoy.plusDays(diasDeAviso(componente));
+    }
+
+    /** Último día en que alguna unidad, del componente que sea, puede estar «Por vencer». */
     public static LocalDate finAvisoVencimiento(LocalDate hoy) {
-        return hoy.plusDays(DIAS_DE_AVISO);
+        int mayor = 0;
+        for (Componente componente : Componente.values()) {
+            mayor = Math.max(mayor, diasDeAviso(componente));
+        }
+        return hoy.plusDays(mayor);
+    }
+
+    public static Map<Componente, LocalDate> finesAvisoVencimiento(LocalDate hoy) {
+        Map<Componente, LocalDate> fines = new EnumMap<>(Componente.class);
+        for (Componente componente : Componente.values()) {
+            fines.put(componente, finAvisoVencimiento(componente, hoy));
+        }
+        return fines;
     }
 
     public void descartar(long idUnidad, String motivo) {
@@ -106,7 +133,8 @@ public class InventarioService {
         static Unidad paraFecha(DatosUnidad datos, LocalDate fechaReferencia) {
             long dias = ChronoUnit.DAYS.between(fechaReferencia, datos.fechaVencimiento());
             Caducidad caducidad = dias < 0 ? Caducidad.VENCIDA
-                    : !datos.fechaVencimiento().isAfter(finAvisoVencimiento(fechaReferencia)) ? Caducidad.POR_VENCER : Caducidad.VIGENTE;
+                    : !datos.fechaVencimiento().isAfter(finAvisoVencimiento(datos.componente(), fechaReferencia))
+                    ? Caducidad.POR_VENCER : Caducidad.VIGENTE;
             return new Unidad(datos, dias, caducidad);
         }
 

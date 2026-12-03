@@ -93,7 +93,7 @@ class InformesPdfControllerTest {
 
         enFx(() -> boton(vista, "btnInformePdf").fire());
         LocalDate hoy = LocalDate.now();
-        assertEquals(new FiltroInventario(hoy, hoy.plusDays(7), Componente.PLASMA, GrupoAbo.O, FactorRh.NEGATIVO),
+        assertEquals(new FiltroInventario(hoy, hoy.plusDays(30), Componente.PLASMA, GrupoAbo.O, FactorRh.NEGATIVO),
                 sugerido.get());
         esperar("informe pedido", () -> informes.pedidos.size() == 1);
         assertTrue(enFx(() -> boton(vista, "btnInformePdf").isDisabled()));

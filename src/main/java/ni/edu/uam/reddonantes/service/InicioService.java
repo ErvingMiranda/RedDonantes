@@ -13,7 +13,7 @@ public class InicioService {
 
     public DatosInicio consultar(LocalDate hoy) {
         try {
-            return dao.consultar(hoy, InventarioService.finAvisoVencimiento(hoy), LIMITE_LISTAS);
+            return dao.consultar(hoy, InventarioService.finesAvisoVencimiento(hoy), LIMITE_LISTAS);
         } catch (RuntimeException error) {
             REGISTRO.log(System.Logger.Level.WARNING, "No se pudo consultar Inicio", error);
             throw ErrorBaseDatos.traducir(error);

@@ -219,6 +219,8 @@ Observaciones:
 | F20 | Campañas | Filtro «gra», estado Planificada y estado Cancelada | 1, 2 y 1 filas | Igual |
 | F21 | Hospitales | Seleccionar B; «+ Nuevo hospital» y guardar vacío | Teléfono y «Activo» cargados; 2 mensajes | Igual |
 
+**F10 con la regla por componente (3 de diciembre de 2026).** Las muestras de B ya no existen: Inventario lee la base. En la ventana de `Launcher`, con S001 recién aplicada en PostgreSQL 18 local, «Por vencer» muestra U-001, U-003 y U-005 (glóbulos rojos, 2 a 4 días) y U-012 y U-015 (plaquetas, 1 y 2 días); Disponible + Vencida muestra U-017. Con la regla anterior de 7 días el resultado sería el mismo, porque S001 no tiene plaquetas a 3–7 días ni plasma a menos de 31. Las muestras de B (U-024, plaquetas a 1 día; U-030 y U-031, glóbulos rojos a 2 días) también quedan «Por vencer» con la regla nueva, así que el esperado de F10 no cambia.
+
 ## B-TECLADO · Orden del foco con Tab
 
 | Campo | Valor |
@@ -835,7 +837,7 @@ Evidencias en el [registro de ejecución](evidencias/F2-T05-T06-S2-S4.txt) y en 
   - Glóbulos rojos: O ← O · A ← A, O · B ← B, O · AB ← todos. Un receptor Rh− solo recibe Rh−.
   - Plaquetas: la misma regla que glóbulos rojos (opción a).
   - Plasma: O ← todos · A ← A, AB · B ← B, AB · AB ← AB. Sin Rh.
-- **Discrepancia en «Por vencer».** F1 usa 7 días para todos los componentes. La regla aprobada es 2 días para plaquetas, 7 para glóbulos rojos y 30 para plasma. F1 no se modificó y F2 no usa ese umbral.
+- **Umbral de «Por vencer» por componente.** Regla aprobada por el docente: 2 días para plaquetas, 7 para glóbulos rojos y 30 para plasma. Desde el PR de avisos por componente la aplican Inventario, Inicio, el contador lateral y el informe PDF (`InventarioService.diasDeAviso`). F2 no usa ese umbral: solo exige que la unidad no esté vencida.
 - **Elegibilidad.** La unidad es elegible todo el día de su vencimiento, con la fecha civil de `America/Managua`.
 - **Inactividad de candidatos.** Solo se excluye `activo = false`. Falta definir si también cuenta el tiempo sin donar.
 - **Proximidad entre departamentos.** No está definida. Solo se separan los del departamento del hospital y los demás.
@@ -863,15 +865,18 @@ Los tres informes generan un `InformePreparado` mediante JasperReports. PDFBox 3
 | Indicador | Qué cuenta |
 | --- | --- |
 | Donantes activos | Registros de donantes con el indicador `activo`. |
-| Disponibles por destino y distribución ABO/Rh | Unidades de cualquier componente con destino `DISPONIBLE`, incluso las vencidas que siguen en ese destino. |
-| Elegibles | Disponibles cuya fecha de vencimiento es hoy o posterior. |
-| Por vencer y contador de Inventario | Disponibles con vencimiento desde hoy hasta hoy + 7, inclusive, con fecha de referencia de Managua. La tabla muestra las primeras 20 por vencimiento e ID. |
+| Unidades elegibles | Unidades de cualquier componente con destino `DISPONIBLE` cuya fecha de vencimiento es hoy o posterior. |
+| Vencidas sin descartar | Unidades con destino `DISPONIBLE` y vencimiento anterior a hoy: siguen en inventario hasta que se descarten. |
+| Glóbulos rojos elegibles por grupo | Solo glóbulos rojos elegibles, por grupo ABO/Rh. Un grupo en 0 se resalta en rojo; no hay umbral de existencia baja aprobado. |
+| Por vencer y contador de Inventario | Disponibles con vencimiento desde hoy hasta hoy + 2 (plaquetas), + 7 (glóbulos rojos) o + 30 (plasma), inclusive, con fecha de referencia de Managua. La tabla muestra las primeras 20 por vencimiento e ID. |
 | Urgentes con saldo | Solicitudes urgentes con saldo mayor que cero en `v_solicitud_saldo`, incluidas las parciales. La lista muestra hasta 20 por fecha e ID y señala las unidades pendientes de cada solicitud. |
 | Contador de Solicitudes | Solicitudes urgentes y normales con saldo mayor que cero en la misma vista. |
 
 Los totales agregados y las listas se leen en segundo plano desde una sola transacción con una instantánea coherente. Se actualizan al iniciar, al pulsar «Actualizar», al volver a Inicio si ha pasado un minuto o cambió la fecha y al confirmar altas, ediciones o bajas de donantes, donaciones, descartes, solicitudes o asignaciones. La navegación rápida reutiliza el resumen. Durante la carga o ante un fallo se muestra «—». Tras una lectura exitosa, una base vacía muestra ceros y listas vacías.
 
-`InicioControllerTest` controla la respuesta tardía, la desconexión, el reintento y la navegación. `InicioIT` parte de una base vacía, compara el resumen con SQL independiente y con Inventario y Solicitudes, y cubre ayer, hoy, +7 y +8 días, unidades disponibles, asignadas y descartadas, solicitudes normales y urgentes, el paso de pendiente a parcial y completa y la actualización después de una donación.
+Al cambiar de módulo, la vista entra con un fundido de 180 ms y sube 8 px, y los totales y la cuadrícula de Inicio aparecen con un fundido de 250 ms (`ui/Animaciones`); si se cambia otra vez antes de que termine, la animación se reinicia y la vista queda opaca y en su sitio. Con la ventana ya visible, un hilo de baja prioridad compila las tres plantillas JRXML (`MotorInformes.precompilar()`) en una caché compartida por todos los módulos: en Supabase, el primer PDF de Inventario bajó de unos 4,2 s a 2,2 s, y el segundo tarda 0,4 s.
+
+`InicioControllerTest` controla la respuesta tardía, la desconexión, el reintento y la navegación. `InicioIT` parte de una base vacía, compara el resumen con SQL independiente y con Inventario y Solicitudes, y cubre ayer, hoy, +7 y +8 días, los límites de plaquetas (+2 y +3) y de plasma (+30 y +31), unidades disponibles, asignadas y descartadas, solicitudes normales y urgentes, el paso de pendiente a parcial y completa y la actualización después de una donación.
 
 ### Comandos y evidencias
 

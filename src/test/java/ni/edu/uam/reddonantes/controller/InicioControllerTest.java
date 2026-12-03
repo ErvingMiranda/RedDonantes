@@ -4,6 +4,9 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
 import ni.edu.uam.reddonantes.dao.InicioDAO.DatosInicio;
+import ni.edu.uam.reddonantes.dao.InicioDAO.Existencia;
+import ni.edu.uam.reddonantes.model.FactorRh;
+import ni.edu.uam.reddonantes.model.GrupoAbo;
 import ni.edu.uam.reddonantes.service.InicioService;
 import ni.edu.uam.reddonantes.service.ServicioException;
 import org.junit.jupiter.api.BeforeAll;
@@ -82,6 +85,7 @@ class InicioControllerTest {
         assertEquals("0", texto(vista, "lblGrupoOMenos"));
         assertTrue(enFx(() -> ((TableView<?>) vista.get("tblProximasVencer")).getItems().isEmpty()));
         assertFalse(visible(vista, "boxDesconexion"));
+        assertTrue(agotado(vista, "lblGrupoOMenos"));
 
         enFx(() -> {
             controlador.actualizarSiCorresponde();
@@ -89,6 +93,35 @@ class InicioControllerTest {
             assertFalse(actualizar.isDisable());
         });
         assertEquals(3, lecturas.size());
+    }
+
+    @Test
+    void laCuadriculaMuestraSoloGlobulosRojosElegiblesYResaltaLosGruposAgotados() {
+        var datos = new DatosInicio(5, List.of(
+                new Existencia(GrupoAbo.O, FactorRh.NEGATIVO, 6, 4, 3, 1),
+                new Existencia(GrupoAbo.A, FactorRh.POSITIVO, 2, 0, 0, 0)), 0, 0, List.of(), List.of());
+        InicioService servicio = new InicioService() {
+            @Override
+            public DatosInicio consultar(LocalDate hoy) {
+                return datos;
+            }
+        };
+        var lateral = new AtomicReference<DatosInicio>();
+        var reloj = Clock.fixed(Instant.parse("2026-12-02T18:00:00Z"), ZoneId.of("America/Managua"));
+        var vista = cargarVista("inicio-view.fxml", new InicioController(servicio, reloj, lateral::set));
+        esperar("resumen", () -> lateral.get() != null);
+
+        assertEquals("4", texto(vista, "lblUnidadesElegibles"));
+        assertEquals("Vencidas sin descartar: 4", texto(vista, "lblVencidasSinDescartar"));
+        assertEquals("3", texto(vista, "lblGrupoOMenos"));
+        assertFalse(agotado(vista, "lblGrupoOMenos"));
+        assertEquals("0", texto(vista, "lblGrupoAMas"));
+        assertTrue(agotado(vista, "lblGrupoAMas"));
+        assertTrue(agotado(vista, "lblGrupoABMas"));
+    }
+
+    private static boolean agotado(Map<String, Object> vista, String id) {
+        return enFx(() -> ((Label) vista.get(id)).getParent().getStyleClass().contains("grupo-agotado"));
     }
 
     private static DatosInicio resumen(long donantes) {

@@ -188,6 +188,7 @@ class InformesT08IT {
         List<Long> esperadas = idsSql(desde, hasta, "GLOBULOS_ROJOS", "B", "NEGATIVO");
         assertEquals(esperadas, ids());
         long elegibles = contarSql(desde, hasta, "fecha_vencimiento >= ?", hoy);
+        // Todas las unidades del caso son glóbulos rojos: su aviso es de 7 días.
         long porVencer = contarSql(desde, hasta, "fecha_vencimiento BETWEEN ?::date AND ?::date + 7", hoy, hoy);
         long vencidas = contarSql(desde, hasta, "fecha_vencimiento < ?", hoy);
         assertTrue(motor.texto.contains("Total: " + esperadas.size() + " unidades disponibles"));

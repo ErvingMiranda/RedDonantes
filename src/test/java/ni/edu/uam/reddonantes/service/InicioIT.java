@@ -58,6 +58,7 @@ class InicioIT {
             DatosInicio inicial = comparar(bd);
             assertEquals(4, inicial.disponibles());
             assertEquals(3, inicial.elegibles());
+            assertEquals(1, inicial.vencidasSinDescartar());
             assertEquals(List.of(venceHoy, venceEnSiete), inicial.unidades().stream().map(UnidadPorVencer::id).toList());
             assertEquals(List.of(urgente), inicial.urgentes().stream().map(SolicitudUrgente::id).toList());
             assertEquals(2, inicial.urgentes().getFirst().saldo());
@@ -71,11 +72,21 @@ class InicioIT {
             assertEquals(0, comparar(bd).urgentesConSaldo());
             assertEquals(List.of(normal), solicitudes.listar().stream().filter(s -> s.saldo() > 0).map(s -> s.id()).toList());
 
+            // Las plaquetas duran 5 días y avisan 2 días antes: hoy todavía están vigentes.
             new DonacionService().registrar(otroDonante, null, hoy, Set.of(Componente.PLAQUETAS), null);
             DatosInicio despues = comparar(bd);
             assertEquals(3, despues.disponibles());
             assertEquals(2, despues.elegibles());
-            assertEquals(1, despues.porVencer());
+            assertEquals(0, despues.porVencer());
+
+            long plaquetasEnDos = unidad(bd, donante, Componente.PLAQUETAS, hoy.plusDays(2));
+            unidad(bd, donante, Componente.PLAQUETAS, hoy.plusDays(3));
+            long plasmaEnTreinta = unidad(bd, donante, Componente.PLASMA, hoy.plusDays(30));
+            unidad(bd, donante, Componente.PLASMA, hoy.plusDays(31));
+            DatosInicio umbrales = comparar(bd);
+            assertEquals(2, umbrales.porVencer());
+            assertEquals(List.of(plaquetasEnDos, plasmaEnTreinta),
+                    umbrales.unidades().stream().map(UnidadPorVencer::id).toList());
         }
     }
 
@@ -88,13 +99,19 @@ class InicioIT {
                 """, hoy), datos.elegibles());
         assertEquals(escalar(bd, """
                 SELECT count(*) FROM unidad_sanguinea WHERE destino = 'DISPONIBLE'
-                AND fecha_vencimiento BETWEEN ? AND ? + 7
+                AND fecha_vencimiento BETWEEN ? AND ? + CASE componente
+                    WHEN 'PLAQUETAS' THEN 2 WHEN 'GLOBULOS_ROJOS' THEN 7 ELSE 30 END
                 """, hoy, hoy), datos.porVencer());
         for (var grupo : datos.existencias()) {
             assertEquals(escalar(bd, """
                     SELECT count(*) FROM unidad_sanguinea
                     WHERE destino = 'DISPONIBLE' AND grupo_abo = ? AND factor_rh = ?
                     """, grupo.abo().name(), grupo.rh().name()), grupo.disponibles());
+            assertEquals(escalar(bd, """
+                    SELECT count(*) FROM unidad_sanguinea
+                    WHERE destino = 'DISPONIBLE' AND grupo_abo = ? AND factor_rh = ?
+                    AND componente = 'GLOBULOS_ROJOS' AND fecha_vencimiento >= ?
+                    """, grupo.abo().name(), grupo.rh().name(), hoy), grupo.globulosRojosElegibles());
         }
         String conSaldo = """
                 SELECT count(*) FROM solicitud s WHERE s.cantidad >
@@ -121,13 +138,17 @@ class InicioIT {
     }
 
     private long unidad(Connection bd, long donante, LocalDate vencimiento) throws SQLException {
+        return unidad(bd, donante, Componente.GLOBULOS_ROJOS, vencimiento);
+    }
+
+    private long unidad(Connection bd, long donante, Componente componente, LocalDate vencimiento) throws SQLException {
         return escalar(bd, """
                 WITH donacion_nueva AS (
                     INSERT INTO donacion (donante_id, fecha_donacion) VALUES (?, ?) RETURNING id
                 )
                 INSERT INTO unidad_sanguinea (donacion_id, componente, grupo_abo, factor_rh, fecha_vencimiento)
-                SELECT id, 'GLOBULOS_ROJOS', 'O', 'NEGATIVO', ? FROM donacion_nueva RETURNING id
-                """, donante, hoy.minusDays(30), vencimiento);
+                SELECT id, ?, 'O', 'NEGATIVO', ? FROM donacion_nueva RETURNING id
+                """, donante, hoy.minusDays(30), componente.name(), vencimiento);
     }
 
     private static long escalar(Connection bd, String sql, Object... valores) throws SQLException {

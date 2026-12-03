@@ -141,7 +141,7 @@ public class InformeInventarioDialogoController {
             return null;
         }
         try {
-            LocalDate fecha = selector.getConverter().fromString(texto.strip());
+            LocalDate fecha = FormatoFecha.fechaEscrita(selector);
             selector.setValue(fecha);
             return fecha;
         } catch (DateTimeParseException e) {

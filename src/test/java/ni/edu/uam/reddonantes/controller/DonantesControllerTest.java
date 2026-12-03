@@ -1,6 +1,8 @@
 package ni.edu.uam.reddonantes.controller;
 
 import javafx.scene.control.Button;
+import javafx.scene.control.DatePicker;
+import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import ni.edu.uam.reddonantes.dao.FiltroDonantes;
@@ -12,6 +14,7 @@ import ni.edu.uam.reddonantes.service.Aptitud;
 import ni.edu.uam.reddonantes.service.DonanteService;
 import ni.edu.uam.reddonantes.service.FichaDonante;
 import ni.edu.uam.reddonantes.service.ServicioException;
+import ni.edu.uam.reddonantes.ui.FormatoFecha;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -30,6 +33,7 @@ import static ni.edu.uam.reddonantes.controller.PruebasFx.resultadoDe;
 import static ni.edu.uam.reddonantes.controller.PruebasFx.visible;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DonantesControllerTest {
@@ -102,5 +106,71 @@ class DonantesControllerTest {
         assertFalse(visible(vista, "boxDesconexion"));
         assertEquals("Borrador", enFx(() -> nombres.getText()));
         assertTrue(enFx(() -> tabla.getSelectionModel().isEmpty()));
+    }
+
+    @Test
+    void unaFechaImposibleSeAvisaComoNoValidaYNuevoLaBorra() {
+        DonanteService servicio = new DonanteService() {
+            @Override
+            public List<Departamento> listarDepartamentos() {
+                return List.of(departamento(10, "Managua"));
+            }
+
+            @Override
+            public List<Donante> filtrar(FiltroDonantes filtro) {
+                return List.of();
+            }
+
+            @Override
+            public Map<Long, Aptitud> evaluarAptitudes(List<Donante> donantes, LocalDate fecha) {
+                return Map.of();
+            }
+        };
+        var vista = cargarVista("donantes-view.fxml", new DonantesController(servicio));
+        var nacimiento = (DatePicker) vista.get("dpFechaNacimiento");
+        enFx(() -> {
+            nacimiento.getEditor().setText("31/02/1990");
+            nacimiento.commitValue();
+            ((Button) vista.get("btnGuardar")).fire();
+        });
+        assertNull(enFx(nacimiento::getValue));
+        assertEquals("31/02/1990", enFx(() -> nacimiento.getEditor().getText()));
+        assertEquals(FormatoFecha.MENSAJE_INVALIDA, enFx(() -> ((Label) vista.get("lblErrorFechaNacimiento")).getText()));
+
+        enFx(() -> ((Button) vista.get("btnNuevo")).fire());
+        assertEquals("", enFx(() -> nacimiento.getEditor().getText()));
+    }
+
+    // Caso de la revisión de la PR #16: el fin de impedimento ya tenía fecha y se escribe una imposible.
+    @Test
+    void unaFechaImposibleSobreElFinDeImpedimentoNoSePierdeNiSePideOtraVez() {
+        DonanteService servicio = new DonanteService() {
+            @Override
+            public List<Departamento> listarDepartamentos() {
+                return List.of(departamento(10, "Managua"));
+            }
+
+            @Override
+            public List<Donante> filtrar(FiltroDonantes filtro) {
+                return List.of();
+            }
+
+            @Override
+            public Map<Long, Aptitud> evaluarAptitudes(List<Donante> donantes, LocalDate fecha) {
+                return Map.of();
+            }
+        };
+        var vista = cargarVista("donantes-view.fxml", new DonantesController(servicio));
+        var finImpedimento = (DatePicker) vista.get("dpFinImpedimento");
+        enFx(() -> {
+            ((TextField) vista.get("txtMotivoImpedimento")).setText("Tatuaje reciente");
+            FormatoFecha.mostrar(finImpedimento, LocalDate.of(2027, 1, 17));
+            finImpedimento.getEditor().setText("31/02/2027");
+            finImpedimento.commitValue();
+        });
+        enFx(() -> ((Button) vista.get("btnGuardar")).fire());
+        assertNull(enFx(finImpedimento::getValue));
+        assertEquals("31/02/2027", enFx(() -> finImpedimento.getEditor().getText()));
+        assertEquals(FormatoFecha.MENSAJE_INVALIDA, enFx(() -> ((Label) vista.get("lblErrorFinImpedimento")).getText()));
     }
 }

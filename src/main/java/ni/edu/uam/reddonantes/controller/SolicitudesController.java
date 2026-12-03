@@ -369,6 +369,8 @@ public class SolicitudesController implements ModificaDatosInicio {
         }
         long id = detalle.solicitud().id();
         ocultarAvisos();
+        // «Confirmar» se deshabilita durante la operación: el foco espera en la lista y no salta al menú lateral.
+        tblSolicitudes.requestFocus();
         marcarOcupado(true);
         tareas.ejecutarConIndicador(() -> servicio.asignar(id, ids), resultado -> {
             actualizarInicio.run();
@@ -436,7 +438,7 @@ public class SolicitudesController implements ModificaDatosInicio {
         cmbGrupoReceptor.setValue(null);
         txtCantidad.clear();
         cmbPrioridad.setValue(PrioridadSolicitud.NORMAL);
-        dpFechaSolicitud.setValue(servicio.hoy());
+        FormatoFecha.mostrar(dpFechaSolicitud, servicio.hoy());
         txtObservaciones.clear();
         mostrarNodo(boxNuevaSolicitud, true);
         cmbHospital.requestFocus();
@@ -448,6 +450,7 @@ public class SolicitudesController implements ModificaDatosInicio {
 
     @FXML
     private void cancelarSolicitud() {
+        tblSolicitudes.requestFocus();
         mostrarNodo(boxNuevaSolicitud, false);
         limpiarErrores();
         seleccionar(solicitudEnPantalla);
@@ -462,10 +465,15 @@ public class SolicitudesController implements ModificaDatosInicio {
         limpiarErrores();
         NuevaSolicitud datos = datosDelFormulario();
         Map<CampoSolicitud, String> errores = SolicitudService.validar(datos, servicio.hoy());
+        if (FormatoFecha.tieneTextoInvalido(dpFechaSolicitud)) {
+            errores.put(CampoSolicitud.FECHA, FormatoFecha.MENSAJE_INVALIDA);
+        }
         if (!errores.isEmpty()) {
             errores.forEach(this::marcarError);
             return;
         }
+        // El formulario se oculta al registrar: el foco pasa a la lista y no al menú lateral.
+        tblSolicitudes.requestFocus();
         marcarOcupado(true);
         tareas.ejecutarConIndicador(() -> servicio.registrar(datos), id -> {
             actualizarInicio.run();
