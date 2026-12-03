@@ -48,7 +48,9 @@ import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
-public class DonacionesController {
+public class DonacionesController implements ModificaDatosInicio {
+
+    private Runnable actualizarInicio = () -> {};
     private static final System.Logger REGISTRO = System.getLogger(DonacionesController.class.getName());
     private static final OpcionCampania SIN_CAMPANIA = new OpcionCampania("Sin campaña", null);
 
@@ -58,6 +60,7 @@ public class DonacionesController {
     @FXML private Label lblError;
     @FXML private VBox boxRegistro;
     @FXML private TextField txtCedula;
+    @FXML private Button btnBuscar;
     @FXML private Label lblErrorCedula;
     @FXML private Label lblSinDonante;
     @FXML private VBox boxDonante;
@@ -90,12 +93,16 @@ public class DonacionesController {
     private final GeneracionPdf.SelectorArchivo selectorArchivo;
     private final TareaSegundoPlano tareas = new TareaSegundoPlano(this::mostrarCarga);
     private ConsultaDonante consultaActual;
-    // Cédula de la búsqueda vigente y número de su última consulta: una respuesta con otro número es obsoleta.
     private String cedulaBuscada;
-    private long ultimaConsulta;
+    private final ConsultaSecuencial<BusquedaDonante, ConsultaDonante> busqueda;
     private Control campoConError;
+    private boolean consultandoDonante;
+    private boolean cargandoCampanias;
+    private boolean otrasTareas;
     private boolean guardando;
+    private boolean avisoDeGuardado;
     private boolean generandoPdf;
+    private long revisionConstancia;
 
     public DonacionesController() {
         this(new DonacionService());
@@ -108,8 +115,28 @@ public class DonacionesController {
     DonacionesController(DonacionService donacionService, InformeService informes,
                          GeneracionPdf.SelectorArchivo selectorArchivo) {
         this.donacionService = donacionService;
+        busqueda = new ConsultaSecuencial<>(new TareaSegundoPlano(this::mostrarCargaBusqueda),
+                clave -> donacionService.consultarPorCedula(clave.cedula(), clave.fecha()),
+                resultado -> {
+                    if (!avisoDeGuardado) {
+                        ocultarAvisos();
+                    }
+                    mostrarDonante(resultado);
+                },
+                error -> {
+                    if (error instanceof ValidacionException) {
+                        marcarError(txtCedula, lblErrorCedula, error.getMessage());
+                    } else if (!avisoDeGuardado) {
+                        mostrarFallo(error, "");
+                    }
+                });
         this.informes = informes;
         this.selectorArchivo = selectorArchivo;
+    }
+
+    @Override
+    public void alModificarDatosInicio(Runnable actualizar) {
+        actualizarInicio = actualizar;
     }
 
     @FXML
@@ -135,7 +162,11 @@ public class DonacionesController {
         // La aptitud depende de la fecha: al cambiarla se descarta la evaluación anterior y se vuelve a consultar.
         dpFecha.valueProperty().addListener((propiedad, antes, ahora) -> {
             if (cedulaBuscada != null) {
-                consultarDonanteBuscado();
+                if (guardando) {
+                    invalidarConsulta();
+                } else {
+                    consultarDonanteBuscado();
+                }
             }
         });
 
@@ -148,6 +179,7 @@ public class DonacionesController {
             }
         });
         txtNumeroDonacion.textProperty().addListener((propiedad, antes, ahora) -> {
+            revisionConstancia++;
             ocultarErrorNumero();
             actualizarBotonConstancia();
         });
@@ -159,8 +191,13 @@ public class DonacionesController {
     }
 
     private void cargarCampanias() {
+        if (cargandoCampanias) {
+            return;
+        }
+        cargandoCampanias = true;
         ejecutarEnSegundoPlano(donacionService::listarCampaniasElegibles,
                 campanias -> {
+                    cargandoCampanias = false;
                     OpcionCampania elegida = cmbCampania.getValue();
                     List<OpcionCampania> opciones = new ArrayList<>();
                     opciones.add(SIN_CAMPANIA);
@@ -168,11 +205,17 @@ public class DonacionesController {
                     cmbCampania.getItems().setAll(opciones);
                     cmbCampania.setValue(opciones.contains(elegida) ? elegida : SIN_CAMPANIA);
                 },
-                error -> mostrarFallo(error, ""));
+                error -> {
+                    cargandoCampanias = false;
+                    mostrarFallo(error, "");
+                });
     }
 
     @FXML
     private void buscarDonante() {
+        if (guardando) {
+            return;
+        }
         limpiarErrores();
         ocultarAvisos();
         String cedula = txtCedula.getText().trim();
@@ -186,41 +229,25 @@ public class DonacionesController {
         consultarDonanteBuscado();
     }
 
-    // Consulta al donante buscado para la fecha elegida. Solo la consulta más reciente puede mostrar su
-    // resultado o su error; las anteriores terminan sin tocar la vista.
     private void consultarDonanteBuscado() {
-        invalidarConsulta();
+        mostrarDonante(null);
         quitarError(dpFecha, lblErrorFecha);
         LocalDate fecha = dpFecha.getValue();
-        String errorFecha = validarFecha(fecha);
+        String errorFecha = FormatoFecha.tieneTextoInvalido(dpFecha) ? FormatoFecha.MENSAJE_INVALIDA : validarFecha(fecha);
         if (errorFecha != null) {
+            busqueda.invalidar();
             marcarError(dpFecha, lblErrorFecha, errorFecha);
             return;
         }
-        long consulta = ultimaConsulta;
-        String cedula = cedulaBuscada;
-        ejecutarEnSegundoPlano(() -> donacionService.consultarPorCedula(cedula, fecha),
-                resultado -> {
-                    if (consulta == ultimaConsulta) {
-                        ocultarAvisos();
-                        mostrarDonante(resultado);
-                    }
-                },
-                error -> {
-                    if (consulta != ultimaConsulta) {
-                        return;
-                    }
-                    if (error instanceof ValidacionException) {
-                        marcarError(txtCedula, lblErrorCedula, error.getMessage());
-                    } else {
-                        mostrarFallo(error, "");
-                    }
-                });
+        busqueda.solicitar(new BusquedaDonante(cedulaBuscada, fecha));
     }
 
     private void invalidarConsulta() {
-        ultimaConsulta++;
+        busqueda.invalidar();
         mostrarDonante(null);
+    }
+
+    private record BusquedaDonante(String cedula, LocalDate fecha) {
     }
 
     @FXML
@@ -235,9 +262,9 @@ public class DonacionesController {
         // se lee el texto para no registrar con una fecha diferente de la que ve el operador.
         LocalDate fecha;
         try {
-            fecha = dpFecha.getConverter().fromString(dpFecha.getEditor().getText());
+            fecha = FormatoFecha.fechaEscrita(dpFecha);
         } catch (DateTimeParseException e) {
-            marcarError(dpFecha, lblErrorFecha, "Escriba una fecha válida (dd/mm/aaaa).");
+            marcarError(dpFecha, lblErrorFecha, FormatoFecha.MENSAJE_INVALIDA);
             return;
         }
         if (!Objects.equals(fecha, dpFecha.getValue())) {
@@ -268,31 +295,28 @@ public class DonacionesController {
         String observaciones = txtObservaciones.getText();
 
         guardando = true;
+        btnBuscar.setDisable(true);
         actualizarBotonRegistrar();
         ejecutarEnSegundoPlano(
                 () -> donacionService.registrar(donanteId, campaniaId, fecha, componentes, observaciones),
                 guardada -> {
-                    guardando = false;
-                    long consultaAntes = ultimaConsulta;
+                    actualizarInicio.run();
                     limpiarFormulario();
-                    // Recarga el historial solo si el operador sigue con el mismo donante; si limpiarFormulario
-                    // devolvió la fecha a hoy, el cambio de fecha ya lanzó esa consulta.
-                    if (cedula.equals(cedulaBuscada) && consultaAntes == ultimaConsulta) {
+                    guardando = false;
+                    btnBuscar.setDisable(consultandoDonante);
+                    if (cedula.equals(cedulaBuscada)) {
                         consultarDonanteBuscado();
                     }
                 },
                 error -> {
                     guardando = false;
+                    btnBuscar.setDisable(consultandoDonante);
                     actualizarBotonRegistrar();
-                    if (error instanceof ValidacionException) {
-                        mostrarError(error.getMessage());
-                    } else if (error instanceof ConflictoException) {
-                        mostrarError(error.getMessage());
-                        if (cedula.equals(cedulaBuscada)) {
-                            consultarDonanteBuscado();
-                        }
-                    } else {
-                        mostrarFallo(error, " El formulario conserva lo escrito: pulse «Reintentar» y vuelva a guardar.");
+                    avisoDeGuardado = true;
+                    mostrarFallo(error, " El formulario conserva lo escrito: pulse «Reintentar» y vuelva a guardar.");
+                    // Un cambio de fecha durante el guardado invalida la evaluación; un conflicto también exige releerla.
+                    if (cedulaBuscada != null && (consultaActual == null || error instanceof ConflictoException)) {
+                        consultarDonanteBuscado();
                     }
                 });
     }
@@ -312,8 +336,10 @@ public class DonacionesController {
             mostrarErrorNumero(e.getMessage());
             return;
         }
+        long revision = revisionConstancia;
         GeneracionPdf.generar(btnConstanciaPdf, tareas, informes, selectorArchivo,
                 () -> informes.prepararConstancia(numero),
+                () -> revisionConstancia == revision, null,
                 ocupado -> {
                     generandoPdf = ocupado;
                     actualizarBotonConstancia();
@@ -412,7 +438,7 @@ public class DonacionesController {
 
     private void limpiarFormulario() {
         limpiarErrores();
-        dpFecha.setValue(LocalDate.now());
+        FormatoFecha.mostrar(dpFecha, LocalDate.now());
         cmbCampania.setValue(SIN_CAMPANIA);
         chkGlobulosRojos.setSelected(false);
         chkPlasma.setSelected(false);
@@ -478,7 +504,15 @@ public class DonacionesController {
     }
 
     private void mostrarCarga(boolean cargando) {
-        mostrarNodo(pgrCarga, cargando);
+        otrasTareas = cargando;
+        mostrarNodo(pgrCarga, consultandoDonante || otrasTareas);
+    }
+
+    private void mostrarCargaBusqueda(boolean cargando) {
+        consultandoDonante = cargando;
+        btnBuscar.setDisable(cargando || guardando);
+        btnBuscar.setText(cargando ? "Buscando…" : "Buscar");
+        mostrarNodo(pgrCarga, consultandoDonante || otrasTareas);
     }
 
     private void mostrarDesconexion(String mensaje) {
@@ -492,6 +526,7 @@ public class DonacionesController {
     }
 
     private void ocultarAvisos() {
+        avisoDeGuardado = false;
         mostrarNodo(boxDesconexion, false);
         mostrarNodo(lblError, false);
     }
@@ -507,4 +542,4 @@ public class DonacionesController {
             return texto;
         }
     }
-}
+}

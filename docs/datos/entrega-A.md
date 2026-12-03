@@ -92,7 +92,7 @@ Probado en Supabase (PostgreSQL 17.12, Session pooler) el 29 nov 2026 con la cue
 6. **Departamento como catálogo** (FK), no texto libre. El nombre que devuelva Open-Meteo se empareja con el catálogo en D.
 7. **Compatibilidad ABO/Rh** sin restricción en la BD (falta la matriz). La BD solo exige que el componente coincida con el de la solicitud.
 8. **Tiempos de espera** de las cuentas: `lock_timeout` 5 s, `statement_timeout` 30 s y 5 conexiones por cuenta.
-9. **Pool de Hibernate** interno con 3 conexiones; HikariCP se evalúa si hace falta.
+9. **Pool HikariCP** con 3 conexiones por aplicación abierta; si las 3 están ocupadas, la siguiente operación espera hasta 10 s. Sustituyó al pool interno de Hibernate, que fallaba en el acto con la cuarta operación simultánea.
 10. **Sin RLS** en `banco_sangre`, porque no se expone por la Data API y solo entran las cuentas `rd_*`.
 11. **Nivel de aislamiento READ COMMITTED** (el predeterminado). Los bloqueos de V004 que serializan las asignaciones dependen de él; con REPEATABLE READ habría que revisarlos.
 

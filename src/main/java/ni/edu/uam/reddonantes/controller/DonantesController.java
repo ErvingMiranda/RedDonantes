@@ -42,6 +42,7 @@ import ni.edu.uam.reddonantes.service.ValidacionException;
 import ni.edu.uam.reddonantes.ui.BotonPredeterminado;
 import ni.edu.uam.reddonantes.ui.CeldaBotonCombo;
 import ni.edu.uam.reddonantes.ui.CeldaEtiqueta;
+import ni.edu.uam.reddonantes.ui.Deshabilitar;
 import ni.edu.uam.reddonantes.ui.Etiqueta;
 import ni.edu.uam.reddonantes.ui.FormatoFecha;
 import ni.edu.uam.reddonantes.ui.VarianteEtiqueta;
@@ -54,7 +55,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
 
-public class DonantesController {
+public class DonantesController implements ModificaDatosInicio {
+
+    private Runnable actualizarInicio = () -> {};
     private static final System.Logger REGISTRO = System.getLogger(DonantesController.class.getName());
 
     @FXML private ProgressIndicator pgrCarga;
@@ -126,7 +129,12 @@ public class DonantesController {
     private Donante donanteCargado;
     private Control campoConError;
     private final TareaSegundoPlano tareasBD = new TareaSegundoPlano(this::mostrarCarga);
-    private long ultimaConsulta;
+    private final ConsultaSecuencial<FiltroDonantes, DatosIniciales> consultaFilas =
+            new ConsultaSecuencial<>(tareasBD, this::consultarDatos, this::mostrarDatos, this::mostrarFallo);
+    // Un solo resumen en curso: al recorrer la tabla con las flechas no se acumulan consultas que ocupan conexiones.
+    private final ConsultaSecuencial<Long, FichaDonante> consultaResumen =
+            new ConsultaSecuencial<>(tareasBD, this::consultarResumen, this::mostrarResumen, this::mostrarFalloResumen);
+    private volatile boolean departamentosCargados;
     private long revisionFicha;
     private boolean actualizandoTabla;
     // Cambiar el valor de un combo dispara su onAction; mientras se ajustan varios a la vez no se consulta.
@@ -147,6 +155,11 @@ public class DonantesController {
         this.servicio = servicio;
         this.informes = informes;
         this.selectorArchivo = selectorArchivo;
+    }
+
+    @Override
+    public void alModificarDatosInicio(Runnable actualizar) {
+        actualizarInicio = actualizar;
     }
 
     @FXML
@@ -214,7 +227,10 @@ public class DonantesController {
                 new Opcion<>("Inactivos", false)));
         cmbFiltroEstado.setValue(Opcion.todos());
 
-        txtFiltroNombre.textProperty().addListener((propiedad, antes, ahora) -> pausaFiltroNombre.playFromStart());
+        txtFiltroNombre.textProperty().addListener((propiedad, antes, ahora) -> {
+            consultaFilas.invalidar();
+            pausaFiltroNombre.playFromStart();
+        });
         pausaFiltroNombre.setOnFinished(evento -> aplicarFiltros());
     }
 
@@ -250,25 +266,20 @@ public class DonantesController {
     }
 
     private void cargarDatos() {
-        FiltroDonantes filtro = filtroActual();
-        long consulta = ++ultimaConsulta;
-        boolean cargarCatalogo = cmbDepartamento.getItems().isEmpty();
-        tareasBD.ejecutarConIndicador(() -> new DatosIniciales(
-                        cargarCatalogo ? servicio.listarDepartamentos() : List.of(), consultarFilas(filtro)),
-                datos -> {
-                    if (consulta == ultimaConsulta) {
-                        if (cargarCatalogo) {
-                            mostrarDepartamentos(datos.departamentos());
-                        }
-                        mostrarFilas(datos.filas(), donanteCargado);
-                        mostrarNodo(boxDesconexion, false);
-                    }
-                },
-                error -> {
-                    if (consulta == ultimaConsulta) {
-                        mostrarFallo(error);
-                    }
-                });
+        consultaFilas.solicitar(filtroActual());
+    }
+
+    private DatosIniciales consultarDatos(FiltroDonantes filtro) {
+        return new DatosIniciales(departamentosCargados ? List.of() : servicio.listarDepartamentos(), consultarFilas(filtro));
+    }
+
+    private void mostrarDatos(DatosIniciales datos) {
+        if (!departamentosCargados) {
+            mostrarDepartamentos(datos.departamentos());
+            departamentosCargados = true;
+        }
+        mostrarFilas(datos.filas(), donanteCargado);
+        mostrarNodo(boxDesconexion, false);
     }
 
     @FXML
@@ -309,6 +320,8 @@ public class DonantesController {
         limpiarErrores();
         DatosDonante datos = leerFicha();
         Map<CampoDonante, String> errores = DonanteService.validar(datos, LocalDate.now());
+        marcarFechaInvalida(errores, dpFechaNacimiento, CampoDonante.FECHA_NACIMIENTO);
+        marcarFechaInvalida(errores, dpFinImpedimento, CampoDonante.IMPEDIMENTO_HASTA);
         if (!errores.isEmpty()) {
             marcarErrores(errores);
             return;
@@ -321,7 +334,7 @@ public class DonantesController {
     @FXML
     private void darDeBaja() {
         limpiarErrores();
-        dpFechaBaja.setValue(LocalDate.now());
+        FormatoFecha.mostrar(dpFechaBaja, LocalDate.now());
         txtMotivoBaja.clear();
         mostrarNodo(boxBaja, true);
         txtMotivoBaja.requestFocus();
@@ -337,6 +350,7 @@ public class DonantesController {
         String motivo = txtMotivoBaja.getText();
         Map<CampoDonante, String> errores = DonanteService.validarBaja(fecha, motivo == null ? null : motivo.strip(),
                 LocalDate.now());
+        marcarFechaInvalida(errores, dpFechaBaja, CampoDonante.FECHA_BAJA);
         if (!errores.isEmpty()) {
             marcarErrores(errores);
             return;
@@ -370,8 +384,10 @@ public class DonantesController {
         }
         ocultarAvisos();
         Long id = donanteCargado.getId();
-        lblResultado.setText("Generando el carnet…");
+        long revision = revisionFicha;
+        lblResultado.setText("Preparando el carnet…");
         GeneracionPdf.generar(btnCarnetPdf, tareasBD, informes, selectorArchivo, () -> informes.prepararCarnet(id),
+                () -> revisionFicha == revision, null,
                 ocupado -> {
                     generandoPdf = ocupado;
                     actualizarBotones();
@@ -400,10 +416,12 @@ public class DonantesController {
         lblResultado.setText("Guardando…");
         tareasBD.ejecutarConIndicador(operacion,
                 guardado -> {
+                    actualizarInicio.run();
                     guardando = false;
                     ocultarAvisos();
                     mostrarEnFicha(guardado);
                     lblResultado.setText(mensajeExito);
+                    consultaFilas.invalidar();
                     cargarDatos();
                 },
                 error -> {
@@ -463,6 +481,8 @@ public class DonantesController {
 
     private void mostrarEnFicha(Donante donante) {
         revisionFicha++;
+        // El resumen que aún esté en curso es de la ficha anterior (o de antes de guardar): no se muestra.
+        consultaResumen.invalidar();
         if (fichaEnConflicto) {
             mostrarNodo(lblError, false);
         }
@@ -482,8 +502,8 @@ public class DonantesController {
             cmbSexo.setValue(null);
             cmbGrupo.setValue(null);
             cmbDepartamento.setValue(null);
-            dpFechaNacimiento.setValue(null);
-            dpFinImpedimento.setValue(null);
+            FormatoFecha.mostrar(dpFechaNacimiento, null);
+            FormatoFecha.mostrar(dpFinImpedimento, null);
             actualizarBotones();
             return;
         }
@@ -495,13 +515,13 @@ public class DonantesController {
         txtCedula.setText(donante.getCedula());
         txtNombres.setText(donante.getNombres());
         txtApellidos.setText(donante.getApellidos());
-        dpFechaNacimiento.setValue(donante.getFechaNacimiento());
+        FormatoFecha.mostrar(dpFechaNacimiento, donante.getFechaNacimiento());
         cmbSexo.setValue(donante.getSexo());
         cmbGrupo.setValue(GrupoSanguineo.de(donante));
         cmbDepartamento.setValue(donante.getDepartamento());
         txtTelefono.setText(Objects.requireNonNullElse(donante.getTelefono(), ""));
         txtCorreo.setText(Objects.requireNonNullElse(donante.getCorreo(), ""));
-        dpFinImpedimento.setValue(donante.getImpedimentoHasta());
+        FormatoFecha.mostrar(dpFinImpedimento, donante.getImpedimentoHasta());
         txtMotivoImpedimento.setText(Objects.requireNonNullElse(donante.getImpedimentoMotivo(), ""));
         actualizarBotones();
         cargarResumen(donante);
@@ -511,23 +531,18 @@ public class DonantesController {
         lblUltimaDonacion.setText("Última donación: cargando…");
         lblTotalDonaciones.setText("Donaciones: …");
         lblAptitud.setText("Aptitud: …");
-        long revision = revisionFicha;
-        Long id = donante.getId();
-        tareasBD.ejecutarConIndicador(() -> servicio.consultarFicha(id),
-                ficha -> {
-                    if (revision == revisionFicha) {
-                        mostrarResumen(ficha);
-                    }
-                },
-                error -> {
-                    if (revision != revisionFicha) {
-                        return;
-                    }
-                    lblUltimaDonacion.setText("Última donación: no disponible");
-                    lblTotalDonaciones.setText("Donaciones: no disponible");
-                    lblAptitud.setText("Aptitud: no disponible");
-                    mostrarFallo(error);
-                });
+        consultaResumen.solicitar(donante.getId());
+    }
+
+    private FichaDonante consultarResumen(Long id) {
+        return servicio.consultarFicha(id);
+    }
+
+    private void mostrarFalloResumen(Throwable error) {
+        lblUltimaDonacion.setText("Última donación: no disponible");
+        lblTotalDonaciones.setText("Donaciones: no disponible");
+        lblAptitud.setText("Aptitud: no disponible");
+        mostrarFallo(error);
     }
 
     private void mostrarResumen(FichaDonante ficha) {
@@ -538,7 +553,7 @@ public class DonantesController {
     }
 
     private void actualizarBotones() {
-        boxFicha.setDisable(guardando);
+        Deshabilitar.conservandoFoco(boxFicha, guardando);
         tblDonantes.setDisable(guardando);
         btnNuevo.setDisable(guardando);
         boolean inactivo = donanteCargado != null && !donanteCargado.isActivo();
@@ -574,6 +589,7 @@ public class DonantesController {
             fichaEnConflicto = true;
             actualizarBotones();
             mostrarError(conflicto.getMessage() + " Se conserva el borrador. Seleccione el registro para abrir la ficha actual.");
+            consultaFilas.invalidar();
             cargarDatos();
         } else if (error instanceof ServicioException servicioError && servicioError.isSinConexion()) {
             mostrarDesconexion(servicioError.getMessage());
@@ -588,6 +604,13 @@ public class DonantesController {
     private void registrarCampo(CampoDonante campo, Control control, Label mensaje) {
         campos.put(campo, control);
         mensajes.put(campo, mensaje);
+    }
+
+    // Lo escrito que no es una fecha llega como fecha vacía: se avisa que no es válida en lugar de pedir la fecha.
+    private static void marcarFechaInvalida(Map<CampoDonante, String> errores, DatePicker selector, CampoDonante campo) {
+        if (FormatoFecha.tieneTextoInvalido(selector)) {
+            errores.put(campo, FormatoFecha.MENSAJE_INVALIDA);
+        }
     }
 
     private void marcarErrores(Map<CampoDonante, String> errores) {

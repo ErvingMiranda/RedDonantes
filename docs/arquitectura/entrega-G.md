@@ -35,6 +35,6 @@ Ninguna prueba de escritura debe ejecutarse contra Supabase compartido. No atrib
 
 ## Decisiones pendientes
 
-- Se conserva la regla vigente de Inventario: aviso «Por vencer» 0–7 días; cualquier regla diferente por componente exige decisión y pruebas de Inventario e informes.
+- El informe usa la misma regla que Inventario: aviso «Por vencer» de 2 días para plaquetas, 7 para glóbulos rojos y 30 para plasma. El rango sugerido va desde hoy hasta el último día de aviso del componente filtrado, o hasta hoy + 30 si no se filtra.
 - El carnet solo se emite para donantes activos.
 - JasperReports y otros módulos automáticos requieren evaluar el empaquetado de Windows por separado; `jlink` directo puede requerir adaptación.

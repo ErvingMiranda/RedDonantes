@@ -19,12 +19,18 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -89,6 +95,29 @@ class DonantesConflictoIT {
             }
             return donante.getId();
         });
+    }
+
+    @Test
+    void duplicadoConservaElDiagnosticoSinEscribirLaCedulaEnElLog() {
+        var mensajes = new ArrayList<String>();
+        var formato = new SimpleFormatter();
+        Handler captura = new Handler() {
+            @Override public void publish(LogRecord mensaje) { mensajes.add(formato.format(mensaje)); }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        Logger raiz = Logger.getLogger("");
+        raiz.addHandler(captura);
+        try {
+            var error = assertThrows(DonanteInvalidoException.class,
+                    () -> enSesion(em -> servicio(em).registrar(base)));
+            assertEquals("Ya existe un donante con esta cédula.", error.getMessage());
+        } finally {
+            raiz.removeHandler(captura);
+        }
+        assertTrue(mensajes.stream().anyMatch(mensaje -> mensaje.contains("23505")));
+        assertTrue(mensajes.stream().anyMatch(mensaje -> mensaje.contains("uq_donante_cedula")));
+        assertFalse(mensajes.stream().anyMatch(mensaje -> mensaje.contains(CEDULA)));
     }
 
     @Test

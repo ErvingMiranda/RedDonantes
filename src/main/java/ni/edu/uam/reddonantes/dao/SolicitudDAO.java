@@ -23,14 +23,17 @@ import java.util.Optional;
 public class SolicitudDAO extends DAOBase {
 
     // Saldo y estado vienen de v_solicitud_saldo, nunca de una columna de la solicitud.
-    private static final String CONSULTA_SOLICITUDES = """
-            SELECT s.id AS id, s.fechaSolicitud AS fecha, h.nombre AS hospital, d.id AS departamentoId,
+    private static final String CAMPOS_SOLICITUD = """
+            s.id AS id, s.fechaSolicitud AS fecha, h.nombre AS hospital, d.id AS departamentoId,
                    d.nombre AS departamento, s.componente AS componente, s.grupoAbo AS grupoAbo,
                    s.factorRh AS factorRh, s.cantidad AS cantidad, s.prioridad AS prioridad,
                    s.observaciones AS observaciones, v.asignadas AS asignadas, v.saldo AS saldo, v.estado AS estado
+            """;
+    private static final String TABLAS_SOLICITUD = """
             FROM Solicitud s JOIN s.hospital h JOIN h.departamento d
                 JOIN SaldoSolicitud v ON v.solicitudId = s.id
             """;
+    private static final String CONSULTA_SOLICITUDES = "SELECT " + CAMPOS_SOLICITUD + TABLAS_SOLICITUD;
 
     public List<DatosSolicitud> listar() {
         return ejecutar(em -> em.createQuery(CONSULTA_SOLICITUDES + "ORDER BY s.id", Tuple.class)
@@ -43,22 +46,28 @@ public class SolicitudDAO extends DAOBase {
                 .getResultList().stream().map(SolicitudDAO::datosDe).findFirst());
     }
 
-    // Historial de la solicitud: cada unidad conserva su propia fecha de asignación.
-    public List<UnidadAsignada> listarAsignadas(long solicitudId) {
-        return ejecutar(em -> em.createQuery("""
-                        SELECT u.id AS id, u.grupoAbo AS grupoAbo, u.factorRh AS factorRh,
-                               u.fechaVencimiento AS vencimiento, u.fechaAsignacion AS asignacion
-                        FROM UnidadSanguinea u
-                        WHERE u.solicitudId = :solicitud AND u.destino = :destino
+    // Una sola consulta ve el saldo y el historial en la misma instantánea, sin bloquear asignaciones.
+    public Optional<SolicitudConHistorial> buscarConHistorial(long id) {
+        List<Tuple> filas = ejecutar(em -> em.createQuery("SELECT " + CAMPOS_SOLICITUD + """
+                        , u.id AS unidadId, u.grupoAbo AS unidadAbo, u.factorRh AS unidadRh,
+                          u.fechaVencimiento AS vencimiento, u.fechaAsignacion AS asignacion
+                        """ + TABLAS_SOLICITUD + """
+                        LEFT JOIN UnidadSanguinea u ON u.solicitudId = s.id AND u.destino = :destino
+                        WHERE s.id = :id
                         ORDER BY u.fechaAsignacion, u.id
                         """, Tuple.class)
-                .setParameter("solicitud", solicitudId)
+                .setParameter("id", id)
                 .setParameter("destino", DestinoUnidad.ASIGNADA)
-                .getResultList().stream()
-                .map(fila -> new UnidadAsignada(fila.get("id", Long.class), fila.get("grupoAbo", GrupoAbo.class),
-                        fila.get("factorRh", FactorRh.class), fila.get("vencimiento", LocalDate.class),
+                .getResultList());
+        if (filas.isEmpty()) {
+            return Optional.empty();
+        }
+        List<UnidadAsignada> asignadas = filas.stream().filter(fila -> fila.get("unidadId") != null)
+                .map(fila -> new UnidadAsignada(fila.get("unidadId", Long.class), fila.get("unidadAbo", GrupoAbo.class),
+                        fila.get("unidadRh", FactorRh.class), fila.get("vencimiento", LocalDate.class),
                         fila.get("asignacion", OffsetDateTime.class)))
-                .toList());
+                .toList();
+        return Optional.of(new SolicitudConHistorial(datosDe(filas.getFirst()), asignadas));
     }
 
     // El hospital se lee con FOR SHARE: si otro operador lo desactiva a la vez, una de las dos operaciones espera.
@@ -123,5 +132,8 @@ public class SolicitudDAO extends DAOBase {
 
     public record UnidadAsignada(long id, GrupoAbo grupoAbo, FactorRh factorRh, LocalDate fechaVencimiento,
                                  OffsetDateTime fechaAsignacion) {
+    }
+
+    public record SolicitudConHistorial(DatosSolicitud solicitud, List<UnidadAsignada> asignadas) {
     }
 }

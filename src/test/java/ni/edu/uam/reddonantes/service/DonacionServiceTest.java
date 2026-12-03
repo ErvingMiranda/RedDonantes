@@ -94,7 +94,7 @@ class DonacionServiceTest {
         assertThrows(ValidacionException.class,
                 () -> servicio.registrar(null, null, HOY, Set.of(Componente.PLASMA), null));
         assertThrows(ValidacionException.class,
-                () -> servicio.registrar(1L, null, HOY.plusDays(1), Set.of(Componente.PLASMA), null));
+                () -> servicio.registrar(1L, null, LocalDate.now().plusDays(1), Set.of(Componente.PLASMA), null));
         assertThrows(ValidacionException.class,
                 () -> servicio.registrar(1L, null, HOY, Set.of(), null));
     }

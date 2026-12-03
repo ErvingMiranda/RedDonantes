@@ -1,11 +1,11 @@
 package ni.edu.uam.reddonantes.service;
 
 import ni.edu.uam.reddonantes.dao.ConfiguracionBDException;
-import ni.edu.uam.reddonantes.dao.JPAUtil;
 import org.hibernate.exception.ConstraintViolationException;
 
 import java.io.IOException;
 import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
 import java.util.Locale;
 
 // Lee la causa de un error de JPA: Hibernate envuelve la SQLException del driver en una o más excepciones.
@@ -67,14 +67,27 @@ final class ErrorBaseDatos {
         }
         if ((estado != null && (estado.startsWith("08") || estado.startsWith("53") || estado.startsWith("57P")))
                 || esDeRed(error)) {
-            // El pool interno de Hibernate no comprueba las conexiones que presta: tras una caída se cierra la
-            // fábrica para que el siguiente intento («Reintentar») abra conexiones nuevas.
-            JPAUtil.cerrar();
+            // Hikari descarta la conexión dañada. Cerrar el pool abortaría otras transacciones activas.
             return new ServicioException("No hay conexión con la base de datos. Revise la red e intente de nuevo.",
                     true, error);
         }
+        if (esperaAgotada(error)) {
+            return new ServicioException("La base de datos está ocupada. Espere unos segundos e intente de nuevo.",
+                    false, error);
+        }
         return new ServicioException("No se pudo completar la operación. Intente de nuevo; si el problema sigue, "
                 + "avise al equipo.", false, error);
+    }
+
+    // HikariCP no consiguió una conexión libre en todo el tiempo de espera (connectionTimeout). Llega sin SQLSTATE
+    // porque la base sí responde; si no respondiera, traería la clase 08 y se trataría como desconexión.
+    private static boolean esperaAgotada(Throwable error) {
+        for (Throwable causa = error; causa != null; causa = siguiente(causa)) {
+            if (causa instanceof SQLTransientConnectionException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static boolean esDeRed(Throwable error) {

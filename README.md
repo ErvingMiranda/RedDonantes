@@ -45,7 +45,7 @@ Esa falta de coordinación, que percibimos en el contexto nicaragüense, motivó
 | | |
 | --- | --- |
 | **Propuestas de unidades** | Para cada solicitud preselecciona las unidades compatibles y elegibles que vencen antes y cubren el saldo pendiente. Mostrarlas no las reserva. |
-| **Candidatos orientativos** | Si la solicitud es urgente y el inventario no alcanza, lista donantes aptos y compatibles, primero los del departamento del hospital. |
+| **Candidatos orientativos** | Si la solicitud es urgente y el inventario no alcanza, lista donantes aptos y compatibles, primero los del departamento del hospital, con su teléfono para llamarlos. |
 | **Trazabilidad** | Cada unidad nace de una donación y termina asignada a una solicitud o descartada con motivo. El saldo y el estado de una solicitud se derivan de ese historial. |
 | **Consistencia ante la concurrencia** | Las operaciones que compiten (dos asignaciones, asignación contra descarte, el último cupo) bloquean la fila, revalidan y guardan todo o nada. |
 | **Servicios web** | Open-Meteo sugiere localidades de Nicaragua y Nager.Date avisa si una campaña cae en feriado. Si fallan, el formulario sigue funcionando a mano. |
@@ -78,7 +78,11 @@ Las capturas de cada entrega conservan el nombre provisional «RedDonantes».
 ## El ciclo que conecta
 
 ```mermaid
-flowchart LR
+---
+config:
+  htmlLabels: false
+---
+flowchart TB
   A[Donante] --> B[Donación]
   C[Campaña] -.-> B
   B --> D[Unidades]
@@ -93,18 +97,35 @@ flowchart LR
 ## Arquitectura
 
 ```mermaid
+---
+config:
+  htmlLabels: false
+---
 flowchart TD
-  UI["JavaFX · FXML · CSS<br>controladores + TareaSegundoPlano"] --> S[Servicios de negocio]
-  UI --> REST["Clientes REST<br>HttpClient + Jackson"]
-  REST --> OM[Open-Meteo Geocoding]
+  UI["`JavaFX · FXML · CSS
+  Controladores
+  Tareas en segundo plano`"] --> S["`Servicios de
+  negocio`"]
+  UI --> REST["`Clientes REST
+  HttpClient + Jackson`"]
+  REST --> OM["`Open-Meteo
+  Geocoding`"]
   REST --> ND[Nager.Date]
-  S --> DAO["DAO · JPA / Hibernate"]
-  DAO --> BD[("PostgreSQL · Supabase")]
-  S --> INF["MotorInformes · 3 JRXML"]
-  INF --> PDF["PDF: carnet · constancia · por vencer"]
+  S --> DAO["`DAO · JPA /
+  Hibernate`"]
+  DAO --> BD[("`PostgreSQL ·
+  Supabase`")]
+  S --> INF["`MotorInformes ·
+  3 JRXML`"]
+  INF --> PDF["`PDF: carnet ·
+  constancia · por vencer`"]
+  %% Espacio inferior para los controles flotantes de GitHub en pantallas estrechas.
+  PDF ~~~ margen[" "] ~~~ margen2[" "]
+  classDef margen fill:none,stroke:none
+  class margen,margen2 margen
 ```
 
-- Las operaciones lentas (base de datos, HTTP y PDF) corren fuera del hilo de JavaFX.
+- Las operaciones lentas (base de datos, HTTP y PDF) corren fuera del hilo de JavaFX mediante `TareaSegundoPlano`.
 - El esquema lo definen los scripts de [`sql/`](sql); Hibernate solo lo valida y nunca crea tablas.
 - Los clientes REST los usa `CampaniasController`; no pasan por un servicio. El diagrama de [Eraser](https://app.eraser.io/workspace/b7blp4H88CKVS6VMaj0o) es la versión editable para la defensa.
 - GitHub forma parte del proceso de desarrollo, no de la ejecución.

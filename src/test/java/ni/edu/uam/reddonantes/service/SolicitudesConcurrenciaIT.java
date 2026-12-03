@@ -1,7 +1,11 @@
 package ni.edu.uam.reddonantes.service;
 
+import jakarta.persistence.EntityManager;
+import ni.edu.uam.reddonantes.dao.DonanteDAO;
+import ni.edu.uam.reddonantes.dao.HospitalDAO;
 import ni.edu.uam.reddonantes.dao.JPAUtil;
 import ni.edu.uam.reddonantes.dao.SolicitudDAO;
+import ni.edu.uam.reddonantes.dao.SolicitudDAO.UnidadAsignada;
 import ni.edu.uam.reddonantes.model.DestinoUnidad;
 import ni.edu.uam.reddonantes.model.UnidadSanguinea;
 import ni.edu.uam.reddonantes.service.DatosPruebaSolicitudes.Estado;
@@ -13,6 +17,9 @@ import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.InstantSource;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -25,6 +32,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import static ni.edu.uam.reddonantes.model.Componente.GLOBULOS_ROJOS;
@@ -42,7 +50,9 @@ import static ni.edu.uam.reddonantes.service.DatosPruebaSolicitudes.hoy;
 import static ni.edu.uam.reddonantes.service.DatosPruebaSolicitudes.registrar;
 import static ni.edu.uam.reddonantes.service.DatosPruebaSolicitudes.saldo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -67,6 +77,134 @@ class SolicitudesConcurrenciaIT {
     @AfterAll
     static void cerrarFabrica() {
         JPAUtil.cerrar();
+    }
+
+    @Test
+    void desconectarLaAsignacionNoRevierteUnaEscrituraSanaDelMismoPool() throws Exception {
+        long solicitud = registrar(servicio, GLOBULOS_ROJOS, O, NEGATIVO, 1, URGENTE);
+        long unidad = crearUnidad(GLOBULOS_ROJOS, O, NEGATIVO, hoy().plusDays(9));
+        try (ExecutorService operador = Executors.newSingleThreadExecutor();
+             Connection bloqueo = abrir(); Connection observador = abrir();
+             EntityManager sana = JPAUtil.crearEntityManager()) {
+            String nombre = "Hospital de prueba " + solicitud;
+            long hospital;
+            try (var consulta = observador.prepareStatement("""
+                    INSERT INTO hospital (nombre, departamento_id) VALUES (?, 1) RETURNING id
+                    """)) {
+                consulta.setString(1, nombre);
+                try (var fila = consulta.executeQuery()) {
+                    assertTrue(fila.next());
+                    hospital = fila.getLong(1);
+                }
+            }
+            bloquear(bloqueo, "solicitud", solicitud);
+            int pidBloqueo;
+            try (var consulta = bloqueo.createStatement();
+                 var fila = consulta.executeQuery("SELECT pg_backend_pid()")) {
+                assertTrue(fila.next());
+                pidBloqueo = fila.getInt(1);
+            }
+            sana.getTransaction().begin();
+            assertEquals(1, sana.createNativeQuery("""
+                    UPDATE banco_sangre.hospital SET nombre = ?1 WHERE id = ?2
+                    """).setParameter(1, nombre + " actualizado").setParameter(2, hospital).executeUpdate());
+
+            Future<ServicioException> intento = operador.submit(() -> assertThrows(ServicioException.class,
+                    () -> servicio.asignar(solicitud, List.of(unidad))));
+            esperarBloqueadas(observador, "solicitud", 1);
+            int pidSano = ((Number) sana.createNativeQuery("SELECT pg_backend_pid()").getSingleResult()).intValue();
+            try (var consulta = observador.prepareStatement("""
+                    SELECT pid FROM pg_stat_activity
+                    WHERE datname = current_database() AND usename = current_user
+                      AND ? = ANY(pg_blocking_pids(pid))
+                    """)) {
+                consulta.setInt(1, pidBloqueo);
+                int pidAsignacion;
+                try (var fila = consulta.executeQuery()) {
+                    assertTrue(fila.next());
+                    pidAsignacion = fila.getInt(1);
+                    assertNotEquals(pidSano, pidAsignacion);
+                    assertFalse(fila.next(), "Solo la asignación debe estar esperando ese bloqueo");
+                }
+                try (var terminar = observador.prepareStatement("SELECT pg_terminate_backend(?)")) {
+                    terminar.setInt(1, pidAsignacion);
+                    try (var fila = terminar.executeQuery()) {
+                        assertTrue(fila.next() && fila.getBoolean(1));
+                    }
+                }
+            }
+
+            ServicioException error = intento.get(10, TimeUnit.SECONDS);
+            assertTrue(error.isSinConexion());
+            assertTrue(error.getMessage().contains("No hay conexión"));
+            assertEquals("DISPONIBLE", estado(observador, unidad).destino());
+            assertEquals(new Saldo(0, 1, "PENDIENTE"), saldo(observador, solicitud));
+            sana.getTransaction().commit();
+            assertEquals(1, contar(observador,
+                    "SELECT count(*) FROM hospital WHERE id = ? AND nombre LIKE '% actualizado'", hospital));
+
+            bloqueo.rollback();
+            assertEquals(new ResultadoAsignacion(solicitud, 1, 0), servicio.asignar(solicitud, List.of(unidad)));
+            assertEquals(solicitud, estado(observador, unidad).solicitudId());
+            assertEquals(new Saldo(1, 0, "COMPLETA"), saldo(observador, solicitud));
+        }
+    }
+
+    @Test
+    void revalidaElVencimientoDeTodoElLoteSiElBloqueoCruzaMedianoche() throws Exception {
+        LocalDate hoy = hoy();
+        Instant medianoche = hoy.plusDays(1).atStartOfDay(SolicitudService.ZONA).toInstant();
+        var instante = new AtomicReference<>(medianoche.minusSeconds(1));
+        InstantSource tiempo = instante::get;
+        Clock reloj = tiempo.withZone(SolicitudService.ZONA);
+        var conReloj = new SolicitudService(new SolicitudDAO(), new HospitalDAO(), inventario, new DonanteDAO(), reloj);
+        long solicitud = registrar(conReloj, GLOBULOS_ROJOS, O, NEGATIVO, 2, URGENTE);
+        long vigente = crearUnidad(GLOBULOS_ROJOS, O, NEGATIVO, hoy.plusDays(1));
+        long venceHoy = crearUnidad(GLOBULOS_ROJOS, O, NEGATIVO, hoy);
+
+        try (ExecutorService operador = Executors.newSingleThreadExecutor();
+             Connection bloqueo = abrir(); Connection observador = abrir()) {
+            bloquear(bloqueo, "unidad_sanguinea", venceHoy);
+            var intento = operador.submit(() -> assertThrows(ConflictoException.class,
+                    () -> conReloj.asignar(solicitud, List.of(vigente, venceHoy))));
+            esperarBloqueadas(observador, "unidad_sanguinea", 1);
+            instante.set(medianoche);
+            bloqueo.rollback();
+            assertTrue(intento.get(10, TimeUnit.SECONDS).getMessage().contains("venció"));
+            assertEquals("DISPONIBLE", estado(observador, venceHoy).destino());
+            assertEquals("DISPONIBLE", estado(observador, vigente).destino());
+            assertEquals(new Saldo(0, 2, "PENDIENTE"), saldo(observador, solicitud));
+
+            assertEquals(new ResultadoAsignacion(solicitud, 1, 1), conReloj.asignar(solicitud, List.of(vigente)));
+            assertEquals(medianoche, estado(observador, vigente).fechaAsignacion().toInstant());
+        }
+    }
+
+    @Test
+    void detalleMuestraSaldoEHistorialCoherentesAntesYDespuesDeConfirmar() throws Exception {
+        long solicitud = registrar(servicio, GLOBULOS_ROJOS, O, NEGATIVO, 2, URGENTE);
+        long primera = crearUnidad(GLOBULOS_ROJOS, O, NEGATIVO, hoy().plusDays(9));
+        long segunda = crearUnidad(GLOBULOS_ROJOS, O, NEGATIVO, hoy().plusDays(10));
+        servicio.asignar(solicitud, List.of(primera));
+
+        try (EntityManager concurrente = JPAUtil.crearEntityManager()) {
+            concurrente.getTransaction().begin();
+            assertEquals(1, concurrente.createNativeQuery("""
+                    UPDATE banco_sangre.unidad_sanguinea
+                       SET destino = 'ASIGNADA', solicitud_id = ?1, fecha_asignacion = now()
+                     WHERE id = ?2
+                    """).setParameter(1, solicitud).setParameter(2, segunda).executeUpdate());
+            comprobarDetalle(solicitud, 1, List.of(primera));
+            concurrente.getTransaction().commit();
+        }
+        comprobarDetalle(solicitud, 0, List.of(primera, segunda));
+    }
+
+    private void comprobarDetalle(long id, int saldo, List<Long> asignadas) {
+        var detalle = servicio.consultarDetalle(id);
+        assertEquals(saldo, detalle.solicitud().saldo());
+        assertEquals(asignadas.size(), detalle.solicitud().asignadas());
+        assertEquals(asignadas, detalle.asignadas().stream().map(UnidadAsignada::id).toList());
     }
 
     @Test

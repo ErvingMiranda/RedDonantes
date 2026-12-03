@@ -52,7 +52,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-public class SolicitudesController {
+public class SolicitudesController implements ModificaDatosInicio {
+
+    private Runnable actualizarInicio = () -> {};
 
     private static final DateTimeFormatter FECHA_Y_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final String AYUDA_PROPUESTAS = "Se preseleccionan las que vencen antes y cubren el saldo. "
@@ -93,6 +95,7 @@ public class SolicitudesController {
     @FXML private Button btnConfirmar;
     @FXML private TableView<Candidato> tblCandidatos;
     @FXML private TableColumn<Candidato, String> colCandidatoNombre;
+    @FXML private TableColumn<Candidato, String> colCandidatoTelefono;
     @FXML private TableColumn<Candidato, String> colCandidatoGrupo;
     @FXML private TableColumn<Candidato, String> colCandidatoDepartamento;
     @FXML private TableColumn<Candidato, Etiqueta> colCandidatoAptitud;
@@ -118,6 +121,7 @@ public class SolicitudesController {
     private final TareaSegundoPlano tareas = new TareaSegundoPlano(cargando -> mostrarNodo(pgrCarga, cargando));
     // Una sola escritura o recarga de la lista a la vez: así un segundo clic no confirma dos veces.
     private boolean ocupado;
+    private boolean consultandoCandidatos;
     private DetalleSolicitud detalle;
     private Long solicitudEnPantalla;
     // Cada selección pide su detalle; si el operador ya eligió otra, la respuesta anterior se descarta.
@@ -137,6 +141,11 @@ public class SolicitudesController {
 
     SolicitudesController(SolicitudService servicio) {
         this.servicio = servicio;
+    }
+
+    @Override
+    public void alModificarDatosInicio(Runnable actualizar) {
+        actualizarInicio = actualizar;
     }
 
     @FXML
@@ -183,6 +192,7 @@ public class SolicitudesController {
 
         tblCandidatos.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         colCandidatoNombre.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().nombre()));
+        colCandidatoTelefono.setCellValueFactory(fila -> new SimpleStringProperty(textoTelefono(fila.getValue().telefono())));
         colCandidatoGrupo.setCellValueFactory(fila -> new SimpleStringProperty(
                 SolicitudService.textoGrupo(fila.getValue().grupoAbo(), fila.getValue().factorRh())));
         colCandidatoDepartamento.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().departamento()
@@ -344,7 +354,7 @@ public class SolicitudesController {
         lblAyudaPropuestas.setText(detalle != null && seleccionadas > saldo
                 ? "Seleccionó " + seleccionadas + " unidades y solo " + (saldo == 1 ? "falta 1." : "faltan " + saldo + ".")
                 : AYUDA_PROPUESTAS);
-        btnVerCandidatos.setDisable(ocupado || detalle == null || !detalle.admiteCandidatos());
+        btnVerCandidatos.setDisable(!puedeConsultarCandidatos());
         btnNuevaSolicitud.setDisable(ocupado);
         btnGuardarSolicitud.setDisable(ocupado);
         btnReintentar.setDisable(ocupado);
@@ -362,8 +372,11 @@ public class SolicitudesController {
         }
         long id = detalle.solicitud().id();
         ocultarAvisos();
+        // «Confirmar» se deshabilita durante la operación: el foco espera en la lista y no salta al menú lateral.
+        tblSolicitudes.requestFocus();
         marcarOcupado(true);
         tareas.ejecutarConIndicador(() -> servicio.asignar(id, ids), resultado -> {
+            actualizarInicio.run();
             marcarOcupado(false);
             cargarSolicitudes(id, textoResultado(resultado));
         }, error -> {
@@ -393,26 +406,33 @@ public class SolicitudesController {
 
     @FXML
     private void verCandidatos() {
-        if (ocupado || detalle == null || !detalle.admiteCandidatos()) {
+        if (!puedeConsultarCandidatos()) {
             return;
         }
         long consulta = consultaDetalle;
         long id = detalle.solicitud().id();
-        btnVerCandidatos.setDisable(true);
+        consultandoCandidatos = true;
+        actualizarAcciones();
         lblSinCandidatos.setText("Buscando candidatos…");
         tareas.ejecutarConIndicador(() -> servicio.consultarCandidatos(id), candidatos -> {
+            consultandoCandidatos = false;
             if (consulta == consultaDetalle) {
                 tblCandidatos.getItems().setAll(candidatos);
                 lblSinCandidatos.setText("No hay donantes aptos y compatibles para este faltante.");
-                actualizarAcciones();
             }
+            actualizarAcciones();
         }, error -> {
+            consultandoCandidatos = false;
             if (consulta == consultaDetalle) {
                 lblSinCandidatos.setText("No se pudieron consultar los candidatos.");
                 mostrarErrorDeOperacion(error);
-                actualizarAcciones();
             }
+            actualizarAcciones();
         });
+    }
+
+    private boolean puedeConsultarCandidatos() {
+        return !ocupado && !consultandoCandidatos && detalle != null && detalle.admiteCandidatos();
     }
 
     @FXML
@@ -428,7 +448,7 @@ public class SolicitudesController {
         cmbGrupoReceptor.setValue(null);
         txtCantidad.clear();
         cmbPrioridad.setValue(PrioridadSolicitud.NORMAL);
-        dpFechaSolicitud.setValue(servicio.hoy());
+        FormatoFecha.mostrar(dpFechaSolicitud, servicio.hoy());
         txtObservaciones.clear();
         mostrarNodo(boxNuevaSolicitud, true);
         cmbHospital.requestFocus();
@@ -440,6 +460,7 @@ public class SolicitudesController {
 
     @FXML
     private void cancelarSolicitud() {
+        tblSolicitudes.requestFocus();
         mostrarNodo(boxNuevaSolicitud, false);
         limpiarErrores();
         seleccionar(solicitudEnPantalla);
@@ -454,12 +475,18 @@ public class SolicitudesController {
         limpiarErrores();
         NuevaSolicitud datos = datosDelFormulario();
         Map<CampoSolicitud, String> errores = SolicitudService.validar(datos, servicio.hoy());
+        if (FormatoFecha.tieneTextoInvalido(dpFechaSolicitud)) {
+            errores.put(CampoSolicitud.FECHA, FormatoFecha.MENSAJE_INVALIDA);
+        }
         if (!errores.isEmpty()) {
             errores.forEach(this::marcarError);
             return;
         }
+        // El formulario se oculta al registrar: el foco pasa a la lista y no al menú lateral.
+        tblSolicitudes.requestFocus();
         marcarOcupado(true);
         tareas.ejecutarConIndicador(() -> servicio.registrar(datos), id -> {
+            actualizarInicio.run();
             marcarOcupado(false);
             mostrarNodo(boxNuevaSolicitud, false);
             cargarSolicitudes(id, SolicitudService.codigoSolicitud(id) + " registrada.");
@@ -554,6 +581,11 @@ public class SolicitudesController {
             case NO_APTO -> new Etiqueta("No apto", VarianteEtiqueta.ERROR);
             case PENDIENTE -> new Etiqueta("Pendiente", VarianteEtiqueta.NEUTRA);
         };
+    }
+
+    // El teléfono es opcional en el registro del donante.
+    private static String textoTelefono(String telefono) {
+        return telefono == null || telefono.isBlank() ? "Sin teléfono" : telefono;
     }
 
     private static Etiqueta etiquetaSaldo(DatosSolicitud solicitud) {

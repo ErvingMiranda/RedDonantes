@@ -219,6 +219,8 @@ Observaciones:
 | F20 | Campañas | Filtro «gra», estado Planificada y estado Cancelada | 1, 2 y 1 filas | Igual |
 | F21 | Hospitales | Seleccionar B; «+ Nuevo hospital» y guardar vacío | Teléfono y «Activo» cargados; 2 mensajes | Igual |
 
+**F10 con la regla por componente (3 de diciembre de 2026).** Las muestras de B ya no existen: Inventario lee la base. En la ventana de `Launcher`, con S001 recién aplicada en PostgreSQL 18 local, «Por vencer» muestra U-001, U-003 y U-005 (glóbulos rojos, 2 a 4 días) y U-012 y U-015 (plaquetas, 1 y 2 días); Disponible + Vencida muestra U-017. Con la regla anterior de 7 días el resultado sería el mismo, porque S001 no tiene plaquetas a 3–7 días ni plasma a menos de 31. Las muestras de B (U-024, plaquetas a 1 día; U-030 y U-031, glóbulos rojos a 2 días) también quedan «Por vencer» con la regla nueva, así que el esperado de F10 no cambia.
+
 ## B-TECLADO · Orden del foco con Tab
 
 | Campo | Valor |
@@ -835,8 +837,111 @@ Evidencias en el [registro de ejecución](evidencias/F2-T05-T06-S2-S4.txt) y en 
   - Glóbulos rojos: O ← O · A ← A, O · B ← B, O · AB ← todos. Un receptor Rh− solo recibe Rh−.
   - Plaquetas: la misma regla que glóbulos rojos (opción a).
   - Plasma: O ← todos · A ← A, AB · B ← B, AB · AB ← AB. Sin Rh.
-- **Discrepancia en «Por vencer».** F1 usa 7 días para todos los componentes. La regla aprobada es 2 días para plaquetas, 7 para glóbulos rojos y 30 para plasma. F1 no se modificó y F2 no usa ese umbral.
+- **Umbral de «Por vencer» por componente.** Regla aprobada por el docente: 2 días para plaquetas, 7 para glóbulos rojos y 30 para plasma. Desde el PR de avisos por componente la aplican Inventario, Inicio, el contador lateral y el informe PDF (`InventarioService.diasDeAviso`). F2 no usa ese umbral: solo exige que la unidad no esté vencida.
 - **Elegibilidad.** La unidad es elegible todo el día de su vencimiento, con la fecha civil de `America/Managua`.
 - **Inactividad de candidatos.** Solo se excluye `activo = false`. Falta definir si también cuenta el tiempo sin donar.
 - **Proximidad entre departamentos.** No está definida. Solo se separan los del departamento del hospital y los demás.
 - **Sin verificar.** Abrir y guardar `solicitudes-view.fxml` en el Scene Builder de IntelliJ y la prueba de nivel 2 con dos `Launcher` a la vez. El conflicto de la vista se provocó con una transacción independiente del mismo proceso.
+
+## Mejoras post-defensa de Flevia
+
+### Búsquedas y recargas
+
+- **Donaciones** consulta PostgreSQL por cédula y fecha. **Donantes** consulta PostgreSQL por filtros y mantiene la espera de 350 ms al escribir el nombre. **Campañas** usa HTTPS con Open-Meteo para buscar localidades. Cambiar el texto de localidad o la cédula descarta el resultado en curso. Enter permite solicitar el nuevo valor mientras el botón «Buscar» está ocupado.
+- Las búsquedas conservan una sola operación activa y, si cambian los criterios, una solicitud pendiente con los últimos criterios confirmados. La respuesta anterior se descarta. Un reintento posterior vuelve a leer el origen. El botón y su indicador se recuperan al terminar.
+- Los filtros de Campañas, Hospitales, Inventario y Solicitudes trabajan sobre sus listas cargadas. Las verificaciones de feriados de Campañas usan Nager.Date por HTTPS. El detalle de Solicitudes, su consulta de candidatos y los reintentos de conexión hacen lecturas independientes. Se conservan las recargas de los módulos tras escrituras y la protección de Inventario durante el descarte y su recarga.
+- `DonacionesControllerTest`, `DonantesControllerTest` y `CampaniasRestControllerTest` usan servicios falsos para medir llamadas y controlar el orden de las respuestas. Cubren 50 repeticiones de clic y Enter, cambios rápidos, un fallo de red, cancelación y recarga del historial tras registrar la donación.
+
+### Vista previa de informes
+
+Los tres informes generan un `InformePreparado` mediante JasperReports. PDFBox 3.0.8 rasteriza una página a la vez a partir de esos mismos bytes. La preparación, el renderizado y la escritura se ejecutan fuera del hilo de JavaFX. El visor permite navegar, ajustar el zoom y cancelar. En Inventario, «Volver a parámetros» conserva los filtros elegidos y una nueva confirmación prepara otro documento. Si cambia el donante o el número de donación durante la preparación, se descarta el resultado previo.
+
+«Guardar PDF» abre el selector de Windows y escribe el informe que se está viendo. Cancelar el selector devuelve al visor. Un error de escritura permite elegir otro destino. El renderizador usa memoria. El guardado usa el temporal atómico de `InformeService.guardar`.
+
+`InformesPdfControllerTest` combina un servicio de informes controlado con el visor real de JavaFX. Verifica navegación de dos páginas, cambio de parámetros, un documento sin unidades, PDF ilegible, cancelación, reintento de escritura y lectura de los mismos bytes guardados. `InformesT08IT` contrasta los tres informes reales y sus registros, parámetros y totales contra PostgreSQL.
+
+### Inicio y navegación lateral
+
+| Indicador | Qué cuenta |
+| --- | --- |
+| Donantes activos | Registros de donantes con el indicador `activo`. |
+| Unidades elegibles | Unidades de cualquier componente con destino `DISPONIBLE` cuya fecha de vencimiento es hoy o posterior. |
+| Vencidas sin descartar | Unidades con destino `DISPONIBLE` y vencimiento anterior a hoy: siguen en inventario hasta que se descarten. |
+| Glóbulos rojos elegibles por grupo | Solo glóbulos rojos elegibles, por grupo ABO/Rh. Un grupo en 0 se resalta en rojo; no hay umbral de existencia baja aprobado. |
+| Por vencer y contador de Inventario | Disponibles con vencimiento desde hoy hasta hoy + 2 (plaquetas), + 7 (glóbulos rojos) o + 30 (plasma), inclusive, con fecha de referencia de Managua. La tabla muestra las primeras 20 por vencimiento e ID. |
+| Urgentes con saldo | Solicitudes urgentes con saldo mayor que cero en `v_solicitud_saldo`, incluidas las parciales. La lista muestra hasta 20 por fecha e ID y señala las unidades pendientes de cada solicitud. |
+| Contador de Solicitudes | Solicitudes urgentes y normales con saldo mayor que cero en la misma vista. |
+
+Los totales agregados y las listas se leen en segundo plano desde una sola transacción con una instantánea coherente. Se actualizan al iniciar, al pulsar «Actualizar», al volver a Inicio si ha pasado un minuto o cambió la fecha y al confirmar altas, ediciones o bajas de donantes, donaciones, descartes, solicitudes o asignaciones. La navegación rápida reutiliza el resumen. Durante la carga o ante un fallo se muestra «—». Tras una lectura exitosa, una base vacía muestra ceros y listas vacías.
+
+Al cambiar de módulo, la vista entra con un fundido de 180 ms y sube 8 px, y los totales y la cuadrícula de Inicio aparecen con un fundido de 250 ms (`ui/Animaciones`); si se cambia otra vez antes de que termine, la animación se reinicia y la vista queda opaca y en su sitio. Con la ventana ya visible, un hilo de baja prioridad compila las tres plantillas JRXML (`MotorInformes.precompilar()`) en una caché compartida por todos los módulos: en Supabase, el primer PDF de Inventario bajó de unos 4,2 s a 2,2 s, y el segundo tarda 0,4 s.
+
+`InicioControllerTest` controla la respuesta tardía, la desconexión, el reintento y la navegación. `InicioIT` parte de una base vacía, compara el resumen con SQL independiente y con Inventario y Solicitudes, y cubre ayer, hoy, +7 y +8 días, los límites de plaquetas (+2 y +3) y de plasma (+30 y +31), unidades disponibles, asignadas y descartadas, solicitudes normales y urgentes, el paso de pendiente a parcial y completa y la actualización después de una donación.
+
+### Comandos y evidencias
+
+Ejecutar las integraciones sobre PostgreSQL local desechable con V001–V005 y una cuenta de aplicación. Usar una base con S001 y configuración regional `C.UTF-8` para la suite general, y una base independiente sin semilla para `InicioIT`. En ambas, `BD_URL` y `BD_PRUEBA_URL` deben apuntar a la misma base local con TLS y `verify-full`.
+
+```powershell
+.\mvnw.cmd clean verify '-Dtest=*Test,*IT,!InicioIT'
+$env:BD_INICIO_PRUEBA = '1'
+.\mvnw.cmd test '-Dtest=InicioIT'
+```
+
+| Comprobación en Windows 11, Java 21.0.13.1, JavaFX 21.0.6 y PostgreSQL 18.3 | Resultado |
+| --- | --- |
+| `clean verify '-Dtest=*Test,*IT,!InicioIT'` contra la base con S001 | 279 pruebas, 0 fallos, 0 errores y 0 omitidas. |
+| `test '-Dtest=InicioIT,InicioControllerTest'` con `BD_INICIO_PRUEBA=1` y base vacía | 2 pruebas, 0 fallos, 0 errores y 0 omitidas. Esta ejecución vuelve a incluir `InicioControllerTest`, que ya pasa en la suite general. |
+| Recorrido integrado desde `Launcher` con JavaFX Robot y base local con datos ficticios | Clic en Buscar seguido de 50 eventos de Enter, navegación por los módulos, tres vistas previas, constancias con IDs distintos, cambio de filtro, guardado mediante el selector de Windows, desconexión y reintento. Una donación registrada en la interfaz subió de 5 a 6 el contador de Inventario antes de regresar a Inicio. Totales cotejados con SQL. |
+| `jpackage --type app-image` con JAR y dependencias en classpath, runtime de Java 21 incluido y clase principal `Launcher` | `Flevia.exe` cargó Inicio desde PostgreSQL y renderizó la vista previa de Inventario. El instalador MSI y la instalación en un equipo limpio quedan pendientes en T10. |
+
+Capturas de `Launcher` con datos ficticios. [Carnet](evidencias/post-defensa-vista-previa-carnet.png), [constancia](evidencias/post-defensa-vista-previa-constancia.png), [vencimientos](evidencias/post-defensa-vista-previa-vencimientos.png) y [vencimientos después de cambiar el filtro](evidencias/post-defensa-vista-previa-vencimientos-filtrado.png). [Inicio](evidencias/post-defensa-inicio.png), [sin conexión](evidencias/post-defensa-inicio-sin-conexion.png) y [tras registrar una donación](evidencias/post-defensa-inicio-tras-donacion.png).
+
+La primera ejecución de la suite en una base con configuración regional `C` detectó dos fallos de comparación de mayúsculas y acentos. Se repitió en `C.UTF-8`. También se corrigió un caso de `DonacionServiceTest` que usaba una fecha fija como fecha futura. En el cierre mediante `Platform.exit()` del programa que automatizó el recorrido, Prism registró una excepción después de completar todas las comprobaciones. El cierre normal de la ventana de la imagen Windows terminó sin esa excepción.
+
+## Pool de conexiones HikariCP (`feature/pool-conexiones`)
+
+El pool interno de Hibernate tenía 3 conexiones y fallaba en el acto si coincidían 4 operaciones: el módulo mostraba «No se pudo completar la operación», a veces con el guardado ya hecho y solo una recarga fallida. Pasaba al guardar y cambiar enseguida de módulo, y al recorrer la tabla de Donantes con las flechas. Ahora el pool es HikariCP 7.1.0 con las mismas 3 conexiones, por el límite del Session pooler de Supabase: la operación que no encuentra una conexión libre espera hasta 10 s. Si la espera se agota, el módulo muestra «La base de datos está ocupada. Espere unos segundos e intente de nuevo.» y no la trata como una desconexión. En Donantes, el resumen de la ficha usa `ConsultaSecuencial`: solo hay uno en curso y, al recorrer la tabla, se salta a la última fila elegida.
+
+| Comprobación en Windows 11 y Java 21 | Resultado |
+| --- | --- |
+| `PoolConexionesIT` contra Supabase, solo lecturas con `pg_sleep` | 6 operaciones simultáneas de 1 s con 3 conexiones terminan sin errores en 2,3 s. Con las 3 conexiones ocupadas durante 13 s, la cuarta operación recibe el aviso de base ocupada a los 10 s. |
+| Ventana real desde `Launcher` contra Supabase, solo lecturas: flecha abajo cada 40 ms por 50 filas de Donantes y cambio de módulo cada 60 ms durante 6 vueltas | Con `develop`, 46 errores de pool agotado (35 en Donantes). Con esta rama, ninguno. |
+| `mvnw javafx:run` contra Supabase | Hibernate usa el pool `RedDonantes` de HikariCP e Inicio carga sin errores. Los avisos de HikariCP salen por `java.util.logging`, como los de Hibernate. |
+| `DonantesControllerTest` | Al seleccionar 5 filas seguidas se piden 2 resúmenes, el de la primera y el de la última, y nunca a la vez. Con el código anterior se pedían los 5 a la vez. |
+| `DonanteServiceTest` | La espera agotada sin SQLSTATE se traduce como base ocupada. Si trae un SQLSTATE de clase 08, sigue siendo una desconexión. |
+| `.\mvnw.cmd clean verify` | 239 pruebas, 0 fallos, 0 errores y 0 omitidas. |
+
+## Regresiones de la auditoría de Flevia
+
+La revisión partió de `fd1b93b` (PR #19). Se usó Windows, Java 21.0.13.1 y PostgreSQL 18.3 local con TLS `verify-full`, V001–V005 y una cuenta `rd_*` con los permisos y parámetros de sesión de la aplicación.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `SolicitudesConcurrenciaIT` · desconexión aislada | Una sesión bloqueó una solicitud. La asignación esperó el bloqueo mientras otra conexión del mismo pool actualizaba un hospital. PostgreSQL terminó únicamente la sesión de la asignación. En `fd1b93b` falló también el COMMIT del hospital. Con el arreglo se recibió el aviso de desconexión, la escritura del hospital confirmó y la unidad y el saldo quedaron intactos hasta reintentar. Una sesión independiente verificó ambos resultados. |
+| `SolicitudesConcurrenciaIT` · medianoche e historial | Se bloqueó una unidad y se avanzó el reloj de Managua a medianoche. El servicio rechazó el lote completo por caducidad y, al asignar solo la unidad vigente, guardó la hora nueva. Las lecturas del detalle antes y después de una confirmación concurrente mantuvieron concordantes el saldo y el historial. Ambos salen de una sola consulta. |
+| `InformeServiceTest` y `DonantesConflictoIT` | Con un reloj que entrega las 02:00 UTC, los tres informes usan el día civil de Managua. La unidad que vence ese día figura como «Por vencer». PostgreSQL rechaza una cédula ficticia duplicada y el log de la aplicación conserva `23505` y `uq_donante_cedula` sin imprimir la cédula. |
+| `InicioControllerTest`, `PoolConexionesIT` y `SolicitudesControllerTest` | Inicio presenta el aviso específico al agotar las tres conexiones y permite actualizar tras liberar una. Cambiar la selección de unidades o cambiar de solicitud durante una consulta de candidatos mantiene el botón deshabilitado. La respuesta tardía solo se aplica al detalle que la pidió. |
+
+En una comprobación adicional con JavaFX y PostgreSQL, se simuló la pérdida de respuesta hacia la vista después de que la asignación confirmó realmente. Una conexión independiente vio una unidad asignada y saldo cero. «Reintentar» recuperó el historial y el saldo sin reenviar la escritura. La simulación se hizo en la entrega de la respuesta a la vista.
+
+| Ejecución | Aprobadas | Fallos, errores u omisiones |
+| --- | ---: | ---: |
+| `.\mvnw.cmd clean verify` sin variables de base de datos | 242 | 0 |
+| `.\mvnw.cmd clean verify '-Dtest=*Test,*IT,!InicioIT'` con S001 y C.UTF-8 | 303 | 0 |
+| `.\mvnw.cmd test '-Dtest=InicioIT'` con `BD_INICIO_PRUEBA=1` en otra base sin semilla | 1 | 0 |
+
+En el README, ambos diagramas conservan Mermaid y usan texto SVG. Se verificaron en GitHub en modo claro y oscuro a 390, 768 y 1440 px, con las 19 etiquetas de los nodos visibles y libres de los controles flotantes. Se probó el zoom de ambos diagramas a 390 px.
+| `clean verify '-Dtest=*Test,*IT,!InicioIT'` contra la base local con S001 (PostgreSQL 18.4) | 296 pruebas, 0 fallos, 0 errores y 0 omitidas. En una pasada anterior, `InventarioT04T07IT.s3SiElDescarteEntraPrimeroLaAsignacionSeRevierteYNoConsumeSaldo` no vio a tiempo (4 s) el `UPDATE` de su conexión directa, que no usa el pool, esperando el bloqueo; pasó en 3 repeticiones por separado y en la pasada siguiente. |
+| `test '-Dtest=InicioIT'` con `BD_INICIO_PRUEBA=1` y base local vacía | 1 prueba, 0 fallos, 0 errores y 0 omitidas. |
+
+## Teléfono de los candidatos (`feature/telefono-candidatos`)
+
+La tabla de candidatos ante faltantes urgentes de Solicitudes muestra el teléfono de cada donante entre el nombre y el grupo, para llamarlo sin buscarlo en Donantes. El teléfono es opcional en el registro, así que la celda dice «Sin teléfono» cuando falta.
+
+| Comprobación en Windows 11 y Java 21 | Resultado |
+| --- | --- |
+| `SolicitudServiceTest` | El candidato lleva el teléfono del donante o `null` si no lo tiene. |
+| `SolicitudesControllerTest` | La columna Teléfono es la segunda, muestra el número y «Sin teléfono» cuando falta. Departamento pasa a ser la cuarta columna. |
+| Ventana real desde `Launcher` contra Supabase, solo lecturas: abrir Solicitudes, elegir la primera urgente con faltante y pulsar «Ver candidatos» | El candidato aparece con su teléfono. A 1200 × 700 y a 1024 × 640 las cinco columnas caben sin recortar el texto (Teléfono mide 153 y 123 px). |
+| `.\mvnw.cmd clean verify` | 239 pruebas, 0 fallos, 0 errores y 0 omitidas. |

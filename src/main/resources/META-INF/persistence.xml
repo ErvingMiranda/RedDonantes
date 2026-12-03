@@ -33,8 +33,19 @@
             <property name="hibernate.hbm2ddl.auto" value="validate"/>
             <property name="hibernate.default_schema" value="banco_sangre"/>
 
-            <!-- SUPUESTO: pool interno pequeño; el Session pooler de Supabase limita conexiones por proyecto. -->
-            <property name="hibernate.connection.pool_size" value="3"/>
+            <!--
+                Pool HikariCP. SUPUESTO: 3 conexiones por aplicación abierta, porque el Session pooler de Supabase
+                limita las conexiones de todo el proyecto. Si las 3 están ocupadas, la siguiente operación espera
+                hasta 10 s a que se libere una en lugar de fallar. Hikari no lee hibernate.connection.pool_size.
+            -->
+            <property name="hibernate.connection.provider_class"
+                      value="org.hibernate.hikaricp.internal.HikariCPConnectionProvider"/>
+            <property name="hibernate.hikari.poolName" value="RedDonantes"/>
+            <property name="hibernate.hikari.maximumPoolSize" value="3"/>
+            <property name="hibernate.hikari.minimumIdle" value="1"/>
+            <property name="hibernate.hikari.connectionTimeout" value="10000"/>
+            <!-- PostgreSQL puede incluir valores personales en DETAIL. Se conservan SQLSTATE y la restricción. -->
+            <property name="hibernate.hikari.dataSource.logServerErrorDetail" value="false"/>
             <property name="hibernate.connection.autocommit" value="false"/>
 
             <property name="hibernate.show_sql" value="false"/>

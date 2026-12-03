@@ -38,6 +38,7 @@ import ni.edu.uam.reddonantes.service.ValidacionException;
 import ni.edu.uam.reddonantes.ui.BotonPredeterminado;
 import ni.edu.uam.reddonantes.ui.CeldaBotonCombo;
 import ni.edu.uam.reddonantes.ui.CeldaEtiqueta;
+import ni.edu.uam.reddonantes.ui.Deshabilitar;
 import ni.edu.uam.reddonantes.ui.CeldaFecha;
 import ni.edu.uam.reddonantes.ui.Etiqueta;
 import ni.edu.uam.reddonantes.ui.FormatoFecha;
@@ -97,7 +98,6 @@ public class CampaniasController {
     @FXML private Button btnGuardar;
 
     private final CampaniaService campaniaService;
-    private final ClienteLocalidades clienteLocalidades;
     private final ClienteFeriados clienteFeriados;
     private final ObservableList<Campania> campanias = FXCollections.observableArrayList();
     private final FilteredList<Campania> campaniasFiltradas = new FilteredList<>(campanias);
@@ -116,7 +116,7 @@ public class CampaniasController {
     private long ultimaConsulta;
     // El mismo criterio para los servicios REST: solo la búsqueda y la revisión de feriados más recientes tocan
     // la ficha. Cambiar el texto buscado, las fechas o la ficha deja sin efecto las respuestas pendientes.
-    private long ultimaBusquedaLocalidad;
+    private final ConsultaSecuencial<String, List<Localidad>> busquedaLocalidad;
     private long ultimaRevisionFeriados;
     // Mientras se llena la ficha, los DatePicker cambian uno por uno; los feriados se revisan una vez al final.
     private boolean llenandoFicha;
@@ -129,7 +129,14 @@ public class CampaniasController {
     CampaniasController(CampaniaService campaniaService, ClienteLocalidades clienteLocalidades,
                         ClienteFeriados clienteFeriados) {
         this.campaniaService = campaniaService;
-        this.clienteLocalidades = clienteLocalidades;
+        this.busquedaLocalidad = new ConsultaSecuencial<>(new TareaSegundoPlano(this::mostrarCargaLocalidad),
+                clienteLocalidades::buscar, localidades -> {
+                    if (localidades.isEmpty()) {
+                        mostrarLocalidadesVacias();
+                    } else {
+                        mostrarLocalidades(localidades);
+                    }
+                }, this::avisarFalloLocalidad);
         this.clienteFeriados = clienteFeriados;
     }
 
@@ -256,7 +263,7 @@ public class CampaniasController {
     // Consulta Open-Meteo en segundo plano. Los resultados solo se muestran: el operador elige uno.
     @FXML
     private void buscarLocalidad() {
-        descartarBusquedaLocalidad();
+        ocultarResultadosLocalidad();
         String texto = txtBuscarLocalidad.getText().strip();
         if (texto.isEmpty()) {
             mostrarErrorLocalidad("Escriba un municipio o un departamento para buscar.");
@@ -266,32 +273,12 @@ public class CampaniasController {
             mostrarErrorLocalidad("Escriba como máximo " + ClienteLocalidades.LARGO_MAXIMO + " caracteres para buscar.");
             return;
         }
-        long busqueda = ultimaBusquedaLocalidad;
-        mostrarCargaLocalidad(true);
-        TareaSegundoPlano.ejecutar(() -> clienteLocalidades.buscar(texto),
-                localidades -> {
-                    if (busqueda == ultimaBusquedaLocalidad) {
-                        mostrarCargaLocalidad(false);
-                        if (localidades.isEmpty()) {
-                            mostrarLocalidadesVacias();
-                        } else {
-                            mostrarLocalidades(localidades);
-                        }
-                    }
-                },
-                error -> {
-                    if (busqueda == ultimaBusquedaLocalidad) {
-                        mostrarCargaLocalidad(false);
-                        avisarFalloLocalidad(error);
-                    }
-                });
+        busquedaLocalidad.solicitar(texto);
     }
 
-    // Una búsqueda pendiente deja de valer y sus resultados se retiran. Se llama al buscar otra vez, al cambiar
-    // el texto buscado y al cambiar de ficha.
+    // Cambiar el texto o la ficha retira los resultados y deja sin efecto la búsqueda pendiente.
     private void descartarBusquedaLocalidad() {
-        ultimaBusquedaLocalidad++;
-        mostrarCargaLocalidad(false);
+        busquedaLocalidad.invalidar();
         ocultarResultadosLocalidad();
     }
 
@@ -419,10 +406,14 @@ public class CampaniasController {
         }
         LocalDate inicio = dpInicio.getValue();
         LocalDate fin = dpFin.getValue();
-        if (inicio == null) {
+        if (FormatoFecha.tieneTextoInvalido(dpInicio)) {
+            marcarError(dpInicio, lblErrorInicio, FormatoFecha.MENSAJE_INVALIDA);
+        } else if (inicio == null) {
             marcarError(dpInicio, lblErrorInicio, "Elija la fecha de inicio.");
         }
-        if (fin == null) {
+        if (FormatoFecha.tieneTextoInvalido(dpFin)) {
+            marcarError(dpFin, lblErrorFin, FormatoFecha.MENSAJE_INVALIDA);
+        } else if (fin == null) {
             marcarError(dpFin, lblErrorFin, "Elija la fecha de fin.");
         } else if (inicio != null && fin.isBefore(inicio)) {
             marcarError(dpFin, lblErrorFin, "El fin no puede ser anterior al inicio.");
@@ -489,8 +480,8 @@ public class CampaniasController {
             txtNombre.clear();
             txtLugar.clear();
             cmbDepartamento.setValue(null);
-            dpInicio.setValue(null);
-            dpFin.setValue(null);
+            FormatoFecha.mostrar(dpInicio, null);
+            FormatoFecha.mostrar(dpFin, null);
             txtMeta.clear();
             cmbEstado.setValue(null);
             latitud = null;
@@ -500,8 +491,8 @@ public class CampaniasController {
             txtNombre.setText(campania.getNombre());
             txtLugar.setText(campania.getLugar());
             cmbDepartamento.setValue(campania.getDepartamento());
-            dpInicio.setValue(campania.getFechaInicio());
-            dpFin.setValue(campania.getFechaFin());
+            FormatoFecha.mostrar(dpInicio, campania.getFechaInicio());
+            FormatoFecha.mostrar(dpFin, campania.getFechaFin());
             txtMeta.setText(String.valueOf(campania.getMetaUnidades()));
             cmbEstado.setValue(campania.getEstado());
             latitud = campania.getLatitud();
@@ -563,6 +554,7 @@ public class CampaniasController {
     private void mostrarCargaLocalidad(boolean cargando) {
         mostrarNodo(pgrLocalidad, cargando);
         btnBuscarLocalidad.setDisable(cargando);
+        btnBuscarLocalidad.setText(cargando ? "Buscando…" : "Buscar");
     }
 
     private void mostrarLocalidades(List<Localidad> localidades) {
@@ -625,7 +617,7 @@ public class CampaniasController {
 
     // La respuesta del guardado pertenece a esta ficha hasta que termina la operación.
     private void mostrarGuardando(boolean guardando) {
-        boxFicha.setDisable(guardando);
+        Deshabilitar.conservandoFoco(boxFicha, guardando);
         tblCampanias.setDisable(guardando);
         btnNueva.setDisable(guardando);
     }

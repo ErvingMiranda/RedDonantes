@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
 
 /**
  * Prepara los tres PDF de la entrega G: consulta las filas con los DAO, las pasa a MotorInformes y entrega el PDF
- * en memoria. El controlador elige después el archivo y llama a guardar(); nada se escribe antes de esa elección.
+ * en memoria. La vista previa y guardar() reciben el mismo informe preparado.
  */
 public class InformeService {
 
@@ -53,7 +53,7 @@ public class InformeService {
 
     public InformeService() {
         this(new DonanteDAO(), new DonacionDAO(), new UnidadSanguineaDAO(), new MotorInformes(),
-                Clock.systemDefaultZone());
+                Clock.system(SolicitudService.ZONA));
     }
 
     public InformeService(DonanteDAO donanteDAO, DonacionDAO donacionDAO, UnidadSanguineaDAO unidadDAO,
@@ -62,7 +62,7 @@ public class InformeService {
         this.donacionDAO = donacionDAO;
         this.unidadDAO = unidadDAO;
         this.motor = motor;
-        this.reloj = reloj;
+        this.reloj = reloj.withZone(SolicitudService.ZONA);
     }
 
     public InformePreparado prepararCarnet(Long idDonante) {
@@ -158,6 +158,10 @@ public class InformeService {
         parametros.put("P_COMPONENTE", filtro.componente() == null ? null : filtro.componente().toString());
         parametros.put("P_GRUPO", filtro.grupoAbo() == null ? null : textoGrupo(filtro.grupoAbo(), filtro.factorRh()));
         parametros.put("P_FECHA_CORTE", corte);
+        // La leyenda del PDF sale de la misma regla que clasifica las filas.
+        parametros.put("P_AVISO_POR_VENCER", "plaquetas " + InventarioService.diasDeAviso(Componente.PLAQUETAS)
+                + " días, glóbulos rojos " + InventarioService.diasDeAviso(Componente.GLOBULOS_ROJOS)
+                + ", plasma " + InventarioService.diasDeAviso(Componente.PLASMA));
         parametros.put("P_GENERADO_EN", ahora);
         byte[] pdf = generar(Plantilla.INVENTARIO, parametros, filas);
         return new InformePreparado("unidades-por-vencer-" + filtro.desde() + "-al-" + filtro.hasta() + ".pdf", pdf,

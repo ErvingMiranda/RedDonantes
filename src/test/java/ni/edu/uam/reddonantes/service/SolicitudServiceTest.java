@@ -211,7 +211,7 @@ class SolicitudServiceTest {
         Departamento managua = departamento(10, "Managua");
         Departamento leon = departamento(8, "León");
         donantes.agregar(1, "Ana Uno", A, NEGATIVO, leon, Sexo.F, null, null);
-        donantes.agregar(2, "Beto Dos", O, NEGATIVO, managua, Sexo.M, null, null);
+        donantes.agregar(2, "Beto Dos", O, NEGATIVO, managua, Sexo.M, null, null).setTelefono("8800-0002");
         donantes.agregar(3, "Carla Tres", O, NEGATIVO, leon, Sexo.F, HOY.minusMonths(3), null);
         donantes.agregar(4, "Dino Cuatro", O, NEGATIVO, managua, Sexo.M, HOY.minusMonths(3), null);
         donantes.agregar(5, "Eva Cinco", A, NEGATIVO, managua, Sexo.F, null, HOY);
@@ -223,6 +223,8 @@ class SolicitudServiceTest {
         assertEquals(List.of(2L, 4L, 1L, 8L), candidatos.stream().map(Candidato::id).toList());
         assertEquals(List.of(true, true, false, false), candidatos.stream().map(Candidato::mismoDepartamento).toList());
         assertEquals("León", candidatos.get(2).departamento());
+        assertEquals("8800-0002", candidatos.get(0).telefono());
+        assertNull(candidatos.get(1).telefono());
         assertTrue(candidatos.stream().allMatch(candidato -> candidato.aptitud().estado() == Aptitud.Estado.APTO));
         assertEquals(new FiltroDonantes(null, null, null, null, true), donantes.filtroUsado);
     }
@@ -369,8 +371,8 @@ class SolicitudServiceTest {
         }
 
         @Override
-        public List<UnidadAsignada> listarAsignadas(long solicitudId) {
-            return List.of();
+        public Optional<SolicitudConHistorial> buscarConHistorial(long solicitudId) {
+            return buscar(solicitudId).map(solicitud -> new SolicitudConHistorial(solicitud, List.of()));
         }
 
         @Override
@@ -406,8 +408,8 @@ class SolicitudServiceTest {
         private final Map<Long, LocalDate> ultimas = new LinkedHashMap<>();
         private FiltroDonantes filtroUsado;
 
-        void agregar(long id, String nombre, GrupoAbo abo, FactorRh rh, Departamento departamento, Sexo sexo,
-                     LocalDate ultimaDonacion, LocalDate impedimentoHasta) {
+        Donante agregar(long id, String nombre, GrupoAbo abo, FactorRh rh, Departamento departamento, Sexo sexo,
+                        LocalDate ultimaDonacion, LocalDate impedimentoHasta) {
             Donante donante = new Donante() {
                 @Override
                 public Long getId() {
@@ -426,6 +428,7 @@ class SolicitudServiceTest {
             if (ultimaDonacion != null) {
                 ultimas.put(id, ultimaDonacion);
             }
+            return donante;
         }
 
         @Override
