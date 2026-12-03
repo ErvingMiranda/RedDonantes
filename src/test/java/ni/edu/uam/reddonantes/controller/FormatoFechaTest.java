@@ -40,9 +40,10 @@ class FormatoFechaTest {
         assertFalse(enFx(() -> FormatoFecha.tieneTextoInvalido(selector)));
     }
 
-    // Antes, la fecha anterior seguía en el valor aunque el campo mostrara otra cosa.
+    // Al vaciarse el valor, JavaFX borraba el texto: el campo quedaba vacío y el formulario pedía la fecha en lugar
+    // de decir que no era válida.
     @Test
-    void sobreUnaFechaGuardadaLaFechaImposibleNoDejaLaAnteriorEscondida() {
+    void sobreUnaFechaGuardadaLaFechaImposibleSeSigueViendoSinLaAnterior() {
         DatePicker selector = selectorEnEscena();
         enFx(() -> {
             FormatoFecha.mostrar(selector, LocalDate.of(1986, 2, 1));
@@ -50,6 +51,12 @@ class FormatoFechaTest {
             selector.commitValue();
         });
         assertNull(enFx(selector::getValue));
+        assertEquals("31/02/1990", enFx(() -> selector.getEditor().getText()));
+        assertTrue(enFx(() -> FormatoFecha.tieneTextoInvalido(selector)));
+
+        enFx(() -> FormatoFecha.mostrar(selector, LocalDate.of(1986, 2, 1)));
+        enFx(() -> FormatoFecha.mostrar(selector, null));
+        assertEquals("", enFx(() -> selector.getEditor().getText()));
     }
 
     @Test

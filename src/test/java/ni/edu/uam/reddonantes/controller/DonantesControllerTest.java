@@ -140,4 +140,37 @@ class DonantesControllerTest {
         enFx(() -> ((Button) vista.get("btnNuevo")).fire());
         assertEquals("", enFx(() -> nacimiento.getEditor().getText()));
     }
+
+    // Caso de la revisión de la PR #16: el fin de impedimento ya tenía fecha y se escribe una imposible.
+    @Test
+    void unaFechaImposibleSobreElFinDeImpedimentoNoSePierdeNiSePideOtraVez() {
+        DonanteService servicio = new DonanteService() {
+            @Override
+            public List<Departamento> listarDepartamentos() {
+                return List.of(departamento(10, "Managua"));
+            }
+
+            @Override
+            public List<Donante> filtrar(FiltroDonantes filtro) {
+                return List.of();
+            }
+
+            @Override
+            public Map<Long, Aptitud> evaluarAptitudes(List<Donante> donantes, LocalDate fecha) {
+                return Map.of();
+            }
+        };
+        var vista = cargarVista("donantes-view.fxml", new DonantesController(servicio));
+        var finImpedimento = (DatePicker) vista.get("dpFinImpedimento");
+        enFx(() -> {
+            ((TextField) vista.get("txtMotivoImpedimento")).setText("Tatuaje reciente");
+            FormatoFecha.mostrar(finImpedimento, LocalDate.of(2027, 1, 17));
+            finImpedimento.getEditor().setText("31/02/2027");
+            finImpedimento.commitValue();
+        });
+        enFx(() -> ((Button) vista.get("btnGuardar")).fire());
+        assertNull(enFx(finImpedimento::getValue));
+        assertEquals("31/02/2027", enFx(() -> finImpedimento.getEditor().getText()));
+        assertEquals(FormatoFecha.MENSAJE_INVALIDA, enFx(() -> ((Label) vista.get("lblErrorFinImpedimento")).getText()));
+    }
 }
