@@ -52,7 +52,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-public class SolicitudesController {
+public class SolicitudesController implements ModificaDatosInicio {
+
+    private Runnable actualizarInicio = () -> {};
 
     private static final DateTimeFormatter FECHA_Y_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final String AYUDA_PROPUESTAS = "Se preseleccionan las que vencen antes y cubren el saldo. "
@@ -137,6 +139,11 @@ public class SolicitudesController {
 
     SolicitudesController(SolicitudService servicio) {
         this.servicio = servicio;
+    }
+
+    @Override
+    public void alModificarDatosInicio(Runnable actualizar) {
+        actualizarInicio = actualizar;
     }
 
     @FXML
@@ -364,6 +371,7 @@ public class SolicitudesController {
         ocultarAvisos();
         marcarOcupado(true);
         tareas.ejecutarConIndicador(() -> servicio.asignar(id, ids), resultado -> {
+            actualizarInicio.run();
             marcarOcupado(false);
             cargarSolicitudes(id, textoResultado(resultado));
         }, error -> {
@@ -460,6 +468,7 @@ public class SolicitudesController {
         }
         marcarOcupado(true);
         tareas.ejecutarConIndicador(() -> servicio.registrar(datos), id -> {
+            actualizarInicio.run();
             marcarOcupado(false);
             mostrarNodo(boxNuevaSolicitud, false);
             cargarSolicitudes(id, SolicitudService.codigoSolicitud(id) + " registrada.");

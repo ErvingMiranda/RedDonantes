@@ -6,10 +6,16 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import ni.edu.uam.reddonantes.RedDonantesApplication;
+import ni.edu.uam.reddonantes.dao.InicioDAO.DatosInicio;
+import ni.edu.uam.reddonantes.service.InicioService;
+import ni.edu.uam.reddonantes.service.SolicitudService;
+
+import java.time.Clock;
 
 import java.io.IOException;
 import java.net.URL;
@@ -34,6 +40,8 @@ public class MainController {
 
     private Button botonActivo;
     private Parent vistaInventario;
+    private Parent vistaInicio;
+    private InicioController inicio;
     private boolean vistaConError;
     private String tituloVentana = NOMBRE_APLICACION;
 
@@ -46,18 +54,34 @@ public class MainController {
                         stage.setTitle(tituloVentana);
                     }
                 });
-        cargarMuestras();
+        mostrarContadores(null);
         mostrarInicio();
     }
 
-    private void cargarMuestras() {
-        lblContadorInventario.setText("3");
-        lblContadorSolicitudes.setText("2");
+    private void mostrarContadores(DatosInicio datos) {
+        mostrarContador(lblContadorInventario, btnInventario, "Inventario", "unidades por vencer",
+                datos == null ? null : datos.porVencer());
+        mostrarContador(lblContadorSolicitudes, btnSolicitudes, "Solicitudes", "solicitudes con saldo",
+                datos == null ? null : datos.solicitudesConSaldo());
+    }
+
+    private static void mostrarContador(Label etiqueta, Button boton, String modulo, String significado, Long total) {
+        etiqueta.setText(total == null ? "—" : Long.toString(total));
+        String detalle = significado + (total == null ? " · datos sin cargar" : " · " + total);
+        boton.setAccessibleText(modulo + " · " + detalle);
+        if (boton.getTooltip() == null) {
+            boton.setTooltip(new Tooltip());
+        }
+        boton.getTooltip().setText(detalle);
     }
 
     @FXML
     private void mostrarInicio() {
+        boolean cargado = vistaInicio != null;
         cargarVista("inicio-view.fxml", "Inicio", btnInicio);
+        if (cargado && !vistaConError) {
+            inicio.actualizarSiCorresponde();
+        }
     }
 
     @FXML
@@ -114,14 +138,34 @@ public class MainController {
     }
 
     private Parent cargarContenido(String archivo, URL vista) throws IOException {
-        if (!archivo.equals("inventario-view.fxml")) {
-            return FXMLLoader.load(vista);
+        if (archivo.equals("inicio-view.fxml")) {
+            if (vistaInicio == null) {
+                FXMLLoader cargador = new FXMLLoader(vista);
+                InicioController controlador = new InicioController(new InicioService(),
+                        Clock.system(SolicitudService.ZONA), this::mostrarContadores);
+                cargador.setControllerFactory(tipo -> controlador);
+                vistaInicio = cargador.load();
+                inicio = controlador;
+            }
+            return vistaInicio;
         }
         // Al volver a Inventario, la misma vista termina su descarte pendiente antes de recargar.
-        if (vistaInventario == null) {
-            vistaInventario = FXMLLoader.load(vista);
+        if (archivo.equals("inventario-view.fxml") && vistaInventario != null) {
+            return vistaInventario;
         }
-        return vistaInventario;
+        FXMLLoader cargador = new FXMLLoader(vista);
+        Parent raiz = cargador.load();
+        if (cargador.getController() instanceof ModificaDatosInicio modulo) {
+            modulo.alModificarDatosInicio(() -> {
+                if (inicio != null) {
+                    inicio.datosModificados();
+                }
+            });
+        }
+        if (archivo.equals("inventario-view.fxml")) {
+            vistaInventario = raiz;
+        }
+        return raiz;
     }
 
     private void mostrarAviso(String titulo, String mensaje, String estilo) {

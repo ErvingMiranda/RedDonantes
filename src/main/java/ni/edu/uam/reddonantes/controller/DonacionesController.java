@@ -48,7 +48,9 @@ import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
-public class DonacionesController {
+public class DonacionesController implements ModificaDatosInicio {
+
+    private Runnable actualizarInicio = () -> {};
     private static final System.Logger REGISTRO = System.getLogger(DonacionesController.class.getName());
     private static final OpcionCampania SIN_CAMPANIA = new OpcionCampania("Sin campaña", null);
 
@@ -127,6 +129,11 @@ public class DonacionesController {
                 });
         this.informes = informes;
         this.selectorArchivo = selectorArchivo;
+    }
+
+    @Override
+    public void alModificarDatosInicio(Runnable actualizar) {
+        actualizarInicio = actualizar;
     }
 
     @FXML
@@ -290,6 +297,7 @@ public class DonacionesController {
         ejecutarEnSegundoPlano(
                 () -> donacionService.registrar(donanteId, campaniaId, fecha, componentes, observaciones),
                 guardada -> {
+                    actualizarInicio.run();
                     limpiarFormulario();
                     guardando = false;
                     btnBuscar.setDisable(consultandoDonante);

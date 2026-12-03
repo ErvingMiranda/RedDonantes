@@ -54,7 +54,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
 
-public class DonantesController {
+public class DonantesController implements ModificaDatosInicio {
+
+    private Runnable actualizarInicio = () -> {};
     private static final System.Logger REGISTRO = System.getLogger(DonantesController.class.getName());
 
     @FXML private ProgressIndicator pgrCarga;
@@ -149,6 +151,11 @@ public class DonantesController {
         this.servicio = servicio;
         this.informes = informes;
         this.selectorArchivo = selectorArchivo;
+    }
+
+    @Override
+    public void alModificarDatosInicio(Runnable actualizar) {
+        actualizarInicio = actualizar;
     }
 
     @FXML
@@ -402,6 +409,7 @@ public class DonantesController {
         lblResultado.setText("Guardando…");
         tareasBD.ejecutarConIndicador(operacion,
                 guardado -> {
+                    actualizarInicio.run();
                     guardando = false;
                     ocultarAvisos();
                     mostrarEnFicha(guardado);
