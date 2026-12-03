@@ -835,7 +835,7 @@ Evidencias en el [registro de ejecución](evidencias/F2-T05-T06-S2-S4.txt) y en 
   - Glóbulos rojos: O ← O · A ← A, O · B ← B, O · AB ← todos. Un receptor Rh− solo recibe Rh−.
   - Plaquetas: la misma regla que glóbulos rojos (opción a).
   - Plasma: O ← todos · A ← A, AB · B ← B, AB · AB ← AB. Sin Rh.
-- **Discrepancia en «Por vencer».** F1 usa 7 días para todos los componentes. La regla aprobada es 2 días para plaquetas, 7 para glóbulos rojos y 30 para plasma. F1 no se modificó y F2 no usa ese umbral.
+- **Umbral de «Por vencer» por componente.** Regla aprobada por el docente: 2 días para plaquetas, 7 para glóbulos rojos y 30 para plasma. Desde el PR de avisos por componente la aplican Inventario, Inicio, el contador lateral y el informe PDF (`InventarioService.diasDeAviso`). F2 no usa ese umbral: solo exige que la unidad no esté vencida.
 - **Elegibilidad.** La unidad es elegible todo el día de su vencimiento, con la fecha civil de `America/Managua`.
 - **Inactividad de candidatos.** Solo se excluye `activo = false`. Falta definir si también cuenta el tiempo sin donar.
 - **Proximidad entre departamentos.** No está definida. Solo se separan los del departamento del hospital y los demás.
@@ -865,7 +865,7 @@ Los tres informes generan un `InformePreparado` mediante JasperReports. PDFBox 3
 | Donantes activos | Registros de donantes con el indicador `activo`. |
 | Disponibles por destino y distribución ABO/Rh | Unidades de cualquier componente con destino `DISPONIBLE`, incluso las vencidas que siguen en ese destino. |
 | Elegibles | Disponibles cuya fecha de vencimiento es hoy o posterior. |
-| Por vencer y contador de Inventario | Disponibles con vencimiento desde hoy hasta hoy + 7, inclusive, con fecha de referencia de Managua. La tabla muestra las primeras 20 por vencimiento e ID. |
+| Por vencer y contador de Inventario | Disponibles con vencimiento desde hoy hasta hoy + 2 (plaquetas), + 7 (glóbulos rojos) o + 30 (plasma), inclusive, con fecha de referencia de Managua. La tabla muestra las primeras 20 por vencimiento e ID. |
 | Urgentes con saldo | Solicitudes urgentes con saldo mayor que cero en `v_solicitud_saldo`, incluidas las parciales. La lista muestra hasta 20 por fecha e ID y señala las unidades pendientes de cada solicitud. |
 | Contador de Solicitudes | Solicitudes urgentes y normales con saldo mayor que cero en la misma vista. |
 

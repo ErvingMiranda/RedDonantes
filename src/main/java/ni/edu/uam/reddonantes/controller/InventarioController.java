@@ -234,8 +234,8 @@ public class InventarioController implements ModificaDatosInicio {
         });
     }
 
-    // El informe consulta la base por su cuenta: no depende de lo cargado en la tabla. Propone la semana que empieza
-    // hoy y el componente y el grupo filtrados en pantalla.
+    // El informe consulta la base por su cuenta: no depende de lo cargado en la tabla. Propone desde hoy hasta el último
+    // día de aviso del componente filtrado (o del que avisa con más anticipación) y el grupo filtrado en pantalla.
     @FXML
     private void generarInformePdf() {
         if (generandoPdf) {
@@ -245,8 +245,10 @@ public class InventarioController implements ModificaDatosInicio {
         LocalDate hoy = LocalDate.now(SolicitudService.ZONA);
         int grupo = cmbFiltroGrupo.getSelectionModel().getSelectedIndex();
         int componente = cmbFiltroComponente.getSelectionModel().getSelectedIndex();
-        FiltroInventario sugerido = new FiltroInventario(hoy, InventarioService.finAvisoVencimiento(hoy),
-                componente <= 0 ? null : Componente.values()[componente - 1],
+        Componente filtrado = componente <= 0 ? null : Componente.values()[componente - 1];
+        FiltroInventario sugerido = new FiltroInventario(hoy, filtrado == null
+                ? InventarioService.finAvisoVencimiento(hoy) : InventarioService.finAvisoVencimiento(filtrado, hoy),
+                filtrado,
                 grupo <= 0 ? null : GrupoAbo.values()[(grupo - 1) / 2],
                 grupo <= 0 ? null : (grupo - 1) % 2 == 0 ? FactorRh.NEGATIVO : FactorRh.POSITIVO);
         pedirParametrosInforme(sugerido);

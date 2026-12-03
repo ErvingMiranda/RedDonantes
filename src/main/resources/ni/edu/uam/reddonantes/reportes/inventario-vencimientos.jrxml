@@ -133,7 +133,7 @@
 			</element>
 			<element kind="textField" uuid="16dcd013-1f1e-497d-b130-a5580696dc08" x="8" y="16" width="507" height="11" style="Secundario">
 				<expression><![CDATA["Fecha de corte: " + java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy").format($P{P_FECHA_CORTE})
-	+ "   \u00b7   Por vencer: vence entre la fecha de corte y 7 d\u00edas despu\u00e9s"
+	+ "   \u00b7   Por vencer: plaquetas 2 d\u00edas, gl\u00f3bulos rojos 7, plasma 30"
 	+ "   \u00b7   Elegible: disponible y no vencida"]]></expression>
 			</element>
 		</element>

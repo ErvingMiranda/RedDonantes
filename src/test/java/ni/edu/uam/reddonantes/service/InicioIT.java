@@ -71,11 +71,12 @@ class InicioIT {
             assertEquals(0, comparar(bd).urgentesConSaldo());
             assertEquals(List.of(normal), solicitudes.listar().stream().filter(s -> s.saldo() > 0).map(s -> s.id()).toList());
 
+            // Las plaquetas duran 5 días y avisan 2 días antes: hoy todavía están vigentes.
             new DonacionService().registrar(otroDonante, null, hoy, Set.of(Componente.PLAQUETAS), null);
             DatosInicio despues = comparar(bd);
             assertEquals(3, despues.disponibles());
             assertEquals(2, despues.elegibles());
-            assertEquals(1, despues.porVencer());
+            assertEquals(0, despues.porVencer());
         }
     }
 
@@ -88,7 +89,8 @@ class InicioIT {
                 """, hoy), datos.elegibles());
         assertEquals(escalar(bd, """
                 SELECT count(*) FROM unidad_sanguinea WHERE destino = 'DISPONIBLE'
-                AND fecha_vencimiento BETWEEN ? AND ? + 7
+                AND fecha_vencimiento BETWEEN ? AND ? + CASE componente
+                    WHEN 'PLAQUETAS' THEN 2 WHEN 'GLOBULOS_ROJOS' THEN 7 ELSE 30 END
                 """, hoy, hoy), datos.porVencer());
         for (var grupo : datos.existencias()) {
             assertEquals(escalar(bd, """
