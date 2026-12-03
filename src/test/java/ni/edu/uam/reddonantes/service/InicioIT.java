@@ -78,6 +78,15 @@ class InicioIT {
             assertEquals(3, despues.disponibles());
             assertEquals(2, despues.elegibles());
             assertEquals(0, despues.porVencer());
+
+            long plaquetasEnDos = unidad(bd, donante, Componente.PLAQUETAS, hoy.plusDays(2));
+            unidad(bd, donante, Componente.PLAQUETAS, hoy.plusDays(3));
+            long plasmaEnTreinta = unidad(bd, donante, Componente.PLASMA, hoy.plusDays(30));
+            unidad(bd, donante, Componente.PLASMA, hoy.plusDays(31));
+            DatosInicio umbrales = comparar(bd);
+            assertEquals(2, umbrales.porVencer());
+            assertEquals(List.of(plaquetasEnDos, plasmaEnTreinta),
+                    umbrales.unidades().stream().map(UnidadPorVencer::id).toList());
         }
     }
 
@@ -129,13 +138,17 @@ class InicioIT {
     }
 
     private long unidad(Connection bd, long donante, LocalDate vencimiento) throws SQLException {
+        return unidad(bd, donante, Componente.GLOBULOS_ROJOS, vencimiento);
+    }
+
+    private long unidad(Connection bd, long donante, Componente componente, LocalDate vencimiento) throws SQLException {
         return escalar(bd, """
                 WITH donacion_nueva AS (
                     INSERT INTO donacion (donante_id, fecha_donacion) VALUES (?, ?) RETURNING id
                 )
                 INSERT INTO unidad_sanguinea (donacion_id, componente, grupo_abo, factor_rh, fecha_vencimiento)
-                SELECT id, 'GLOBULOS_ROJOS', 'O', 'NEGATIVO', ? FROM donacion_nueva RETURNING id
-                """, donante, hoy.minusDays(30), vencimiento);
+                SELECT id, ?, 'O', 'NEGATIVO', ? FROM donacion_nueva RETURNING id
+                """, donante, hoy.minusDays(30), componente.name(), vencimiento);
     }
 
     private static long escalar(Connection bd, String sql, Object... valores) throws SQLException {
