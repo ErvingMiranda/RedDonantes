@@ -369,6 +369,8 @@ public class SolicitudesController implements ModificaDatosInicio {
         }
         long id = detalle.solicitud().id();
         ocultarAvisos();
+        // «Confirmar» se deshabilita durante la operación: el foco espera en la lista y no salta al menú lateral.
+        tblSolicitudes.requestFocus();
         marcarOcupado(true);
         tareas.ejecutarConIndicador(() -> servicio.asignar(id, ids), resultado -> {
             actualizarInicio.run();
@@ -448,6 +450,7 @@ public class SolicitudesController implements ModificaDatosInicio {
 
     @FXML
     private void cancelarSolicitud() {
+        tblSolicitudes.requestFocus();
         mostrarNodo(boxNuevaSolicitud, false);
         limpiarErrores();
         seleccionar(solicitudEnPantalla);
@@ -469,6 +472,8 @@ public class SolicitudesController implements ModificaDatosInicio {
             errores.forEach(this::marcarError);
             return;
         }
+        // El formulario se oculta al registrar: el foco pasa a la lista y no al menú lateral.
+        tblSolicitudes.requestFocus();
         marcarOcupado(true);
         tareas.ejecutarConIndicador(() -> servicio.registrar(datos), id -> {
             actualizarInicio.run();

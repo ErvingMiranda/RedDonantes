@@ -38,6 +38,7 @@ import ni.edu.uam.reddonantes.service.ValidacionException;
 import ni.edu.uam.reddonantes.ui.BotonPredeterminado;
 import ni.edu.uam.reddonantes.ui.CeldaBotonCombo;
 import ni.edu.uam.reddonantes.ui.CeldaEtiqueta;
+import ni.edu.uam.reddonantes.ui.Deshabilitar;
 import ni.edu.uam.reddonantes.ui.CeldaFecha;
 import ni.edu.uam.reddonantes.ui.Etiqueta;
 import ni.edu.uam.reddonantes.ui.FormatoFecha;
@@ -616,7 +617,7 @@ public class CampaniasController {
 
     // La respuesta del guardado pertenece a esta ficha hasta que termina la operación.
     private void mostrarGuardando(boolean guardando) {
-        boxFicha.setDisable(guardando);
+        Deshabilitar.conservandoFoco(boxFicha, guardando);
         tblCampanias.setDisable(guardando);
         btnNueva.setDisable(guardando);
     }

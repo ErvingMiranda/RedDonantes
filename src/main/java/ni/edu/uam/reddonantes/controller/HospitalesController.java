@@ -25,6 +25,7 @@ import ni.edu.uam.reddonantes.service.ValidacionException;
 import ni.edu.uam.reddonantes.ui.BotonPredeterminado;
 import ni.edu.uam.reddonantes.ui.CeldaBotonCombo;
 import ni.edu.uam.reddonantes.ui.CeldaEtiqueta;
+import ni.edu.uam.reddonantes.ui.Deshabilitar;
 import ni.edu.uam.reddonantes.ui.Etiqueta;
 import ni.edu.uam.reddonantes.ui.VarianteEtiqueta;
 
@@ -250,7 +251,7 @@ public class HospitalesController {
 
     // La respuesta del guardado pertenece a esta ficha hasta que termina la operación.
     private void mostrarGuardando(boolean guardando) {
-        boxFicha.setDisable(guardando);
+        Deshabilitar.conservandoFoco(boxFicha, guardando);
         tblHospitales.setDisable(guardando);
         btnNuevo.setDisable(guardando);
     }

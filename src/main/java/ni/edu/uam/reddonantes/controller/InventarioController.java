@@ -209,6 +209,8 @@ public class InventarioController implements ModificaDatosInicio {
         }
 
         long id = seleccionada.datos().id();
+        // El motivo y «Descartar» se deshabilitan durante la operación: el foco espera en la tabla y no salta al menú.
+        tblUnidades.requestFocus();
         marcarOcupado(true);
         tareas.ejecutarConIndicador(() -> {
             servicio.descartar(id, motivo);

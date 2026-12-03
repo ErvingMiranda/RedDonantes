@@ -42,6 +42,7 @@ import ni.edu.uam.reddonantes.service.ValidacionException;
 import ni.edu.uam.reddonantes.ui.BotonPredeterminado;
 import ni.edu.uam.reddonantes.ui.CeldaBotonCombo;
 import ni.edu.uam.reddonantes.ui.CeldaEtiqueta;
+import ni.edu.uam.reddonantes.ui.Deshabilitar;
 import ni.edu.uam.reddonantes.ui.Etiqueta;
 import ni.edu.uam.reddonantes.ui.FormatoFecha;
 import ni.edu.uam.reddonantes.ui.VarianteEtiqueta;
@@ -552,7 +553,7 @@ public class DonantesController implements ModificaDatosInicio {
     }
 
     private void actualizarBotones() {
-        boxFicha.setDisable(guardando);
+        Deshabilitar.conservandoFoco(boxFicha, guardando);
         tblDonantes.setDisable(guardando);
         btnNuevo.setDisable(guardando);
         boolean inactivo = donanteCargado != null && !donanteCargado.isActivo();
