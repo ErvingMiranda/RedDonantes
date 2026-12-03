@@ -201,6 +201,7 @@ class MotorInformesTest {
         parametros.put("P_COMPONENTE", componente);
         parametros.put("P_GRUPO", grupo);
         parametros.put("P_FECHA_CORTE", HOY);
+        parametros.put("P_AVISO_POR_VENCER", "plaquetas 2 días, glóbulos rojos 7, plasma 30");
         parametros.put("P_GENERADO_EN", LocalDateTime.of(2026, 12, 1, 15, 30));
         return parametros;
     }

@@ -175,6 +175,7 @@ class InformeServiceTest {
         assertTrue(MOTOR.texto.contains("Total: 5 unidades disponibles"));
         assertTrue(MOTOR.texto.contains("4 elegibles · 3 por vencer · 1 vencida sin descartar"));
         assertTrue(MOTOR.texto.contains("Fecha de corte: 01/12/2026"));
+        assertTrue(MOTOR.texto.contains("Por vencer: plaquetas 2 días, glóbulos rojos 7, plasma 30"));
     }
 
     @Test
