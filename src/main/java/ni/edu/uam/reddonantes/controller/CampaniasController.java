@@ -97,7 +97,6 @@ public class CampaniasController {
     @FXML private Button btnGuardar;
 
     private final CampaniaService campaniaService;
-    private final ClienteLocalidades clienteLocalidades;
     private final ClienteFeriados clienteFeriados;
     private final ObservableList<Campania> campanias = FXCollections.observableArrayList();
     private final FilteredList<Campania> campaniasFiltradas = new FilteredList<>(campanias);
@@ -116,7 +115,7 @@ public class CampaniasController {
     private long ultimaConsulta;
     // El mismo criterio para los servicios REST: solo la búsqueda y la revisión de feriados más recientes tocan
     // la ficha. Cambiar el texto buscado, las fechas o la ficha deja sin efecto las respuestas pendientes.
-    private long ultimaBusquedaLocalidad;
+    private final ConsultaSecuencial<String, List<Localidad>> busquedaLocalidad;
     private long ultimaRevisionFeriados;
     // Mientras se llena la ficha, los DatePicker cambian uno por uno; los feriados se revisan una vez al final.
     private boolean llenandoFicha;
@@ -129,7 +128,14 @@ public class CampaniasController {
     CampaniasController(CampaniaService campaniaService, ClienteLocalidades clienteLocalidades,
                         ClienteFeriados clienteFeriados) {
         this.campaniaService = campaniaService;
-        this.clienteLocalidades = clienteLocalidades;
+        this.busquedaLocalidad = new ConsultaSecuencial<>(new TareaSegundoPlano(this::mostrarCargaLocalidad),
+                clienteLocalidades::buscar, localidades -> {
+                    if (localidades.isEmpty()) {
+                        mostrarLocalidadesVacias();
+                    } else {
+                        mostrarLocalidades(localidades);
+                    }
+                }, this::avisarFalloLocalidad);
         this.clienteFeriados = clienteFeriados;
     }
 
@@ -256,7 +262,7 @@ public class CampaniasController {
     // Consulta Open-Meteo en segundo plano. Los resultados solo se muestran: el operador elige uno.
     @FXML
     private void buscarLocalidad() {
-        descartarBusquedaLocalidad();
+        ocultarResultadosLocalidad();
         String texto = txtBuscarLocalidad.getText().strip();
         if (texto.isEmpty()) {
             mostrarErrorLocalidad("Escriba un municipio o un departamento para buscar.");
@@ -266,32 +272,12 @@ public class CampaniasController {
             mostrarErrorLocalidad("Escriba como máximo " + ClienteLocalidades.LARGO_MAXIMO + " caracteres para buscar.");
             return;
         }
-        long busqueda = ultimaBusquedaLocalidad;
-        mostrarCargaLocalidad(true);
-        TareaSegundoPlano.ejecutar(() -> clienteLocalidades.buscar(texto),
-                localidades -> {
-                    if (busqueda == ultimaBusquedaLocalidad) {
-                        mostrarCargaLocalidad(false);
-                        if (localidades.isEmpty()) {
-                            mostrarLocalidadesVacias();
-                        } else {
-                            mostrarLocalidades(localidades);
-                        }
-                    }
-                },
-                error -> {
-                    if (busqueda == ultimaBusquedaLocalidad) {
-                        mostrarCargaLocalidad(false);
-                        avisarFalloLocalidad(error);
-                    }
-                });
+        busquedaLocalidad.solicitar(texto);
     }
 
-    // Una búsqueda pendiente deja de valer y sus resultados se retiran. Se llama al buscar otra vez, al cambiar
-    // el texto buscado y al cambiar de ficha.
+    // Cambiar el texto o la ficha retira los resultados y deja sin efecto la búsqueda pendiente.
     private void descartarBusquedaLocalidad() {
-        ultimaBusquedaLocalidad++;
-        mostrarCargaLocalidad(false);
+        busquedaLocalidad.invalidar();
         ocultarResultadosLocalidad();
     }
 
@@ -563,6 +549,7 @@ public class CampaniasController {
     private void mostrarCargaLocalidad(boolean cargando) {
         mostrarNodo(pgrLocalidad, cargando);
         btnBuscarLocalidad.setDisable(cargando);
+        btnBuscarLocalidad.setText(cargando ? "Buscando…" : "Buscar");
     }
 
     private void mostrarLocalidades(List<Localidad> localidades) {

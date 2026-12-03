@@ -75,7 +75,8 @@ class DonantesControllerTest {
         var tabla = (TableView<?>) vista.get("tblDonantes");
         var nombres = (TextField) vista.get("txtNombres");
         esperar("carga inicial", () -> listas.size() == 1);
-        enFx(() -> ((Button) vista.get("btnReintentar")).fire());
+        enFx(() -> ((TextField) vista.get("txtFiltroNombre")).setText("Ejemplo"));
+        listas.getFirst().completeExceptionally(new ServicioException("Desconexión anterior", true, null));
         esperar("segunda consulta", () -> listas.size() == 2);
         Donante donante = new Donante() {
             @Override
@@ -96,7 +97,6 @@ class DonantesControllerTest {
             nombres.setText("Borrador");
         });
         ServicioException desconexion = new ServicioException("Desconexión anterior", true, null);
-        listas.get(0).completeExceptionally(desconexion);
         pendiente.completeExceptionally(desconexion);
         esperar("fin de las consultas", () -> !visible(vista, "pgrCarga"));
         assertFalse(visible(vista, "boxDesconexion"));

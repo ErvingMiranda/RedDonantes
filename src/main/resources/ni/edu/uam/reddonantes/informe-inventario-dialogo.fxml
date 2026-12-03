@@ -48,7 +48,7 @@
       </VBox>
    </content>
    <buttonTypes>
-      <ButtonType fx:id="tipoGenerar" buttonData="OK_DONE" text="Generar PDF" />
+      <ButtonType fx:id="tipoGenerar" buttonData="OK_DONE" text="Vista previa" />
       <ButtonType fx:constant="CANCEL" />
    </buttonTypes>
 </DialogPane>

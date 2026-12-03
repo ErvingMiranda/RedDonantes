@@ -1,6 +1,8 @@
 package ni.edu.uam.reddonantes.controller;
 
+import javafx.beans.value.ChangeListener;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 import ni.edu.uam.reddonantes.service.InformeService;
@@ -9,13 +11,12 @@ import ni.edu.uam.reddonantes.service.ServicioException;
 import ni.edu.uam.reddonantes.service.ValidacionException;
 
 import java.io.File;
-import java.nio.file.Path;
 import java.util.concurrent.Callable;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-// Flujo común de los tres PDF: se prepara en segundo plano, el operador elige el archivo con FileChooser y se
-// guarda en segundo plano. Si cancela la elección, no se escribe nada. Quien llama deshabilita su botón mientras
-// «ocupado» sea verdadero, para que un segundo clic no lance otro informe.
+// Los tres informes se preparan en segundo plano y se abren en el visor si aún corresponden a la vista.
+// El visor guarda el mismo PDF preparado cuando el operador elige un destino.
 final class GeneracionPdf {
 
     @FunctionalInterface
@@ -46,33 +47,37 @@ final class GeneracionPdf {
     }
 
     static void generar(Node origen, TareaSegundoPlano tareas, InformeService servicio, SelectorArchivo selector,
-                        Callable<InformePreparado> preparar, Consumer<Boolean> ocupado,
-                        Consumer<String> informar, Consumer<Throwable> alFallar) {
-        Consumer<Throwable> fallar = error -> {
-            if (!(error instanceof ServicioException) && !(error instanceof ValidacionException)) {
-                REGISTRO.log(System.Logger.Level.ERROR, "Error inesperado al generar un PDF", error);
-            }
-            alFallar.accept(error);
-        };
+                        Callable<InformePreparado> preparar, BooleanSupplier vigente, Runnable volverAParametros,
+                        Consumer<Boolean> ocupado, Consumer<String> informar, Consumer<Throwable> alFallar) {
         ocupado.accept(true);
+        boolean[] salioDelModulo = {false};
+        ChangeListener<Scene> cambioDeVista = (propiedad, antes, ahora) -> salioDelModulo[0] = true;
+        origen.sceneProperty().addListener(cambioDeVista);
+        Runnable terminar = () -> {
+            origen.sceneProperty().removeListener(cambioDeVista);
+            ocupado.accept(false);
+        };
+        BooleanSupplier puedeMostrar = () -> !salioDelModulo[0] && vigente.getAsBoolean();
         tareas.ejecutarConIndicador(preparar, informe -> {
-            Window ventana = origen.getScene() == null ? null : origen.getScene().getWindow();
-            File elegido = selector.elegir(ventana, informe.nombreSugerido());
-            if (elegido == null) {
-                ocupado.accept(false);
-                informar.accept("No se guardó el PDF: se canceló la elección del archivo.");
+            if (!puedeMostrar.getAsBoolean()) {
+                terminar.run();
                 return;
             }
-            tareas.ejecutarConIndicador(() -> servicio.guardar(informe, elegido.toPath()), (Path guardado) -> {
-                ocupado.accept(false);
-                informar.accept(informe.descripcion() + " guardado en «" + guardado.getFileName() + "».");
-            }, error -> {
-                ocupado.accept(false);
-                fallar.accept(error);
-            });
+            Window ventana = origen.getScene() == null ? null : origen.getScene().getWindow();
+            try {
+                new VistaPreviaPdf(ventana, informe, servicio, selector, terminar, informar, volverAParametros).mostrar();
+            } catch (RuntimeException error) {
+                terminar.run();
+                alFallar.accept(error);
+            }
         }, error -> {
-            ocupado.accept(false);
-            fallar.accept(error);
+            terminar.run();
+            if (puedeMostrar.getAsBoolean()) {
+                if (!(error instanceof ServicioException) && !(error instanceof ValidacionException)) {
+                    REGISTRO.log(System.Logger.Level.ERROR, "Error inesperado al preparar un PDF", error);
+                }
+                alFallar.accept(error);
+            }
         });
     }
 }

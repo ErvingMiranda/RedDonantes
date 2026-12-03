@@ -23,7 +23,7 @@ public class InventarioService {
     private final UnidadSanguineaDAO unidadDAO = new UnidadSanguineaDAO();
 
     public List<Unidad> listar() {
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = LocalDate.now(SolicitudService.ZONA);
         return conTraduccion(() -> clasificar(unidadDAO.listar(), hoy));
     }
 
@@ -36,6 +36,10 @@ public class InventarioService {
             throw new ValidacionException("Indique un componente y una fecha para consultar existencias.");
         }
         return conTraduccion(() -> clasificar(unidadDAO.listarElegibles(componente, fechaReferencia), fechaReferencia));
+    }
+
+    public static LocalDate finAvisoVencimiento(LocalDate hoy) {
+        return hoy.plusDays(DIAS_DE_AVISO);
     }
 
     public void descartar(long idUnidad, String motivo) {
@@ -102,7 +106,7 @@ public class InventarioService {
         static Unidad paraFecha(DatosUnidad datos, LocalDate fechaReferencia) {
             long dias = ChronoUnit.DAYS.between(fechaReferencia, datos.fechaVencimiento());
             Caducidad caducidad = dias < 0 ? Caducidad.VENCIDA
-                    : dias <= DIAS_DE_AVISO ? Caducidad.POR_VENCER : Caducidad.VIGENTE;
+                    : !datos.fechaVencimiento().isAfter(finAvisoVencimiento(fechaReferencia)) ? Caducidad.POR_VENCER : Caducidad.VIGENTE;
             return new Unidad(datos, dias, caducidad);
         }
 

@@ -4,6 +4,7 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.layout.ColumnConstraints?>
@@ -23,8 +24,9 @@
                   <Label fx:id="lblSubtitulo" styleClass="subtitulo" text="Resumen de la jornada" />
                </children>
             </VBox>
+            <Button fx:id="btnActualizar" mnemonicParsing="false" onAction="#reintentar" styleClass="boton-secundario" text="Actualizar" />
             <ProgressIndicator fx:id="pgrCarga" managed="false" prefHeight="24.0" prefWidth="24.0" visible="false" />
-            <Label fx:id="lblAvisoPorVencer" styleClass="aviso" text="⚠ 0 unidades por vencer">
+            <Label fx:id="lblAvisoPorVencer" managed="false" styleClass="aviso" visible="false">
                <padding>
                   <Insets bottom="6.0" left="10.0" right="10.0" top="6.0" />
                </padding>
@@ -33,7 +35,7 @@
       </HBox>
       <HBox fx:id="boxDesconexion" alignment="CENTER_LEFT" managed="false" spacing="12.0" styleClass="aviso" visible="false">
          <children>
-            <Label fx:id="lblDesconexion" maxWidth="1.7976931348623157E308" text="No hay conexión con la base de datos. Los datos pueden estar desactualizados." wrapText="true" HBox.hgrow="ALWAYS" />
+            <Label fx:id="lblDesconexion" maxWidth="1.7976931348623157E308" text="No hay conexión con la base de datos. Pulse «Actualizar» para reintentar." wrapText="true" HBox.hgrow="ALWAYS" />
             <Button fx:id="btnReintentar" mnemonicParsing="false" onAction="#reintentar" styleClass="boton-secundario" text="Reintentar" />
          </children>
          <padding>
@@ -58,7 +60,7 @@
          <children>
             <VBox spacing="2.0" styleClass="tarjeta">
                <children>
-                  <Label fx:id="lblDonantesActivos" styleClass="indicador-valor" text="0" />
+                  <Label fx:id="lblDonantesActivos" styleClass="indicador-valor" text="—" />
                   <Label styleClass="indicador-texto" text="Donantes activos" />
                </children>
                <padding>
@@ -67,8 +69,9 @@
             </VBox>
             <VBox spacing="2.0" styleClass="tarjeta" GridPane.columnIndex="1">
                <children>
-                  <Label fx:id="lblUnidadesDisponibles" styleClass="indicador-valor" text="0" />
+                  <Label fx:id="lblUnidadesDisponibles" styleClass="indicador-valor" text="—" />
                   <Label styleClass="indicador-texto" text="Unidades disponibles" />
+                  <Label fx:id="lblElegibles" styleClass="texto-secundario" text="Elegibles: —" />
                </children>
                <padding>
                   <Insets bottom="10.0" left="14.0" right="14.0" top="10.0" />
@@ -76,7 +79,7 @@
             </VBox>
             <VBox spacing="2.0" styleClass="tarjeta" GridPane.columnIndex="2">
                <children>
-                  <Label fx:id="lblPorVencer" styleClass="indicador-valor" text="0" />
+                  <Label fx:id="lblPorVencer" styleClass="indicador-valor" text="—" />
                   <Label styleClass="indicador-texto" text="Por vencer" />
                </children>
                <padding>
@@ -85,8 +88,8 @@
             </VBox>
             <VBox spacing="2.0" styleClass="tarjeta, indicador-alerta" GridPane.columnIndex="3">
                <children>
-                  <Label fx:id="lblSolicitudesUrgentes" styleClass="indicador-valor" text="0" />
-                  <Label styleClass="indicador-texto" text="Solicitudes urgentes" />
+                  <Label fx:id="lblSolicitudesUrgentes" styleClass="indicador-valor" text="—" />
+                  <Label styleClass="indicador-texto" text="Urgentes con saldo" />
                </children>
                <padding>
                   <Insets bottom="10.0" left="14.0" right="14.0" top="10.0" />
@@ -105,7 +108,7 @@
          <children>
             <VBox spacing="8.0" styleClass="tarjeta">
                <children>
-                  <Label styleClass="titulo-seccion" text="Glóbulos rojos disponibles" />
+                  <Label styleClass="titulo-seccion" text="Disponibles por grupo ABO/Rh" />
                   <GridPane hgap="6.0" vgap="6.0">
                      <columnConstraints>
                         <ColumnConstraints hgrow="SOMETIMES" minWidth="10.0" percentWidth="25.0" />
@@ -122,7 +125,7 @@
                            <children>
                               <Label text="O−" />
                               <Region HBox.hgrow="ALWAYS" />
-                              <Label fx:id="lblGrupoOMenos" styleClass="grupo-cantidad" text="0" />
+                              <Label fx:id="lblGrupoOMenos" styleClass="grupo-cantidad" text="—" />
                            </children>
                            <padding>
                               <Insets bottom="6.0" left="8.0" right="8.0" top="6.0" />
@@ -132,7 +135,7 @@
                            <children>
                               <Label text="O+" />
                               <Region HBox.hgrow="ALWAYS" />
-                              <Label fx:id="lblGrupoOMas" styleClass="grupo-cantidad" text="0" />
+                              <Label fx:id="lblGrupoOMas" styleClass="grupo-cantidad" text="—" />
                            </children>
                            <padding>
                               <Insets bottom="6.0" left="8.0" right="8.0" top="6.0" />
@@ -142,7 +145,7 @@
                            <children>
                               <Label text="A−" />
                               <Region HBox.hgrow="ALWAYS" />
-                              <Label fx:id="lblGrupoAMenos" styleClass="grupo-cantidad" text="0" />
+                              <Label fx:id="lblGrupoAMenos" styleClass="grupo-cantidad" text="—" />
                            </children>
                            <padding>
                               <Insets bottom="6.0" left="8.0" right="8.0" top="6.0" />
@@ -152,7 +155,7 @@
                            <children>
                               <Label text="A+" />
                               <Region HBox.hgrow="ALWAYS" />
-                              <Label fx:id="lblGrupoAMas" styleClass="grupo-cantidad" text="0" />
+                              <Label fx:id="lblGrupoAMas" styleClass="grupo-cantidad" text="—" />
                            </children>
                            <padding>
                               <Insets bottom="6.0" left="8.0" right="8.0" top="6.0" />
@@ -162,7 +165,7 @@
                            <children>
                               <Label text="B−" />
                               <Region HBox.hgrow="ALWAYS" />
-                              <Label fx:id="lblGrupoBMenos" styleClass="grupo-cantidad" text="0" />
+                              <Label fx:id="lblGrupoBMenos" styleClass="grupo-cantidad" text="—" />
                            </children>
                            <padding>
                               <Insets bottom="6.0" left="8.0" right="8.0" top="6.0" />
@@ -172,7 +175,7 @@
                            <children>
                               <Label text="B+" />
                               <Region HBox.hgrow="ALWAYS" />
-                              <Label fx:id="lblGrupoBMas" styleClass="grupo-cantidad" text="0" />
+                              <Label fx:id="lblGrupoBMas" styleClass="grupo-cantidad" text="—" />
                            </children>
                            <padding>
                               <Insets bottom="6.0" left="8.0" right="8.0" top="6.0" />
@@ -182,7 +185,7 @@
                            <children>
                               <Label text="AB−" />
                               <Region HBox.hgrow="ALWAYS" />
-                              <Label fx:id="lblGrupoABMenos" styleClass="grupo-cantidad" text="0" />
+                              <Label fx:id="lblGrupoABMenos" styleClass="grupo-cantidad" text="—" />
                            </children>
                            <padding>
                               <Insets bottom="6.0" left="8.0" right="8.0" top="6.0" />
@@ -192,7 +195,7 @@
                            <children>
                               <Label text="AB+" />
                               <Region HBox.hgrow="ALWAYS" />
-                              <Label fx:id="lblGrupoABMas" styleClass="grupo-cantidad" text="0" />
+                              <Label fx:id="lblGrupoABMas" styleClass="grupo-cantidad" text="—" />
                            </children>
                            <padding>
                               <Insets bottom="6.0" left="8.0" right="8.0" top="6.0" />
@@ -200,16 +203,21 @@
                         </HBox>
                      </children>
                   </GridPane>
-                  <Label styleClass="titulo-seccion" text="Solicitudes urgentes">
+                  <Label styleClass="titulo-seccion" text="Urgentes con saldo">
                      <VBox.margin>
                         <Insets top="6.0" />
                      </VBox.margin>
                   </Label>
-                  <VBox fx:id="boxSolicitudesUrgentes" spacing="6.0">
-                     <children>
-                        <Label fx:id="lblSinSolicitudesUrgentes" styleClass="texto-secundario" text="No hay solicitudes urgentes." />
-                     </children>
-                  </VBox>
+                  <Label fx:id="lblConteoUrgentes" managed="false" styleClass="texto-secundario" visible="false" />
+                  <ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefViewportHeight="135.0">
+                     <content>
+                        <VBox fx:id="boxSolicitudesUrgentes" spacing="6.0">
+                           <children>
+                              <Label fx:id="lblSinSolicitudesUrgentes" styleClass="texto-secundario" text="Datos sin cargar." />
+                           </children>
+                        </VBox>
+                     </content>
+                  </ScrollPane>
                </children>
                <padding>
                   <Insets bottom="12.0" left="14.0" right="14.0" top="12.0" />
@@ -218,6 +226,7 @@
             <VBox spacing="8.0" styleClass="tarjeta" GridPane.columnIndex="1">
                <children>
                   <Label styleClass="titulo-seccion" text="Próximas a vencer" />
+                  <Label fx:id="lblConteoVencimientos" managed="false" styleClass="texto-secundario" visible="false" />
                   <TableView fx:id="tblProximasVencer" prefHeight="120.0" styleClass="tabla-en-tarjeta" VBox.vgrow="ALWAYS">
                      <columns>
                         <TableColumn fx:id="colUnidad" prefWidth="70.0" text="Unidad" />
@@ -226,7 +235,7 @@
                         <TableColumn fx:id="colDias" prefWidth="60.0" text="Días" />
                      </columns>
                      <placeholder>
-                        <Label text="No hay unidades próximas a vencer." />
+                        <Label fx:id="lblEstadoUnidades" text="Datos sin cargar." />
                      </placeholder>
                   </TableView>
                </children>

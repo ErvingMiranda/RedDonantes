@@ -7,6 +7,8 @@ module ni.edu.uam.reddonantes {
     requires java.net.http;
     requires com.fasterxml.jackson.databind;
     requires net.sf.jasperreports.core;
+    requires java.desktop;
+    requires org.apache.pdfbox;
     // JasperReports compila las expresiones de los JRXML con javac (com.sun.tools.javac.Main) al primer uso.
     requires jdk.compiler;
 

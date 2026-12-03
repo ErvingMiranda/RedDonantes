@@ -28,7 +28,15 @@ Todas las pruebas que escriben datos se ejecutan en un PostgreSQL local desechab
 | **R7** · Caducidad | T07 | Día anterior, el mismo día y el siguiente; prioridad por vencimiento e ID | [F1](../PRUEBAS.md#f1--t04-t07-y-s3--inventario-y-descartes), [F1-T04-T07-S3.txt](../evidencias/F1-T04-T07-S3.txt) | [#8](https://github.com/ErvingMiranda/RedDonantes/pull/8) | ✅ Documentada · ⚖️ «Por vencer» usa 7 días para todos los componentes; el umbral por componente sigue sin decidir |
 | **R8** · Informes PDF | T08 | Carnet, constancia con `P_ID_DONACION`, inventario por rango, componente y grupo, totales y estado vacío | [Entrega G](../arquitectura/entrega-G.md), muestras: [carnet](../evidencias/G-carnet.pdf), [constancia](../evidencias/G-constancia.pdf), [inventario](../evidencias/G-inventario.pdf) | [#9](https://github.com/ErvingMiranda/RedDonantes/pull/9) | ✅ Documentada; pruebas automatizadas reportadas en el PR #9 y tres PDF de muestra |
 | **R9** · Servicios REST | T09 | Open-Meteo y Nager.Date: éxito, sin resultados, fallo y continuidad a mano | [D-CLIENTES](../PRUEBAS.md#d-clientes--clientes-de-open-meteo-y-nagerdate-sin-internet), [D-MANUAL](../PRUEBAS.md#d-manual--campañas-desde-launcher-con-las-apis-reales-y-sin-ellas), [D-PRUEBAS.txt](../evidencias/D-PRUEBAS.txt) | [#6](https://github.com/ErvingMiranda/RedDonantes/pull/6) | ✅ Documentada |
-| **R10** · Instalación | T10 | Instalación limpia en Windows sin JDK, conexión externa y PDF desde el paquete | Fase H | — | ⏳ Pendiente; no hay instalador disponible |
+| **R10** · Instalación | T10 | Instalación limpia en Windows sin JDK, conexión externa y PDF desde el paquete | Fase H | — | ⏳ Instalador pendiente; [imagen Windows verificada localmente](../PRUEBAS.md#comandos-y-evidencias) |
+
+## Casos añadidos después de la defensa
+
+| Caso | Criterio | Evidencia |
+| --- | --- | --- |
+| PD-01 | Una búsqueda activa, solo el último criterio pendiente y recarga después de escribir | [Búsquedas y recargas](../PRUEBAS.md#búsquedas-y-recargas) |
+| PD-02 | Vista previa de los tres PDF, navegación, cambio de filtros, cancelación y guardado de los bytes revisados | [Vista previa de informes](../PRUEBAS.md#vista-previa-de-informes) |
+| PD-03 | Resumen y contadores laterales concordantes con PostgreSQL, estados vacíos, desconexión y recuperación | [Inicio y navegación lateral](../PRUEBAS.md#inicio-y-navegación-lateral) |
 
 ## Concurrencia y consistencia S1–S4
 

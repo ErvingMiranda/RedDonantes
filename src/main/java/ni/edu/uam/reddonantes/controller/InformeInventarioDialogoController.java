@@ -27,7 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-// Parámetros del informe de vencimientos. «Generar PDF» solo cierra el diálogo con un rango válido.
+// Parámetros del informe de vencimientos. «Vista previa» solo cierra el diálogo con un rango válido.
 public class InformeInventarioDialogoController {
 
     private static final String TODOS = "Todos";

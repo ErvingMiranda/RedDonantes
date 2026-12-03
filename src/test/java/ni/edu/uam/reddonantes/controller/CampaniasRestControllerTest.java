@@ -1,5 +1,6 @@
 package ni.edu.uam.reddonantes.controller;
 
+import javafx.event.ActionEvent;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
@@ -224,9 +225,9 @@ class CampaniasRestControllerTest {
     void unaBusquedaAntiguaNoReemplazaALaPosterior() {
         buscar("León");
         buscar("Bluefields");
-        esperarBusquedas(2);
-
+        esperarBusquedas(1);
         localidades.respuestas.get(0).complete(List.of(CIUDAD_LEON));
+        esperarBusquedas(2);
         esperarProcesado();
         assertFalse(visible(vista, "#lstLocalidades"), "La respuesta antigua no debe mostrarse");
         assertTrue(visible(vista, "#pgrLocalidad"), "La búsqueda reciente sigue pendiente");
@@ -238,18 +239,19 @@ class CampaniasRestControllerTest {
     }
 
     @Test
-    void unaBusquedaAntiguaQueTerminaDespuesTampocoReemplazaLosResultados() {
+    void descartaUnFalloAntiguoAntesDeMostrarLaUltimaBusqueda() {
         buscar("León");
+        esperarBusquedas(1);
+        buscar("Managua");
         buscar("Bluefields");
+        assertEquals(1, localidades.respuestas.size());
+        localidades.respuestas.getFirst().completeExceptionally(sinInternet());
         esperarBusquedas(2);
 
         localidades.respuestas.get(1).complete(List.of(BLUEFIELDS));
         esperar("los resultados recientes", () -> visible(vista, "#lstLocalidades"));
-        localidades.respuestas.get(0).completeExceptionally(sinInternet());
-        esperarProcesado();
-
         assertEquals(List.of(BLUEFIELDS), enFx(() -> List.copyOf(lista().getItems())));
-        assertFalse(visible(vista, "#lblErrorLocalidad"), "El fallo antiguo no debe avisar");
+        assertFalse(visible(vista, "#lblErrorLocalidad"));
         assertFalse(enFx(() -> nodo("#chkEdicionManual", CheckBox.class).isSelected()));
     }
 
@@ -259,9 +261,8 @@ class CampaniasRestControllerTest {
         esperarBusquedas(1);
 
         seleccionar(1L);
-        assertFalse(visible(vista, "#pgrLocalidad"));
         localidades.respuestas.get(0).complete(List.of(CIUDAD_LEON));
-        esperarProcesado();
+        esperar("fin de la búsqueda descartada", () -> !visible(vista, "#pgrLocalidad"));
 
         assertFalse(visible(vista, "#lstLocalidades"));
         assertEquals("Hospital Escuela", texto("#txtLugar"));
@@ -289,9 +290,8 @@ class CampaniasRestControllerTest {
         esperarBusquedas(1);
 
         enFx(() -> nodo("#txtBuscarLocalidad", TextField.class).setText("Leó"));
-        assertFalse(visible(vista, "#pgrLocalidad"));
         localidades.respuestas.get(0).complete(List.of(CIUDAD_LEON));
-        esperarProcesado();
+        esperar("fin de la búsqueda descartada", () -> !visible(vista, "#pgrLocalidad"));
 
         assertFalse(visible(vista, "#lstLocalidades"));
     }
@@ -489,7 +489,8 @@ class CampaniasRestControllerTest {
     private void buscar(String texto) {
         enFx(() -> {
             nodo("#txtBuscarLocalidad", TextField.class).setText(texto);
-            nodo("#btnBuscarLocalidad", Button.class).fire();
+            TextField campo = nodo("#txtBuscarLocalidad", TextField.class);
+            campo.fireEvent(new ActionEvent(campo, campo));
         });
     }
 

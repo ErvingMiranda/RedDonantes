@@ -1,6 +1,12 @@
 package ni.edu.uam.reddonantes.controller;
 
 import javafx.scene.control.Button;
+import javafx.scene.image.ImageView;
+import javafx.stage.Window;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
@@ -29,7 +35,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -57,7 +64,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 // FileChooser se reemplaza por un selector que devuelve un archivo de la carpeta temporal (o null = cancelar).
 class InformesPdfControllerTest {
 
-    private static final byte[] PDF = "%PDF-1.4 prueba".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] PDF = pdf(20);
     private final InformesFalsos informes = new InformesFalsos();
     private final AtomicReference<File> destino = new AtomicReference<>();
     private final List<String> nombresSugeridos = new CopyOnWriteArrayList<>();
@@ -94,6 +101,20 @@ class InformesPdfControllerTest {
         assertEquals(1, informes.pedidos.size());
 
         respuesta.complete(new InformePreparado("unidades-por-vencer.pdf", PDF, 3, "Informe de vencimientos (3 unidades)"));
+        esperarPagina(1);
+        assertTrue(nombresSugeridos.isEmpty());
+        enFx(() -> controlPdf("#pagina-siguiente", Button.class).fire());
+        esperarPagina(2);
+        enFx(() -> {
+            ImageView pagina = controlPdf("#imagen-pdf", ImageView.class);
+            assertEquals(1224.0, pagina.getImage().getWidth());
+            assertEquals(612.0, pagina.getFitWidth());
+            controlPdf("#ampliar-pdf", Button.class).fire();
+            assertEquals(765.0, pagina.getFitWidth());
+            controlPdf("#reducir-pdf", Button.class).fire();
+            assertEquals(612.0, pagina.getFitWidth());
+        });
+        guardarVistaPrevia();
         esperar("PDF guardado", () -> visible(vista, "lblResultado"));
         assertEquals("Informe de vencimientos (3 unidades) guardado en «vencimientos.pdf».", texto(vista, "lblResultado"));
         assertEquals(List.of("unidades-por-vencer.pdf"), nombresSugeridos);
@@ -114,8 +135,9 @@ class InformesPdfControllerTest {
         destino.set(null);
         informes.nuevaRespuesta().complete(new InformePreparado("x.pdf", PDF, 0, "Informe"));
         enFx(() -> boton(vista, "btnInformePdf").fire());
-        esperar("aviso de cancelación", () -> visible(vista, "lblResultado"));
-        assertEquals("No se guardó el PDF: se canceló la elección del archivo.", texto(vista, "lblResultado"));
+        guardarVistaPrevia();
+        esperar("se puede seguir revisando", () -> controlPdf("#estado-pdf", Label.class).getText().contains("No se eligió"));
+        enFx(() -> controlPdf("#cancelar-pdf", Button.class).fire());
         try (var archivos = Files.list(carpeta)) {
             assertEquals(0, archivos.count());
         }
@@ -172,6 +194,7 @@ class InformesPdfControllerTest {
         informes.nuevaRespuesta().complete(new InformePreparado("constancia-donacion-21.pdf",
                 PDF, 1, "Constancia de la donación N.º 21"));
         enFx(() -> boton(vista, "btnConstanciaPdf").fire());
+        guardarVistaPrevia();
         esperar("constancia guardada", () -> visible(vista, "lblResultadoConstancia"));
         assertEquals("Constancia de la donación N.º 21 guardado en «constancia.pdf».",
                 texto(vista, "lblResultadoConstancia"));
@@ -201,11 +224,113 @@ class InformesPdfControllerTest {
         esperar("carnet pedido", () -> informes.pedidos.size() == 1);
         assertEquals("carnet 7", informes.pedidos.get(0));
         assertTrue(enFx(() -> boton(vista, "btnCarnetPdf").isDisabled()));
-        respuesta.complete(new InformePreparado("carnet-donante-7.pdf", PDF, 1, "Carnet de Ana Prueba"));
+        byte[] carnet = pdf(20, new PDRectangle(240, 150));
+        respuesta.complete(new InformePreparado("carnet-donante-7.pdf", carnet, 1, "Carnet de Ana Prueba"));
+        esperarPagina(1);
+        assertEquals(420.0, enFx(() -> controlPdf("#imagen-pdf", ImageView.class).getFitWidth()));
+        guardarVistaPrevia();
         esperar("carnet guardado", () -> texto(vista, "lblResultado").contains("guardado"));
         assertEquals("Carnet de Ana Prueba guardado en «carnet.pdf».", texto(vista, "lblResultado"));
-        assertTrue(Files.exists(carpeta.resolve("carnet.pdf")));
+        assertArrayEquals(carnet, Files.readAllBytes(carpeta.resolve("carnet.pdf")));
         assertFalse(enFx(() -> boton(vista, "btnCarnetPdf").isDisabled()));
+    }
+
+    @Test
+    void volverAParametrosPreparaUnPdfNuevoYGuardarConservaSusBytes(@TempDir Path carpeta) throws Exception {
+        LocalDate hoy = LocalDate.now();
+        var corregido = new FiltroInventario(hoy, hoy.plusDays(2), Componente.PLASMA, null, null);
+        var propuestas = new CopyOnWriteArrayList<FiltroInventario>();
+        var vista = cargarInventario((ventana, propuesta) -> {
+            propuestas.add(propuesta);
+            return Optional.of(propuestas.size() == 1 ? propuesta : corregido);
+        });
+        informes.nuevaRespuesta().complete(new InformePreparado("previo.pdf", PDF, 0, "Sin unidades"));
+        enFx(() -> boton(vista, "btnInformePdf").fire());
+        esperarPagina(1);
+        assertTrue(enFx(() -> controlPdf("#estado-pdf", Label.class).getText().contains("No hay unidades")));
+        byte[] nuevo = pdf(90);
+        informes.nuevaRespuesta().complete(new InformePreparado("corregido.pdf", nuevo, 1, "Informe corregido"));
+        enFx(() -> controlPdf("#parametros-pdf", Button.class).fire());
+        esperar("segundo filtro aplicado", () -> informes.pedidos.size() == 2);
+        assertEquals(propuestas.getFirst(), propuestas.getLast());
+        assertEquals(corregido, informes.pedidos.getLast());
+
+        destino.set(carpeta.resolve("inexistente/corregido.pdf").toFile());
+        guardarVistaPrevia();
+        esperar("error de escritura", () -> controlPdf("#estado-pdf", Label.class).getText().startsWith("No se pudo guardar"));
+        destino.set(carpeta.resolve("corregido.pdf").toFile());
+        guardarVistaPrevia();
+        esperar("guardado tras reintento", () -> visible(vista, "lblResultado"));
+        assertArrayEquals(nuevo, Files.readAllBytes(carpeta.resolve("corregido.pdf")));
+        assertEquals(2, informes.pedidos.size());
+        try (var archivos = Files.list(carpeta)) {
+            assertEquals(1, archivos.count());
+        }
+    }
+
+    @Test
+    void cambiarElNumeroMientrasSePreparaDescartaLaVistaAnteriorYElPdfIlegibleNoSeGuarda() {
+        var vista = cargarVista("donaciones-view.fxml", new DonacionesController(new DonacionesFalsas(), informes, selector));
+        var respuesta = informes.nuevaRespuesta();
+        escribir(vista, "txtNumeroDonacion", "21");
+        enFx(() -> boton(vista, "btnConstanciaPdf").fire());
+        esperar("constancia 21", () -> informes.pedidos.size() == 1);
+        escribir(vista, "txtNumeroDonacion", "22");
+        respuesta.complete(new InformePreparado("anterior.pdf", PDF, 1, "Anterior"));
+        esperar("botón disponible", () -> !boton(vista, "btnConstanciaPdf").isDisable());
+        assertTrue(enFx(() -> ventanaPrevia() == null));
+
+        informes.nuevaRespuesta().complete(new InformePreparado("nuevo.pdf", new byte[]{42}, 1, "Nuevo"));
+        enFx(() -> boton(vista, "btnConstanciaPdf").fire());
+        esperar("error de renderizado", () -> ventanaPrevia() != null
+                && controlPdf("#estado-pdf", Label.class).getText().startsWith("No se pudo mostrar"));
+        assertEquals(List.of("constancia 21", "constancia 22"), informes.pedidos);
+        assertTrue(enFx(() -> controlPdf("#guardar-pdf", Button.class).isDisable()));
+        assertTrue(nombresSugeridos.isEmpty());
+        enFx(() -> controlPdf("#cancelar-pdf", Button.class).fire());
+    }
+
+    private static void guardarVistaPrevia() {
+        esperar("documento renderizado", () -> ventanaPrevia() != null
+                && !controlPdf("#guardar-pdf", Button.class).isDisable());
+        enFx(() -> controlPdf("#guardar-pdf", Button.class).fire());
+    }
+
+    private static void esperarPagina(int pagina) {
+        esperar("página visible", () -> ventanaPrevia() != null
+                && controlPdf("#numero-pagina-pdf", Label.class).getText().equals("Página " + pagina + " de 2")
+                && controlPdf("#imagen-pdf", ImageView.class).getImage() != null);
+    }
+
+    private static Window ventanaPrevia() {
+        return Window.getWindows().stream()
+                .filter(ventana -> "vista-previa-pdf".equals(ventana.getScene().getRoot().getId()))
+                .findFirst().orElse(null);
+    }
+
+    private static <T> T controlPdf(String selector, Class<T> tipo) {
+        return tipo.cast(ventanaPrevia().getScene().lookup(selector));
+    }
+
+    private static byte[] pdf(int posicion) {
+        return pdf(posicion, PDRectangle.LETTER);
+    }
+
+    private static byte[] pdf(int posicion, PDRectangle tamano) {
+        try (var documento = new PDDocument(); var bytes = new ByteArrayOutputStream()) {
+            for (int pagina = 0; pagina < 2; pagina++) {
+                var hoja = new PDPage(tamano);
+                documento.addPage(hoja);
+                try (var dibujo = new PDPageContentStream(documento, hoja)) {
+                    dibujo.addRect(posicion + pagina * 100, 20, 150, 220);
+                    dibujo.fill();
+                }
+            }
+            documento.save(bytes);
+            return bytes.toByteArray();
+        } catch (IOException error) {
+            throw new IllegalStateException(error);
+        }
     }
 
     private Map<String, Object> cargarInventario(InventarioController.PedirFiltro pedirFiltro) {

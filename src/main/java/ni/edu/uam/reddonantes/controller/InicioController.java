@@ -2,11 +2,11 @@ package ni.edu.uam.reddonantes.controller;
 
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
-import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.TableColumn;
@@ -15,19 +15,40 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import ni.edu.uam.reddonantes.dao.InicioDAO.DatosInicio;
+import ni.edu.uam.reddonantes.dao.InicioDAO.SolicitudUrgente;
+import ni.edu.uam.reddonantes.dao.InicioDAO.UnidadPorVencer;
+import ni.edu.uam.reddonantes.model.FactorRh;
+import ni.edu.uam.reddonantes.model.GrupoAbo;
+import ni.edu.uam.reddonantes.service.InicioService;
+import ni.edu.uam.reddonantes.service.ServicioException;
+import ni.edu.uam.reddonantes.service.SolicitudService;
 import ni.edu.uam.reddonantes.ui.CeldaEtiqueta;
 import ni.edu.uam.reddonantes.ui.Etiqueta;
 import ni.edu.uam.reddonantes.ui.VarianteEtiqueta;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.Consumer;
 
 public class InicioController {
     private static final DateTimeFormatter FORMATO_FECHA =
             DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM 'de' yyyy", Locale.of("es", "NI"));
 
+    private static final Duration VIGENCIA = Duration.ofMinutes(1);
+
+    @FXML private Button btnActualizar;
+    @FXML private Label lblEstadoUnidades;
+    @FXML private Label lblElegibles;
+    @FXML private Label lblConteoUrgentes;
+    @FXML private Label lblConteoVencimientos;
     @FXML private Label lblSubtitulo;
     @FXML private ProgressIndicator pgrCarga;
     @FXML private Label lblAvisoPorVencer;
@@ -54,63 +75,130 @@ public class InicioController {
     @FXML private TableColumn<UnidadPorVencer, String> colGrupo;
     @FXML private TableColumn<UnidadPorVencer, Etiqueta> colDias;
 
-    @FXML
-    private void initialize() {
-        lblSubtitulo.setText("Resumen de la jornada · " + LocalDate.now().format(FORMATO_FECHA));
-        tblProximasVencer.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        colUnidad.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().unidad()));
-        colComponente.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().componente()));
-        colGrupo.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().grupo()));
-        colDias.setCellValueFactory(fila -> new SimpleObjectProperty<>(fila.getValue().dias()));
-        colDias.setCellFactory(columna -> new CeldaEtiqueta<>());
-        cargarMuestras();
+    private final Clock reloj;
+    private final Consumer<DatosInicio> totalesLaterales;
+    private final ConsultaSecuencial<LocalDate, DatosInicio> consultas;
+    private Instant ultimaActualizacion;
+    private LocalDate fechaDelResumen;
+    private boolean cargando;
+    private Map<Grupo, Label> etiquetasGrupos;
+
+    public InicioController() {
+        this(new InicioService(), Clock.system(SolicitudService.ZONA), datos -> {});
     }
 
-    private void cargarMuestras() {
-        mostrarResumen(24, 38, 3, 2);
-        // El rojo de los grupos es de muestra: lo decidirá el servicio cuando se conecten los datos.
-        mostrarGrupo(lblGrupoOMenos, 2, true);
-        mostrarGrupo(lblGrupoOMas, 9, false);
-        mostrarGrupo(lblGrupoAMenos, 1, true);
-        mostrarGrupo(lblGrupoAMas, 8, false);
-        mostrarGrupo(lblGrupoBMenos, 2, true);
-        mostrarGrupo(lblGrupoBMas, 7, false);
-        mostrarGrupo(lblGrupoABMenos, 0, true);
-        mostrarGrupo(lblGrupoABMas, 3, false);
-        // La etiqueta de disponibilidad es de muestra: la decidirá el servicio cuando se conecten los datos.
-        mostrarSolicitudesUrgentes(List.of(
-                new SolicitudUrgente("SOL-014", "Hospital de demostración A", "O−", "Glóbulos rojos", 3,
-                        new Etiqueta("1 disponible", VarianteEtiqueta.AVISO)),
-                new SolicitudUrgente("SOL-015", "Hospital de demostración B", "AB−", "Glóbulos rojos", 1,
-                        new Etiqueta("Sin existencias", VarianteEtiqueta.ERROR))));
-        // El color de los días es de muestra: lo decidirá la regla de vencimiento del servicio (entrega E).
-        tblProximasVencer.setItems(FXCollections.observableArrayList(
-                new UnidadPorVencer("U-024", "Plaquetas", "O+", new Etiqueta("1", VarianteEtiqueta.ERROR)),
-                new UnidadPorVencer("U-030", "Glóbulos rojos", "A−", new Etiqueta("2", VarianteEtiqueta.AVISO)),
-                new UnidadPorVencer("U-031", "Glóbulos rojos", "O−", new Etiqueta("2", VarianteEtiqueta.AVISO))));
+    InicioController(InicioService servicio, Clock reloj, Consumer<DatosInicio> totalesLaterales) {
+        this.reloj = reloj;
+        this.totalesLaterales = totalesLaterales;
+        consultas = new ConsultaSecuencial<>(new TareaSegundoPlano(this::mostrarCarga),
+                servicio::consultar, this::mostrarResumen, this::mostrarFallo);
+    }
+
+    @FXML
+    private void initialize() {
+        etiquetasGrupos = Map.of(
+                new Grupo(GrupoAbo.O, FactorRh.NEGATIVO), lblGrupoOMenos,
+                new Grupo(GrupoAbo.O, FactorRh.POSITIVO), lblGrupoOMas,
+                new Grupo(GrupoAbo.A, FactorRh.NEGATIVO), lblGrupoAMenos,
+                new Grupo(GrupoAbo.A, FactorRh.POSITIVO), lblGrupoAMas,
+                new Grupo(GrupoAbo.B, FactorRh.NEGATIVO), lblGrupoBMenos,
+                new Grupo(GrupoAbo.B, FactorRh.POSITIVO), lblGrupoBMas,
+                new Grupo(GrupoAbo.AB, FactorRh.NEGATIVO), lblGrupoABMenos,
+                new Grupo(GrupoAbo.AB, FactorRh.POSITIVO), lblGrupoABMas);
+        tblProximasVencer.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        colUnidad.setCellValueFactory(fila -> new SimpleStringProperty(SolicitudService.codigoUnidad(fila.getValue().id())));
+        colComponente.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().componente().toString()));
+        colGrupo.setCellValueFactory(fila -> new SimpleStringProperty(
+                SolicitudService.textoGrupo(fila.getValue().abo(), fila.getValue().rh())));
+        colDias.setCellValueFactory(fila -> {
+            long dias = ChronoUnit.DAYS.between(fechaDelResumen, fila.getValue().vencimiento());
+            return new SimpleObjectProperty<>(new Etiqueta(dias == 0 ? "Hoy" : Long.toString(dias), VarianteEtiqueta.AVISO));
+        });
+        colDias.setCellFactory(columna -> new CeldaEtiqueta<>());
+        reintentar();
+    }
+
+    void actualizarSiCorresponde() {
+        LocalDate hoy = LocalDate.now(reloj);
+        if (!cargando && (ultimaActualizacion == null
+                || !hoy.equals(fechaDelResumen)
+                || !reloj.instant().isBefore(ultimaActualizacion.plus(VIGENCIA)))) {
+            reintentar();
+        }
+    }
+
+    void datosModificados() {
+        ultimaActualizacion = null;
+        consultas.invalidar();
+        solicitarResumen();
     }
 
     @FXML
     private void reintentar() {
+        if (!cargando) {
+            solicitarResumen();
+        }
+    }
+
+    private void solicitarResumen() {
+        fechaDelResumen = LocalDate.now(reloj);
+        lblSubtitulo.setText("Resumen de la jornada · " + fechaDelResumen.format(FORMATO_FECHA));
         ocultarAvisos();
-        cargarMuestras();
+        limpiarResumen("Cargando datos…");
+        consultas.solicitar(fechaDelResumen);
     }
 
-    private void mostrarResumen(int donantesActivos, int unidadesDisponibles, int porVencer, int solicitudesUrgentes) {
-        lblDonantesActivos.setText(String.valueOf(donantesActivos));
-        lblUnidadesDisponibles.setText(String.valueOf(unidadesDisponibles));
-        lblPorVencer.setText(String.valueOf(porVencer));
-        lblSolicitudesUrgentes.setText(String.valueOf(solicitudesUrgentes));
-        lblAvisoPorVencer.setText("⚠ " + porVencer + (porVencer == 1 ? " unidad por vencer" : " unidades por vencer"));
-        mostrarNodo(lblAvisoPorVencer, porVencer > 0);
+    private void mostrarResumen(DatosInicio datos) {
+        ultimaActualizacion = reloj.instant();
+        lblDonantesActivos.setText(Long.toString(datos.donantesActivos()));
+        lblUnidadesDisponibles.setText(Long.toString(datos.disponibles()));
+        lblElegibles.setText("Elegibles: " + datos.elegibles());
+        lblPorVencer.setText(Long.toString(datos.porVencer()));
+        lblSolicitudesUrgentes.setText(Long.toString(datos.urgentesConSaldo()));
+        lblAvisoPorVencer.setText(datos.porVencer() + (datos.porVencer() == 1 ? " unidad por vencer" : " unidades por vencer"));
+        mostrarNodo(lblAvisoPorVencer, datos.porVencer() > 0);
+        etiquetasGrupos.values().forEach(etiqueta -> etiqueta.setText("0"));
+        for (var existencia : datos.existencias()) {
+            var grupo = new Grupo(existencia.abo(), existencia.rh());
+            etiquetasGrupos.get(grupo).setText(Long.toString(existencia.disponibles()));
+        }
+        lblSinSolicitudesUrgentes.setText("No hay solicitudes urgentes con saldo.");
+        lblEstadoUnidades.setText("No hay unidades próximas a vencer.");
+        mostrarSolicitudesUrgentes(datos.urgentes());
+        tblProximasVencer.getItems().setAll(datos.unidades());
+        mostrarConteo(lblConteoUrgentes, datos.urgentes().size(), datos.urgentesConSaldo());
+        mostrarConteo(lblConteoVencimientos, datos.unidades().size(), datos.porVencer());
+        totalesLaterales.accept(datos);
     }
 
-    private void mostrarGrupo(Label lblCantidad, int cantidad, boolean existenciaBaja) {
-        lblCantidad.setText(String.valueOf(cantidad));
-        Node casilla = lblCantidad.getParent();
-        casilla.getStyleClass().remove("grupo-bajo");
-        if (existenciaBaja) {
-            casilla.getStyleClass().add("grupo-bajo");
+    private static void mostrarConteo(Label etiqueta, int visibles, long total) {
+        etiqueta.setText("Se muestran " + visibles + " de " + total + ".");
+        mostrarNodo(etiqueta, visibles < total);
+    }
+
+    private void limpiarResumen(String estado) {
+        for (Label etiqueta : List.of(lblDonantesActivos, lblUnidadesDisponibles, lblPorVencer, lblSolicitudesUrgentes)) {
+            etiqueta.setText("—");
+        }
+        lblElegibles.setText("Elegibles: —");
+        etiquetasGrupos.values().forEach(etiqueta -> etiqueta.setText("—"));
+        mostrarNodo(lblAvisoPorVencer, false);
+        mostrarNodo(lblConteoUrgentes, false);
+        mostrarNodo(lblConteoVencimientos, false);
+        lblSinSolicitudesUrgentes.setText(estado);
+        lblEstadoUnidades.setText(estado);
+        mostrarSolicitudesUrgentes(List.of());
+        tblProximasVencer.getItems().clear();
+        totalesLaterales.accept(null);
+    }
+
+    private void mostrarFallo(Throwable error) {
+        ultimaActualizacion = null;
+        limpiarResumen("Datos sin cargar.");
+        if (error instanceof ServicioException servicioError && servicioError.isSinConexion()) {
+            mostrarDesconexion(servicioError.getMessage());
+        } else {
+            mostrarError("No se pudo cargar el resumen de la jornada. Pulse «Actualizar» para reintentar.");
         }
     }
 
@@ -123,15 +211,16 @@ public class InicioController {
     }
 
     private HBox crearElementoSolicitud(SolicitudUrgente solicitud) {
-        Label codigo = new Label(solicitud.codigo());
+        Label codigo = new Label(SolicitudService.codigoSolicitud(solicitud.id()));
         codigo.getStyleClass().add("codigo");
         HBox encabezado = new HBox(4, codigo, new Label("· " + solicitud.hospital()));
-        Label detalle = new Label(solicitud.grupo() + " · " + solicitud.componente() + " · " + solicitud.solicitadas()
-                + (solicitud.solicitadas() == 1 ? " solicitada" : " solicitadas"));
+        Label detalle = new Label(SolicitudService.textoGrupo(solicitud.abo(), solicitud.rh())
+                + " · " + solicitud.componente());
         detalle.getStyleClass().add("texto-secundario");
         Region espacio = new Region();
         HBox.setHgrow(espacio, Priority.ALWAYS);
-        HBox elemento = new HBox(8, new VBox(2, encabezado, detalle), espacio, solicitud.disponibilidad().crearLabel());
+        var saldo = new Etiqueta(solicitud.saldo() + (solicitud.saldo() == 1 ? " pendiente" : " pendientes"), VarianteEtiqueta.AVISO);
+        HBox elemento = new HBox(8, new VBox(2, encabezado, detalle), espacio, saldo.crearLabel());
         elemento.setAlignment(Pos.CENTER_LEFT);
         elemento.setPadding(new Insets(6, 8, 6, 8));
         elemento.getStyleClass().add("elemento-lista");
@@ -139,6 +228,8 @@ public class InicioController {
     }
 
     private void mostrarCarga(boolean cargando) {
+        this.cargando = cargando;
+        btnActualizar.setDisable(cargando);
         mostrarNodo(pgrCarga, cargando);
     }
 
@@ -152,11 +243,6 @@ public class InicioController {
         mostrarNodo(lblError, true);
     }
 
-    private void mostrarVacio() {
-        mostrarSolicitudesUrgentes(List.of());
-        tblProximasVencer.getItems().clear();
-    }
-
     private void ocultarAvisos() {
         mostrarNodo(boxDesconexion, false);
         mostrarNodo(lblError, false);
@@ -167,10 +253,6 @@ public class InicioController {
         nodo.setManaged(visible);
     }
 
-    private record SolicitudUrgente(String codigo, String hospital, String grupo, String componente,
-                                    int solicitadas, Etiqueta disponibilidad) {
-    }
-
-    private record UnidadPorVencer(String unidad, String componente, String grupo, Etiqueta dias) {
+    private record Grupo(GrupoAbo abo, FactorRh rh) {
     }
 }

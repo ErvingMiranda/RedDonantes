@@ -27,6 +27,7 @@ import ni.edu.uam.reddonantes.model.GrupoAbo;
 import ni.edu.uam.reddonantes.service.InformeService;
 import ni.edu.uam.reddonantes.service.InformeService.FiltroInventario;
 import ni.edu.uam.reddonantes.service.InventarioService;
+import ni.edu.uam.reddonantes.service.SolicitudService;
 import ni.edu.uam.reddonantes.service.InventarioService.Caducidad;
 import ni.edu.uam.reddonantes.service.InventarioService.Unidad;
 import ni.edu.uam.reddonantes.service.ServicioException;
@@ -44,7 +45,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
-public class InventarioController {
+public class InventarioController implements ModificaDatosInicio {
+
+    private Runnable actualizarInicio = () -> {};
 
     @FXML private ProgressIndicator pgrCarga;
     @FXML private Button btnInformePdf;
@@ -107,6 +110,11 @@ public class InventarioController {
         this.informes = informes;
         this.selectorArchivo = selectorArchivo;
         this.pedirFiltro = pedirFiltro;
+    }
+
+    @Override
+    public void alModificarDatosInicio(Runnable actualizar) {
+        actualizarInicio = actualizar;
     }
 
     @FXML
@@ -206,6 +214,7 @@ public class InventarioController {
             servicio.descartar(id, motivo);
             return null;
         }, resultado -> {
+            actualizarInicio.run();
             Unidad actual = tblUnidades.getSelectionModel().getSelectedItem();
             if (actual != null && actual.datos().id() == id) {
                 txtMotivo.clear();
@@ -233,30 +242,43 @@ public class InventarioController {
             return;
         }
         ocultarAvisos();
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = LocalDate.now(SolicitudService.ZONA);
         int grupo = cmbFiltroGrupo.getSelectionModel().getSelectedIndex();
         int componente = cmbFiltroComponente.getSelectionModel().getSelectedIndex();
-        FiltroInventario sugerido = new FiltroInventario(hoy, hoy.plusDays(7),
+        FiltroInventario sugerido = new FiltroInventario(hoy, InventarioService.finAvisoVencimiento(hoy),
                 componente <= 0 ? null : Componente.values()[componente - 1],
                 grupo <= 0 ? null : GrupoAbo.values()[(grupo - 1) / 2],
                 grupo <= 0 ? null : (grupo - 1) % 2 == 0 ? FactorRh.NEGATIVO : FactorRh.POSITIVO);
+        pedirParametrosInforme(sugerido);
+    }
+
+    private void pedirParametrosInforme(FiltroInventario sugerido) {
         Window ventana = btnInformePdf.getScene() == null ? null : btnInformePdf.getScene().getWindow();
-        Optional<FiltroInventario> elegido = pedirFiltro.pedir(ventana, sugerido);
+        marcarGeneracionPdf(true);
+        Optional<FiltroInventario> elegido;
+        try {
+            elegido = pedirFiltro.pedir(ventana, sugerido);
+        } finally {
+            marcarGeneracionPdf(false);
+        }
         if (elegido.isEmpty()) {
             return;
         }
         FiltroInventario filtro = elegido.get();
         GeneracionPdf.generar(btnInformePdf, tareas, informes, selectorArchivo,
                 () -> informes.prepararInventario(filtro),
-                enCurso -> {
-                    generandoPdf = enCurso;
-                    btnInformePdf.setDisable(enCurso);
-                },
+                () -> true, () -> pedirParametrosInforme(filtro),
+                this::marcarGeneracionPdf,
                 mensaje -> {
                     lblResultado.setText(mensaje);
                     mostrarNodo(lblResultado, true);
                 },
                 error -> mostrarError(error instanceof ValidacionException ? error.getMessage() : mensaje(error)));
+    }
+
+    private void marcarGeneracionPdf(boolean enCurso) {
+        generandoPdf = enCurso;
+        btnInformePdf.setDisable(enCurso);
     }
 
     @FXML
