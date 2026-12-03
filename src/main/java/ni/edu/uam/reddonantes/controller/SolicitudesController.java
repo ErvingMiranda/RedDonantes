@@ -95,6 +95,7 @@ public class SolicitudesController implements ModificaDatosInicio {
     @FXML private Button btnConfirmar;
     @FXML private TableView<Candidato> tblCandidatos;
     @FXML private TableColumn<Candidato, String> colCandidatoNombre;
+    @FXML private TableColumn<Candidato, String> colCandidatoTelefono;
     @FXML private TableColumn<Candidato, String> colCandidatoGrupo;
     @FXML private TableColumn<Candidato, String> colCandidatoDepartamento;
     @FXML private TableColumn<Candidato, Etiqueta> colCandidatoAptitud;
@@ -190,6 +191,7 @@ public class SolicitudesController implements ModificaDatosInicio {
 
         tblCandidatos.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         colCandidatoNombre.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().nombre()));
+        colCandidatoTelefono.setCellValueFactory(fila -> new SimpleStringProperty(textoTelefono(fila.getValue().telefono())));
         colCandidatoGrupo.setCellValueFactory(fila -> new SimpleStringProperty(
                 SolicitudService.textoGrupo(fila.getValue().grupoAbo(), fila.getValue().factorRh())));
         colCandidatoDepartamento.setCellValueFactory(fila -> new SimpleStringProperty(fila.getValue().departamento()
@@ -571,6 +573,11 @@ public class SolicitudesController implements ModificaDatosInicio {
             case NO_APTO -> new Etiqueta("No apto", VarianteEtiqueta.ERROR);
             case PENDIENTE -> new Etiqueta("Pendiente", VarianteEtiqueta.NEUTRA);
         };
+    }
+
+    // El teléfono es opcional en el registro del donante.
+    private static String textoTelefono(String telefono) {
+        return telefono == null || telefono.isBlank() ? "Sin teléfono" : telefono;
     }
 
     private static Etiqueta etiquetaSaldo(DatosSolicitud solicitud) {

@@ -46,6 +46,8 @@ El registro de una solicitud lee el hospital con `PESSIMISTIC_READ` (`FOR SHARE`
 
 Se consultan solo si la solicitud es urgente, tiene saldo y el inventario elegible compatible no lo cubre. El servicio repite esa comprobación aunque la vista deshabilite el botón. Se leen los donantes activos con `DonanteDAO.filtrar` y se filtran con la misma matriz, aplicada al grupo del donante. La aptitud se evalúa con `DonanteService.evaluarAptitudes`, que usa la regla de E (`DonacionService.evaluarAptitud`) y la última donación de `v_donante_ultima_donacion`. Solo quedan los `APTO`. Primero aparecen los del departamento del hospital y luego el resto, cada grupo en orden alfabético. La lista es informativa: no reserva ni asigna nada.
 
+Cada candidato muestra su teléfono (`colCandidatoTelefono`, entre el nombre y el grupo) para llamarlo sin buscarlo en Donantes. Como el teléfono es opcional en el registro del donante, si no lo tiene la celda dice «Sin teléfono».
+
 ## Interfaz
 
 `SolicitudesController` usa `TareaSegundoPlano` para toda lectura y escritura.

@@ -140,6 +140,7 @@
                               <TableView fx:id="tblCandidatos" prefHeight="80.0" styleClass="tabla-en-tarjeta" VBox.vgrow="ALWAYS">
                                  <columns>
                                     <TableColumn fx:id="colCandidatoNombre" prefWidth="220.0" text="Donante" />
+                                    <TableColumn fx:id="colCandidatoTelefono" prefWidth="120.0" text="Teléfono" />
                                     <TableColumn fx:id="colCandidatoGrupo" prefWidth="70.0" text="Grupo" />
                                     <TableColumn fx:id="colCandidatoDepartamento" prefWidth="150.0" text="Departamento" />
                                     <TableColumn fx:id="colCandidatoAptitud" prefWidth="150.0" text="Aptitud" />

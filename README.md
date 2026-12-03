@@ -45,7 +45,7 @@ Esa falta de coordinación, que percibimos en el contexto nicaragüense, motivó
 | | |
 | --- | --- |
 | **Propuestas de unidades** | Para cada solicitud preselecciona las unidades compatibles y elegibles que vencen antes y cubren el saldo pendiente. Mostrarlas no las reserva. |
-| **Candidatos orientativos** | Si la solicitud es urgente y el inventario no alcanza, lista donantes aptos y compatibles, primero los del departamento del hospital. |
+| **Candidatos orientativos** | Si la solicitud es urgente y el inventario no alcanza, lista donantes aptos y compatibles, primero los del departamento del hospital, con su teléfono para llamarlos. |
 | **Trazabilidad** | Cada unidad nace de una donación y termina asignada a una solicitud o descartada con motivo. El saldo y el estado de una solicitud se derivan de ese historial. |
 | **Consistencia ante la concurrencia** | Las operaciones que compiten (dos asignaciones, asignación contra descarte, el último cupo) bloquean la fila, revalidan y guardan todo o nada. |
 | **Servicios web** | Open-Meteo sugiere localidades de Nicaragua y Nager.Date avisa si una campaña cae en feriado. Si fallan, el formulario sigue funcionando a mano. |

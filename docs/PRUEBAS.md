@@ -913,3 +913,14 @@ El pool interno de Hibernate tenía 3 conexiones y fallaba en el acto si coincid
 | `.\mvnw.cmd clean verify` | 239 pruebas, 0 fallos, 0 errores y 0 omitidas. |
 | `clean verify '-Dtest=*Test,*IT,!InicioIT'` contra la base local con S001 (PostgreSQL 18.4) | 296 pruebas, 0 fallos, 0 errores y 0 omitidas. En una pasada anterior, `InventarioT04T07IT.s3SiElDescarteEntraPrimeroLaAsignacionSeRevierteYNoConsumeSaldo` no vio a tiempo (4 s) el `UPDATE` de su conexión directa, que no usa el pool, esperando el bloqueo; pasó en 3 repeticiones por separado y en la pasada siguiente. |
 | `test '-Dtest=InicioIT'` con `BD_INICIO_PRUEBA=1` y base local vacía | 1 prueba, 0 fallos, 0 errores y 0 omitidas. |
+
+## Teléfono de los candidatos (`feature/telefono-candidatos`)
+
+La tabla de candidatos ante faltantes urgentes de Solicitudes muestra el teléfono de cada donante entre el nombre y el grupo, para llamarlo sin buscarlo en Donantes. El teléfono es opcional en el registro, así que la celda dice «Sin teléfono» cuando falta.
+
+| Comprobación en Windows 11 y Java 21 | Resultado |
+| --- | --- |
+| `SolicitudServiceTest` | El candidato lleva el teléfono del donante o `null` si no lo tiene. |
+| `SolicitudesControllerTest` | La columna Teléfono es la segunda, muestra el número y «Sin teléfono» cuando falta. Departamento pasa a ser la cuarta columna. |
+| Ventana real desde `Launcher` contra Supabase, solo lecturas: abrir Solicitudes, elegir la primera urgente con faltante y pulsar «Ver candidatos» | El candidato aparece con su teléfono. A 1200 × 700 y a 1024 × 640 las cinco columnas caben sin recortar el texto (Teléfono mide 153 y 123 px). |
+| `.\mvnw.cmd clean verify` | 239 pruebas, 0 fallos, 0 errores y 0 omitidas. |

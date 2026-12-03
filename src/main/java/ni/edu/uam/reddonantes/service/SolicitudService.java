@@ -244,8 +244,8 @@ public class SolicitudService {
                                                  Map<Long, Aptitud> aptitudes) {
         return donantes.stream()
                 .filter(donante -> aptitudes.get(donante.getId()).estado() == Aptitud.Estado.APTO)
-                .map(donante -> new Candidato(donante.getId(), donante.getNombreCompleto(), donante.getGrupoAbo(),
-                        donante.getFactorRh(), donante.getDepartamento().getNombre(),
+                .map(donante -> new Candidato(donante.getId(), donante.getNombreCompleto(), donante.getTelefono(),
+                        donante.getGrupoAbo(), donante.getFactorRh(), donante.getDepartamento().getNombre(),
                         Objects.equals(donante.getDepartamento().getId(), solicitud.departamentoId()),
                         aptitudes.get(donante.getId())))
                 .sorted(Comparator.comparing(candidato -> !candidato.mismoDepartamento()))
@@ -398,7 +398,7 @@ public class SolicitudService {
     public record ResultadoAsignacion(long solicitudId, int asignadas, int saldo) {
     }
 
-    public record Candidato(long id, String nombre, GrupoAbo grupoAbo, FactorRh factorRh, String departamento,
-                            boolean mismoDepartamento, Aptitud aptitud) {
+    public record Candidato(long id, String nombre, String telefono, GrupoAbo grupoAbo, FactorRh factorRh,
+                            String departamento, boolean mismoDepartamento, Aptitud aptitud) {
     }
 }
