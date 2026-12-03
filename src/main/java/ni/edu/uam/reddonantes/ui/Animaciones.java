@@ -22,7 +22,6 @@ public final class Animaciones {
     private Animaciones() {
     }
 
-    /** El módulo que se abre aparece con un fundido y sube unos píxeles. */
     public static void entrarModulo(Node vista) {
         FadeTransition fundido = new FadeTransition(ENTRADA_MODULO);
         fundido.setFromValue(0);
@@ -35,7 +34,6 @@ public final class Animaciones {
         reproducir(vista, entrada);
     }
 
-    /** Los valores recién cargados aparecen con un fundido. */
     public static void aparecer(Node... nodos) {
         for (Node nodo : nodos) {
             FadeTransition fundido = new FadeTransition(ENTRADA_VALORES, nodo);

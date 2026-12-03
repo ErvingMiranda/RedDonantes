@@ -158,7 +158,7 @@ public class InicioController {
         lblSolicitudesUrgentes.setText(Long.toString(datos.urgentesConSaldo()));
         lblAvisoPorVencer.setText(datos.porVencer() + (datos.porVencer() == 1 ? " unidad por vencer" : " unidades por vencer"));
         mostrarNodo(lblAvisoPorVencer, datos.porVencer() > 0);
-        // La cuadrícula muestra solo glóbulos rojos elegibles: es el componente que se pide por grupo ABO/Rh.
+        // Solo glóbulos rojos elegibles: Inicio no desglosa plaquetas ni plasma por grupo.
         etiquetasGrupos.values().forEach(etiqueta -> mostrarGrupo(etiqueta, 0));
         for (var existencia : datos.existencias()) {
             var grupo = new Grupo(existencia.abo(), existencia.rh());

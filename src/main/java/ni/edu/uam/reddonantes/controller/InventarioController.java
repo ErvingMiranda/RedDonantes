@@ -246,9 +246,10 @@ public class InventarioController implements ModificaDatosInicio {
         int grupo = cmbFiltroGrupo.getSelectionModel().getSelectedIndex();
         int componente = cmbFiltroComponente.getSelectionModel().getSelectedIndex();
         Componente filtrado = componente <= 0 ? null : Componente.values()[componente - 1];
-        FiltroInventario sugerido = new FiltroInventario(hoy, filtrado == null
-                ? InventarioService.finAvisoVencimiento(hoy) : InventarioService.finAvisoVencimiento(filtrado, hoy),
-                filtrado,
+        LocalDate hasta = filtrado == null
+                ? InventarioService.finAvisoVencimiento(hoy)
+                : InventarioService.finAvisoVencimiento(filtrado, hoy);
+        FiltroInventario sugerido = new FiltroInventario(hoy, hasta, filtrado,
                 grupo <= 0 ? null : GrupoAbo.values()[(grupo - 1) / 2],
                 grupo <= 0 ? null : (grupo - 1) % 2 == 0 ? FactorRh.NEGATIVO : FactorRh.POSITIVO);
         pedirParametrosInforme(sugerido);
