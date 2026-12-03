@@ -28,8 +28,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -59,6 +61,27 @@ class InformeServiceTest {
     private final DonacionesFalsas donaciones = new DonacionesFalsas();
     private final UnidadesFalsas unidades = new UnidadesFalsas();
     private final InformeService servicio = new InformeService(donantes, donaciones, unidades, MOTOR, RELOJ);
+
+    @Test
+    void losTresInformesUsanLaFechaCivilDeManaguaAunqueElRelojLlegueEnUtc() {
+        var relojUtc = Clock.fixed(Instant.parse("2026-12-02T02:00:00Z"), ZoneOffset.UTC);
+        var informes = new InformeService(donantes, donaciones, unidades, MOTOR, relojUtc);
+        var donante = donante(7L, "María", "Prueba", GrupoAbo.O, FactorRh.NEGATIVO, true);
+        donantes.agregar(donante);
+        donaciones.agregar(donacion(20L, donante, HOY.minusDays(1), null, null,
+                unidad(30L, Componente.GLOBULOS_ROJOS)));
+        unidades.respuesta = List.of(new DatosUnidad(30L, Componente.GLOBULOS_ROJOS, GrupoAbo.O, FactorRh.NEGATIVO,
+                HOY, DestinoUnidad.DISPONIBLE, null));
+
+        informes.prepararCarnet(7L);
+        assertEquals(HOY, MOTOR.parametros.get("P_FECHA_EMISION"));
+        informes.prepararConstancia(20L);
+        assertEquals(HOY, MOTOR.parametros.get("P_FECHA_EMISION"));
+        informes.prepararInventario(new FiltroInventario(HOY, HOY, null, null, null));
+        assertEquals(HOY, MOTOR.parametros.get("P_FECHA_CORTE"));
+        assertEquals(HOY.atTime(20, 0), MOTOR.parametros.get("P_GENERADO_EN"));
+        assertEquals("Por vencer", MOTOR.filasInventario().getFirst().getCaducidad());
+    }
 
     @Test
     void elCarnetSaleDelDonanteSeleccionadoConLaFechaDeEmisionDelReloj() {

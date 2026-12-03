@@ -53,7 +53,7 @@ public class InformeService {
 
     public InformeService() {
         this(new DonanteDAO(), new DonacionDAO(), new UnidadSanguineaDAO(), new MotorInformes(),
-                Clock.systemDefaultZone());
+                Clock.system(SolicitudService.ZONA));
     }
 
     public InformeService(DonanteDAO donanteDAO, DonacionDAO donacionDAO, UnidadSanguineaDAO unidadDAO,
@@ -62,7 +62,7 @@ public class InformeService {
         this.donacionDAO = donacionDAO;
         this.unidadDAO = unidadDAO;
         this.motor = motor;
-        this.reloj = reloj;
+        this.reloj = reloj.withZone(SolicitudService.ZONA);
     }
 
     public InformePreparado prepararCarnet(Long idDonante) {
