@@ -840,3 +840,56 @@ Evidencias en el [registro de ejecución](evidencias/F2-T05-T06-S2-S4.txt) y en 
 - **Inactividad de candidatos.** Solo se excluye `activo = false`. Falta definir si también cuenta el tiempo sin donar.
 - **Proximidad entre departamentos.** No está definida. Solo se separan los del departamento del hospital y los demás.
 - **Sin verificar.** Abrir y guardar `solicitudes-view.fxml` en el Scene Builder de IntelliJ y la prueba de nivel 2 con dos `Launcher` a la vez. El conflicto de la vista se provocó con una transacción independiente del mismo proceso.
+
+## Mejoras post-defensa de Flevia
+
+### Búsquedas y recargas
+
+- **Donaciones** consulta PostgreSQL por cédula y fecha. **Donantes** consulta PostgreSQL por filtros y mantiene la espera de 350 ms al escribir el nombre. **Campañas** usa HTTPS con Open-Meteo para buscar localidades. Cambiar el texto de localidad o la cédula descarta el resultado en curso. Enter permite solicitar el nuevo valor mientras el botón «Buscar» está ocupado.
+- Las búsquedas conservan una sola operación activa y, si cambian los criterios, una solicitud pendiente con los últimos criterios confirmados. La respuesta anterior se descarta. Un reintento posterior vuelve a leer el origen. El botón y su indicador se recuperan al terminar.
+- Los filtros de Campañas, Hospitales, Inventario y Solicitudes trabajan sobre sus listas cargadas. Las verificaciones de feriados de Campañas usan Nager.Date por HTTPS. El detalle de Solicitudes, su consulta de candidatos y los reintentos de conexión hacen lecturas independientes. Se conservan las recargas de los módulos tras escrituras y la protección de Inventario durante el descarte y su recarga.
+- `DonacionesControllerTest`, `DonantesControllerTest` y `CampaniasRestControllerTest` usan servicios falsos para medir llamadas y controlar el orden de las respuestas. Cubren 50 repeticiones de clic y Enter, cambios rápidos, un fallo de red, cancelación y recarga del historial tras registrar la donación.
+
+### Vista previa de informes
+
+Los tres informes generan un `InformePreparado` mediante JasperReports. PDFBox 3.0.8 rasteriza una página a la vez a partir de esos mismos bytes. La preparación, el renderizado y la escritura se ejecutan fuera del hilo de JavaFX. El visor permite navegar, ajustar el zoom y cancelar. En Inventario, «Volver a parámetros» conserva los filtros elegidos y una nueva confirmación prepara otro documento. Si cambia el donante o el número de donación durante la preparación, se descarta el resultado previo.
+
+«Guardar PDF» abre el selector de Windows y escribe el informe que se está viendo. Cancelar el selector devuelve al visor. Un error de escritura permite elegir otro destino. El renderizador usa memoria. El guardado usa el temporal atómico de `InformeService.guardar`.
+
+`InformesPdfControllerTest` combina un servicio de informes controlado con el visor real de JavaFX. Verifica navegación de dos páginas, cambio de parámetros, un documento sin unidades, PDF ilegible, cancelación, reintento de escritura y lectura de los mismos bytes guardados. `InformesT08IT` contrasta los tres informes reales y sus registros, parámetros y totales contra PostgreSQL.
+
+### Inicio y navegación lateral
+
+| Indicador | Qué cuenta |
+| --- | --- |
+| Donantes activos | Registros de donantes con el indicador `activo`. |
+| Disponibles por destino y distribución ABO/Rh | Unidades de cualquier componente con destino `DISPONIBLE`, incluso las vencidas que siguen en ese destino. |
+| Elegibles | Disponibles cuya fecha de vencimiento es hoy o posterior. |
+| Por vencer y contador de Inventario | Disponibles con vencimiento desde hoy hasta hoy + 7, inclusive, con fecha de referencia de Managua. La tabla muestra las primeras 20 por vencimiento e ID. |
+| Urgentes con saldo | Solicitudes urgentes con saldo mayor que cero en `v_solicitud_saldo`, incluidas las parciales. La lista muestra hasta 20 por fecha e ID y señala las unidades pendientes de cada solicitud. |
+| Contador de Solicitudes | Solicitudes urgentes y normales con saldo mayor que cero en la misma vista. |
+
+Los totales agregados y las listas se leen en segundo plano desde una sola transacción con una instantánea coherente. Se actualizan al iniciar, al pulsar «Actualizar», al volver a Inicio si ha pasado un minuto o cambió la fecha y al confirmar altas, ediciones o bajas de donantes, donaciones, descartes, solicitudes o asignaciones. La navegación rápida reutiliza el resumen. Durante la carga o ante un fallo se muestra «—». Tras una lectura exitosa, una base vacía muestra ceros y listas vacías.
+
+`InicioControllerTest` controla la respuesta tardía, la desconexión, el reintento y la navegación. `InicioIT` parte de una base vacía, compara el resumen con SQL independiente y con Inventario y Solicitudes, y cubre ayer, hoy, +7 y +8 días, unidades disponibles, asignadas y descartadas, solicitudes normales y urgentes, el paso de pendiente a parcial y completa y la actualización después de una donación.
+
+### Comandos y evidencias
+
+Ejecutar las integraciones sobre PostgreSQL local desechable con V001–V005 y una cuenta de aplicación. Usar una base con S001 y configuración regional `C.UTF-8` para la suite general, y una base independiente sin semilla para `InicioIT`. En ambas, `BD_URL` y `BD_PRUEBA_URL` deben apuntar a la misma base local con TLS y `verify-full`.
+
+```powershell
+.\mvnw.cmd clean verify '-Dtest=*Test,*IT,!InicioIT'
+$env:BD_INICIO_PRUEBA = '1'
+.\mvnw.cmd test '-Dtest=InicioIT'
+```
+
+| Comprobación en Windows 11, Java 21.0.13.1, JavaFX 21.0.6 y PostgreSQL 18.3 | Resultado |
+| --- | --- |
+| `clean verify '-Dtest=*Test,*IT,!InicioIT'` contra la base con S001 | 279 pruebas, 0 fallos, 0 errores y 0 omitidas. |
+| `test '-Dtest=InicioIT,InicioControllerTest'` con `BD_INICIO_PRUEBA=1` y base vacía | 2 pruebas, 0 fallos, 0 errores y 0 omitidas. Esta ejecución vuelve a incluir `InicioControllerTest`, que ya pasa en la suite general. |
+| Recorrido integrado desde `Launcher` con JavaFX Robot y base local con datos ficticios | Clic en Buscar seguido de 50 eventos de Enter, navegación por los módulos, tres vistas previas, constancias con IDs distintos, cambio de filtro, guardado mediante el selector de Windows, desconexión y reintento. Una donación registrada en la interfaz subió de 5 a 6 el contador de Inventario antes de regresar a Inicio. Totales cotejados con SQL. |
+| `jpackage --type app-image` con JAR y dependencias en classpath, runtime de Java 21 incluido y clase principal `Launcher` | `Flevia.exe` cargó Inicio desde PostgreSQL y renderizó la vista previa de Inventario. El instalador MSI y la instalación en un equipo limpio quedan pendientes en T10. |
+
+Capturas de `Launcher` con datos ficticios. [Carnet](evidencias/post-defensa-vista-previa-carnet.png), [constancia](evidencias/post-defensa-vista-previa-constancia.png), [vencimientos](evidencias/post-defensa-vista-previa-vencimientos.png) y [vencimientos después de cambiar el filtro](evidencias/post-defensa-vista-previa-vencimientos-filtrado.png). [Inicio](evidencias/post-defensa-inicio.png), [sin conexión](evidencias/post-defensa-inicio-sin-conexion.png) y [tras registrar una donación](evidencias/post-defensa-inicio-tras-donacion.png).
+
+La primera ejecución de la suite en una base con configuración regional `C` detectó dos fallos de comparación de mayúsculas y acentos. Se repitió en `C.UTF-8`. También se corrigió un caso de `DonacionServiceTest` que usaba una fecha fija como fecha futura. En el cierre mediante `Platform.exit()` del programa que automatizó el recorrido, Prism registró una excepción después de completar todas las comprobaciones. El cierre normal de la ventana de la imagen Windows terminó sin esa excepción.
