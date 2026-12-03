@@ -26,8 +26,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Compila las plantillas JRXML de reportes/ (una vez por plantilla), las llena con filas ya preparadas por el
- * servicio y devuelve el PDF en memoria. No consulta la base de datos ni escribe archivos.
+ * Compila las plantillas JRXML de reportes/ (una vez por plantilla en toda la aplicación), las llena con filas ya
+ * preparadas por el servicio y devuelve el PDF en memoria. No consulta la base de datos ni escribe archivos.
  */
 public class MotorInformes {
 
@@ -47,7 +47,8 @@ public class MotorInformes {
         }
     }
 
-    private final Map<Plantilla, JasperReport> compiladas = new ConcurrentHashMap<>();
+    // Compartida entre instancias: cada módulo crea su propio servicio al abrirse y compilar con javac tarda segundos.
+    private static final Map<Plantilla, JasperReport> COMPILADAS = new ConcurrentHashMap<>();
     private final MarcaInformes marca;
 
     public MotorInformes() {
@@ -56,6 +57,19 @@ public class MotorInformes {
 
     public MotorInformes(MarcaInformes marca) {
         this.marca = marca;
+    }
+
+    /** Compila de antemano las plantillas que falten, para que el primer PDF no espere a javac. */
+    public static void precompilar() {
+        for (Plantilla plantilla : Plantilla.values()) {
+            try {
+                compilada(plantilla);
+            } catch (JRException | RuntimeException e) {
+                // No es grave: se intentará otra vez al generar ese PDF y ahí se avisará al operador.
+                System.getLogger(MotorInformes.class.getName()).log(System.Logger.Level.WARNING,
+                        "No se pudo precompilar " + plantilla.archivo, e);
+            }
+        }
     }
 
     public byte[] generarPdf(Plantilla plantilla, Map<String, Object> parametros, Collection<?> filas) {
@@ -82,8 +96,8 @@ public class MotorInformes {
         }
     }
 
-    private JasperReport compilada(Plantilla plantilla) throws JRException {
-        JasperReport existente = compiladas.get(plantilla);
+    private static JasperReport compilada(Plantilla plantilla) throws JRException {
+        JasperReport existente = COMPILADAS.get(plantilla);
         if (existente != null) {
             return existente;
         }
@@ -92,8 +106,8 @@ public class MotorInformes {
                 throw new InformeException("Falta la plantilla " + plantilla.archivo + " en la aplicación.", null);
             }
             JasperReport compilado = JasperCompileManager.compileReport(jrxml);
-            compiladas.putIfAbsent(plantilla, compilado);
-            return compilado;
+            JasperReport anterior = COMPILADAS.putIfAbsent(plantilla, compilado);
+            return anterior == null ? compilado : anterior;
         } catch (IOException e) {
             throw new InformeException("No se pudo leer la plantilla " + plantilla.archivo + ".", e);
         }

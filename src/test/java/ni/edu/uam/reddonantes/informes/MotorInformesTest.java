@@ -53,6 +53,16 @@ class MotorInformesTest {
     }
 
     @Test
+    void precompilarDejaLasPlantillasListasParaCualquierInstancia() {
+        MotorInformes.precompilar();
+        MotorInformes.precompilar();
+        MotorInformes otro = new MotorInformes(new MarcaInformes(null, Duration.ofSeconds(1)));
+        JasperPrint carnet = otro.llenar(Plantilla.CARNET, Map.of("P_ID_DONANTE", 99L, "P_FECHA_EMISION", HOY),
+                List.of(new FilaCarnet(6L, "Ana Prueba Ficticia", "001-010190-0001B", "A+", "León")));
+        assertEquals("No se encontró el donante N.º 99.", TextoInforme.unido(carnet));
+    }
+
+    @Test
     void laConstanciaUsaElIdDelParametroYNoConfundeLaFechaDeDonacionConLaDeEmision() {
         List<FilaConstancia> filas = List.of(
                 new FilaConstancia(11L, LocalDate.of(2026, 8, 20), "Ana Prueba Ficticia", "001-010190-0001B", "A+",

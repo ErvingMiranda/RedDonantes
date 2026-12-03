@@ -5,6 +5,7 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
 import javafx.stage.Stage;
+import ni.edu.uam.reddonantes.informes.MotorInformes;
 
 import java.io.IOException;
 
@@ -22,5 +23,14 @@ public class RedDonantesApplication extends Application {
         stage.setMinHeight(640);
         stage.setScene(scene);
         stage.show();
+        precompilarInformes();
+    }
+
+    // Con la ventana ya visible, las plantillas PDF se compilan en segundo plano mientras el operador revisa Inicio.
+    private static void precompilarInformes() {
+        Thread hilo = new Thread(MotorInformes::precompilar, "reddonantes-precompilar-informes");
+        hilo.setDaemon(true);
+        hilo.setPriority(Thread.MIN_PRIORITY);
+        hilo.start();
     }
 }
