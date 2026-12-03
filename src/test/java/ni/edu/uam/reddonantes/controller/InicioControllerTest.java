@@ -96,6 +96,35 @@ class InicioControllerTest {
     }
 
     @Test
+    void muestraElAvisoDeBaseOcupadaYPermiteActualizar() {
+        var lecturas = new CopyOnWriteArrayList<CompletableFuture<DatosInicio>>();
+        var servicio = new InicioService() {
+            @Override
+            public DatosInicio consultar(LocalDate hoy) {
+                var respuesta = new CompletableFuture<DatosInicio>();
+                lecturas.add(respuesta);
+                return PruebasFx.resultadoDe(respuesta);
+            }
+        };
+        var vista = cargarVista("inicio-view.fxml", new InicioController(servicio,
+                Clock.system(ZoneId.of("America/Managua")), datos -> { }));
+        var actualizar = (Button) vista.get("btnActualizar");
+        esperar("primera lectura", () -> lecturas.size() == 1);
+        String aviso = "La base de datos está ocupada. Espere unos segundos e intente de nuevo.";
+        lecturas.getFirst().completeExceptionally(new ServicioException(aviso));
+        esperar("mensaje de base ocupada", () -> visible(vista, "lblError"));
+        assertEquals(aviso, texto(vista, "lblError"));
+        assertFalse(visible(vista, "boxDesconexion"));
+        assertFalse(enFx(actualizar::isDisabled));
+
+        enFx(actualizar::fire);
+        esperar("segunda lectura", () -> lecturas.size() == 2);
+        lecturas.getLast().complete(resumen(0));
+        esperar("resumen recuperado", () -> texto(vista, "lblDonantesActivos").equals("0"));
+        assertFalse(visible(vista, "lblError"));
+    }
+
+    @Test
     void laCuadriculaMuestraSoloGlobulosRojosElegiblesYResaltaLosGruposAgotados() {
         var datos = new DatosInicio(5, List.of(
                 new Existencia(GrupoAbo.O, FactorRh.NEGATIVO, 6, 4, 3, 1),
