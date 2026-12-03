@@ -1,7 +1,6 @@
 package ni.edu.uam.reddonantes.service;
 
 import ni.edu.uam.reddonantes.dao.ConfiguracionBDException;
-import ni.edu.uam.reddonantes.dao.JPAUtil;
 import org.hibernate.exception.ConstraintViolationException;
 
 import java.io.IOException;
@@ -68,9 +67,7 @@ final class ErrorBaseDatos {
         }
         if ((estado != null && (estado.startsWith("08") || estado.startsWith("53") || estado.startsWith("57P")))
                 || esDeRed(error)) {
-            // Tras una caída se cierra la fábrica, y con ella el pool: el siguiente intento («Reintentar») empieza
-            // con conexiones nuevas.
-            JPAUtil.cerrar();
+            // Hikari descarta la conexión dañada. Cerrar el pool abortaría otras transacciones activas.
             return new ServicioException("No hay conexión con la base de datos. Revise la red e intente de nuevo.",
                     true, error);
         }

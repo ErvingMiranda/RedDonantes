@@ -121,6 +121,7 @@ public class SolicitudesController implements ModificaDatosInicio {
     private final TareaSegundoPlano tareas = new TareaSegundoPlano(cargando -> mostrarNodo(pgrCarga, cargando));
     // Una sola escritura o recarga de la lista a la vez: así un segundo clic no confirma dos veces.
     private boolean ocupado;
+    private boolean consultandoCandidatos;
     private DetalleSolicitud detalle;
     private Long solicitudEnPantalla;
     // Cada selección pide su detalle; si el operador ya eligió otra, la respuesta anterior se descarta.
@@ -353,7 +354,7 @@ public class SolicitudesController implements ModificaDatosInicio {
         lblAyudaPropuestas.setText(detalle != null && seleccionadas > saldo
                 ? "Seleccionó " + seleccionadas + " unidades y solo " + (saldo == 1 ? "falta 1." : "faltan " + saldo + ".")
                 : AYUDA_PROPUESTAS);
-        btnVerCandidatos.setDisable(ocupado || detalle == null || !detalle.admiteCandidatos());
+        btnVerCandidatos.setDisable(!puedeConsultarCandidatos());
         btnNuevaSolicitud.setDisable(ocupado);
         btnGuardarSolicitud.setDisable(ocupado);
         btnReintentar.setDisable(ocupado);
@@ -405,26 +406,33 @@ public class SolicitudesController implements ModificaDatosInicio {
 
     @FXML
     private void verCandidatos() {
-        if (ocupado || detalle == null || !detalle.admiteCandidatos()) {
+        if (!puedeConsultarCandidatos()) {
             return;
         }
         long consulta = consultaDetalle;
         long id = detalle.solicitud().id();
-        btnVerCandidatos.setDisable(true);
+        consultandoCandidatos = true;
+        actualizarAcciones();
         lblSinCandidatos.setText("Buscando candidatos…");
         tareas.ejecutarConIndicador(() -> servicio.consultarCandidatos(id), candidatos -> {
+            consultandoCandidatos = false;
             if (consulta == consultaDetalle) {
                 tblCandidatos.getItems().setAll(candidatos);
                 lblSinCandidatos.setText("No hay donantes aptos y compatibles para este faltante.");
-                actualizarAcciones();
             }
+            actualizarAcciones();
         }, error -> {
+            consultandoCandidatos = false;
             if (consulta == consultaDetalle) {
                 lblSinCandidatos.setText("No se pudieron consultar los candidatos.");
                 mostrarErrorDeOperacion(error);
-                actualizarAcciones();
             }
+            actualizarAcciones();
         });
+    }
+
+    private boolean puedeConsultarCandidatos() {
+        return !ocupado && !consultandoCandidatos && detalle != null && detalle.admiteCandidatos();
     }
 
     @FXML

@@ -211,8 +211,12 @@ public class InicioController {
     private void mostrarFallo(Throwable error) {
         ultimaActualizacion = null;
         limpiarResumen("Datos sin cargar.");
-        if (error instanceof ServicioException servicioError && servicioError.isSinConexion()) {
-            mostrarDesconexion(servicioError.getMessage());
+        if (error instanceof ServicioException servicioError) {
+            if (servicioError.isSinConexion()) {
+                mostrarDesconexion(servicioError.getMessage());
+            } else {
+                mostrarError(servicioError.getMessage());
+            }
         } else {
             mostrarError("No se pudo cargar el resumen de la jornada. Pulse «Actualizar» para reintentar.");
         }

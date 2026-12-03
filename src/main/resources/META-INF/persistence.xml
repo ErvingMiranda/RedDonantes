@@ -44,6 +44,8 @@
             <property name="hibernate.hikari.maximumPoolSize" value="3"/>
             <property name="hibernate.hikari.minimumIdle" value="1"/>
             <property name="hibernate.hikari.connectionTimeout" value="10000"/>
+            <!-- PostgreSQL puede incluir valores personales en DETAIL. Se conservan SQLSTATE y la restricción. -->
+            <property name="hibernate.hikari.dataSource.logServerErrorDetail" value="false"/>
             <property name="hibernate.connection.autocommit" value="false"/>
 
             <property name="hibernate.show_sql" value="false"/>

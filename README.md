@@ -78,7 +78,11 @@ Las capturas de cada entrega conservan el nombre provisional «RedDonantes».
 ## El ciclo que conecta
 
 ```mermaid
-flowchart LR
+---
+config:
+  htmlLabels: false
+---
+flowchart TB
   A[Donante] --> B[Donación]
   C[Campaña] -.-> B
   B --> D[Unidades]
@@ -93,18 +97,35 @@ flowchart LR
 ## Arquitectura
 
 ```mermaid
+---
+config:
+  htmlLabels: false
+---
 flowchart TD
-  UI["JavaFX · FXML · CSS<br>controladores + TareaSegundoPlano"] --> S[Servicios de negocio]
-  UI --> REST["Clientes REST<br>HttpClient + Jackson"]
-  REST --> OM[Open-Meteo Geocoding]
+  UI["`JavaFX · FXML · CSS
+  Controladores
+  Tareas en segundo plano`"] --> S["`Servicios de
+  negocio`"]
+  UI --> REST["`Clientes REST
+  HttpClient + Jackson`"]
+  REST --> OM["`Open-Meteo
+  Geocoding`"]
   REST --> ND[Nager.Date]
-  S --> DAO["DAO · JPA / Hibernate"]
-  DAO --> BD[("PostgreSQL · Supabase")]
-  S --> INF["MotorInformes · 3 JRXML"]
-  INF --> PDF["PDF: carnet · constancia · por vencer"]
+  S --> DAO["`DAO · JPA /
+  Hibernate`"]
+  DAO --> BD[("`PostgreSQL ·
+  Supabase`")]
+  S --> INF["`MotorInformes ·
+  3 JRXML`"]
+  INF --> PDF["`PDF: carnet ·
+  constancia · por vencer`"]
+  %% Espacio inferior para los controles flotantes de GitHub en pantallas estrechas.
+  PDF ~~~ margen[" "] ~~~ margen2[" "]
+  classDef margen fill:none,stroke:none
+  class margen,margen2 margen
 ```
 
-- Las operaciones lentas (base de datos, HTTP y PDF) corren fuera del hilo de JavaFX.
+- Las operaciones lentas (base de datos, HTTP y PDF) corren fuera del hilo de JavaFX mediante `TareaSegundoPlano`.
 - El esquema lo definen los scripts de [`sql/`](sql); Hibernate solo lo valida y nunca crea tablas.
 - Los clientes REST los usa `CampaniasController`; no pasan por un servicio. El diagrama de [Eraser](https://app.eraser.io/workspace/b7blp4H88CKVS6VMaj0o) es la versión editable para la defensa.
 - GitHub forma parte del proceso de desarrollo, no de la ejecución.

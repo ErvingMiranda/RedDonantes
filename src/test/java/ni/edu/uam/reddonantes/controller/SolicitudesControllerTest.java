@@ -222,6 +222,45 @@ class SolicitudesControllerTest {
     }
 
     @Test
+    void cambiarSeleccionDuranteLaConsultaDeCandidatosNoPermiteDuplicarla() {
+        var primera = fila(14, PrioridadSolicitud.URGENTE, 2, 0);
+        var segunda = fila(15, PrioridadSolicitud.URGENTE, 3, 0);
+        var pendiente = new CompletableFuture<List<Candidato>>();
+        SolicitudesFalsas conConsultaLenta = new SolicitudesFalsas() {
+            @Override
+            public List<Candidato> consultarCandidatos(long solicitudId) {
+                super.consultarCandidatos(solicitudId);
+                return PruebasFx.resultadoDe(pendiente);
+            }
+        };
+        conConsultaLenta.listaFija = List.of(primera, segunda);
+        conConsultaLenta.detalles.put(14L, detalle(primera, List.of(), List.of(unidad(31, 0))));
+        conConsultaLenta.detalles.put(15L, detalle(segunda, List.of(), List.of(unidad(32, 0))));
+        var vista = PruebasFx.cargarVista("solicitudes-view.fxml", new SolicitudesController(conConsultaLenta));
+        var boton = boton(vista, "btnVerCandidatos");
+        esperar("candidatos habilitados", () -> !deshabilitado(vista, "btnVerCandidatos"));
+        try {
+            enFx(boton::fire);
+            esperar("primera consulta", () -> conConsultaLenta.consultasCandidatos.equals(List.of(14L)));
+            enFx(() -> propuestas(vista).getSelectionModel().clearSelection());
+            assertTrue(deshabilitado(vista, "btnVerCandidatos"));
+            enFx(() -> tabla(vista).getSelectionModel().select(1));
+            esperar("detalle de la segunda solicitud", () -> ids(propuestas(vista)).equals(List.of(32L)));
+            assertTrue(deshabilitado(vista, "btnVerCandidatos"));
+            enFx(boton::fire);
+        } finally {
+            pendiente.complete(List.of(new Candidato(7, "Donante de prueba", null, GrupoAbo.O, FactorRh.NEGATIVO,
+                    "Managua", true, apto())));
+        }
+        esperar("candidatos de la segunda solicitud habilitados", () -> !deshabilitado(vista, "btnVerCandidatos"));
+        assertEquals(List.of(14L), conConsultaLenta.consultasCandidatos);
+        assertTrue(enFx(() -> candidatos(vista).getItems().isEmpty()));
+        enFx(boton::fire);
+        esperar("consulta nueva para la segunda solicitud", () -> conConsultaLenta.consultasCandidatos.equals(List.of(14L, 15L)));
+        esperar("termina la segunda consulta", () -> candidatos(vista).getItems().size() == 1);
+    }
+
+    @Test
     void nuevaSolicitudMarcaLosErroresYRegistraConLosDatosElegidos() {
         Map<String, Object> vista = cargarCon(fila(15, PrioridadSolicitud.NORMAL, 1, 0));
         esperar("lista cargada", () -> !deshabilitado(vista, "btnNuevaSolicitud"));
