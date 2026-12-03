@@ -911,6 +911,27 @@ El pool interno de Hibernate tenía 3 conexiones y fallaba en el acto si coincid
 | `DonantesControllerTest` | Al seleccionar 5 filas seguidas se piden 2 resúmenes, el de la primera y el de la última, y nunca a la vez. Con el código anterior se pedían los 5 a la vez. |
 | `DonanteServiceTest` | La espera agotada sin SQLSTATE se traduce como base ocupada. Si trae un SQLSTATE de clase 08, sigue siendo una desconexión. |
 | `.\mvnw.cmd clean verify` | 239 pruebas, 0 fallos, 0 errores y 0 omitidas. |
+
+## Regresiones de la auditoría de Flevia
+
+La revisión partió de `fd1b93b` (PR #19). Se usó Windows, Java 21.0.13.1 y PostgreSQL 18.3 local con TLS `verify-full`, V001–V005 y una cuenta `rd_*` con los permisos y parámetros de sesión de la aplicación.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `SolicitudesConcurrenciaIT` · desconexión aislada | Una sesión bloqueó una solicitud. La asignación esperó el bloqueo mientras otra conexión del mismo pool actualizaba un hospital. PostgreSQL terminó únicamente la sesión de la asignación. En `fd1b93b` falló también el COMMIT del hospital. Con el arreglo se recibió el aviso de desconexión, la escritura del hospital confirmó y la unidad y el saldo quedaron intactos hasta reintentar. Una sesión independiente verificó ambos resultados. |
+| `SolicitudesConcurrenciaIT` · medianoche e historial | Se bloqueó una unidad y se avanzó el reloj de Managua a medianoche. El servicio rechazó el lote completo por caducidad y, al asignar solo la unidad vigente, guardó la hora nueva. Las lecturas del detalle antes y después de una confirmación concurrente mantuvieron concordantes el saldo y el historial. Ambos salen de una sola consulta. |
+| `InformeServiceTest` y `DonantesConflictoIT` | Con un reloj que entrega las 02:00 UTC, los tres informes usan el día civil de Managua. La unidad que vence ese día figura como «Por vencer». PostgreSQL rechaza una cédula ficticia duplicada y el log de la aplicación conserva `23505` y `uq_donante_cedula` sin imprimir la cédula. |
+| `InicioControllerTest`, `PoolConexionesIT` y `SolicitudesControllerTest` | Inicio presenta el aviso específico al agotar las tres conexiones y permite actualizar tras liberar una. Cambiar la selección de unidades o cambiar de solicitud durante una consulta de candidatos mantiene el botón deshabilitado. La respuesta tardía solo se aplica al detalle que la pidió. |
+
+En una comprobación adicional con JavaFX y PostgreSQL, se simuló la pérdida de respuesta hacia la vista después de que la asignación confirmó realmente. Una conexión independiente vio una unidad asignada y saldo cero. «Reintentar» recuperó el historial y el saldo sin reenviar la escritura. La simulación se hizo en la entrega de la respuesta a la vista.
+
+| Ejecución | Aprobadas | Fallos, errores u omisiones |
+| --- | ---: | ---: |
+| `.\mvnw.cmd clean verify` sin variables de base de datos | 242 | 0 |
+| `.\mvnw.cmd clean verify '-Dtest=*Test,*IT,!InicioIT'` con S001 y C.UTF-8 | 303 | 0 |
+| `.\mvnw.cmd test '-Dtest=InicioIT'` con `BD_INICIO_PRUEBA=1` en otra base sin semilla | 1 | 0 |
+
+En el README, ambos diagramas conservan Mermaid y usan texto SVG. Se verificaron en GitHub en modo claro y oscuro a 390, 768 y 1440 px, con las 19 etiquetas de los nodos visibles y libres de los controles flotantes. Se probó el zoom de ambos diagramas a 390 px.
 | `clean verify '-Dtest=*Test,*IT,!InicioIT'` contra la base local con S001 (PostgreSQL 18.4) | 296 pruebas, 0 fallos, 0 errores y 0 omitidas. En una pasada anterior, `InventarioT04T07IT.s3SiElDescarteEntraPrimeroLaAsignacionSeRevierteYNoConsumeSaldo` no vio a tiempo (4 s) el `UPDATE` de su conexión directa, que no usa el pool, esperando el bloqueo; pasó en 3 repeticiones por separado y en la pasada siguiente. |
 | `test '-Dtest=InicioIT'` con `BD_INICIO_PRUEBA=1` y base local vacía | 1 prueba, 0 fallos, 0 errores y 0 omitidas. |
 
