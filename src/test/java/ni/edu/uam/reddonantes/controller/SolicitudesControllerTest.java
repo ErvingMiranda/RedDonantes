@@ -203,8 +203,9 @@ class SolicitudesControllerTest {
         DatosSolicitud solicitud = fila(14, PrioridadSolicitud.URGENTE, 3, 1);
         servicio.detalles.put(14L, detalle(solicitud, List.of(), List.of(unidad(31, 0))));
         servicio.candidatos = List.of(
-                new Candidato(7, "Ricardo Prueba Trece", GrupoAbo.O, FactorRh.NEGATIVO, "Managua", true, apto()),
-                new Candidato(5, "José Luis Prueba Cuatro", GrupoAbo.O, FactorRh.NEGATIVO, "León", false, apto()));
+                new Candidato(7, "Ricardo Prueba Trece", "8800-0013", GrupoAbo.O, FactorRh.NEGATIVO, "Managua", true,
+                        apto()),
+                new Candidato(5, "José Luis Prueba Cuatro", null, GrupoAbo.O, FactorRh.NEGATIVO, "León", false, apto()));
         Map<String, Object> vista = cargarCon(solicitud);
         esperar("candidatos habilitados", () -> !deshabilitado(vista, "btnVerCandidatos"));
         assertEquals("Falta 1 unidad que el inventario elegible no cubre. Pulse «Ver candidatos».",
@@ -212,8 +213,11 @@ class SolicitudesControllerTest {
 
         enFx(() -> boton(vista, "btnVerCandidatos").fire());
         esperar("candidatos cargados", () -> candidatos(vista).getItems().size() == 2);
-        assertEquals("Managua (del hospital)", enFx(() -> candidatos(vista).getColumns().get(2).getCellData(0)));
-        assertEquals("León", enFx(() -> candidatos(vista).getColumns().get(2).getCellData(1)));
+        assertEquals("Teléfono", enFx(() -> candidatos(vista).getColumns().get(1).getText()));
+        assertEquals("8800-0013", enFx(() -> candidatos(vista).getColumns().get(1).getCellData(0)));
+        assertEquals("Sin teléfono", enFx(() -> candidatos(vista).getColumns().get(1).getCellData(1)));
+        assertEquals("Managua (del hospital)", enFx(() -> candidatos(vista).getColumns().get(3).getCellData(0)));
+        assertEquals("León", enFx(() -> candidatos(vista).getColumns().get(3).getCellData(1)));
         assertEquals(List.of(14L), servicio.consultasCandidatos);
     }
 
