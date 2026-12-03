@@ -16,11 +16,12 @@ import java.util.Map;
 public class InicioDAO extends DAOBase {
 
     // El último día de aviso de cada componente llega calculado desde InventarioService, donde vive la regla.
+    // Hibernate envía las fechas sin tipo: sin el CAST, PostgreSQL resolvería el CASE como texto.
     private static final String ES_POR_VENCER = """
             fecha_vencimiento >= :hoy AND fecha_vencimiento <= CASE componente
-                WHEN 'PLAQUETAS' THEN :finPlaquetas
-                WHEN 'GLOBULOS_ROJOS' THEN :finGlobulosRojos
-                ELSE :finPlasma END""";
+                WHEN 'PLAQUETAS' THEN CAST(:finPlaquetas AS date)
+                WHEN 'GLOBULOS_ROJOS' THEN CAST(:finGlobulosRojos AS date)
+                WHEN 'PLASMA' THEN CAST(:finPlasma AS date) END""";
 
     private static final String INVENTARIO = """
             SELECT grupo_abo, factor_rh, count(*) AS disponibles,
