@@ -371,8 +371,8 @@ class SolicitudServiceTest {
         }
 
         @Override
-        public List<UnidadAsignada> listarAsignadas(long solicitudId) {
-            return List.of();
+        public Optional<SolicitudConHistorial> buscarConHistorial(long solicitudId) {
+            return buscar(solicitudId).map(solicitud -> new SolicitudConHistorial(solicitud, List.of()));
         }
 
         @Override

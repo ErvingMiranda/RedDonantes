@@ -6,6 +6,7 @@ import ni.edu.uam.reddonantes.dao.FiltroDonantes;
 import ni.edu.uam.reddonantes.dao.HospitalDAO;
 import ni.edu.uam.reddonantes.dao.SolicitudDAO;
 import ni.edu.uam.reddonantes.dao.SolicitudDAO.DatosSolicitud;
+import ni.edu.uam.reddonantes.dao.SolicitudDAO.SolicitudConHistorial;
 import ni.edu.uam.reddonantes.dao.SolicitudDAO.UnidadAsignada;
 import ni.edu.uam.reddonantes.model.Componente;
 import ni.edu.uam.reddonantes.model.DestinoUnidad;
@@ -128,10 +129,11 @@ public class SolicitudService {
 
     public DetalleSolicitud consultarDetalle(long solicitudId) {
         LocalDate hoy = hoy();
-        DatosSolicitud solicitud = buscar(solicitudId);
-        List<UnidadAsignada> asignadas = conTraduccion(() -> solicitudDAO.listarAsignadas(solicitudId));
+        SolicitudConHistorial detalle = conTraduccion(() -> solicitudDAO.buscarConHistorial(solicitudId))
+                .orElseThrow(() -> solicitudInexistente(solicitudId));
+        DatosSolicitud solicitud = detalle.solicitud();
         List<Unidad> propuestas = solicitud.saldo() > 0 ? proponer(solicitud, hoy) : List.of();
-        return new DetalleSolicitud(solicitud, asignadas, propuestas);
+        return new DetalleSolicitud(solicitud, detalle.asignadas(), propuestas);
     }
 
     // Foto sin bloqueos: aparecer en la propuesta no reserva la unidad. Las existencias llegan de Inventario (F1)
@@ -157,11 +159,10 @@ public class SolicitudService {
         if (ids.size() != idsUnidades.size()) {
             throw new ValidacionException("La selección repite una unidad.");
         }
-        LocalDate hoy = hoy();
-        OffsetDateTime ahora = OffsetDateTime.now(reloj);
         return conTraduccionAsignacion(() -> solicitudDAO.asignarConBloqueo(solicitudId, ids,
                 (solicitud, saldo, unidades) -> {
-                    revalidar(solicitud, saldo, unidades, hoy);
+                    OffsetDateTime ahora = OffsetDateTime.now(reloj.withZone(ZONA));
+                    revalidar(solicitud, saldo, unidades, ahora.toLocalDate());
                     for (UnidadSanguinea unidad : unidades.values()) {
                         unidad.setDestino(DestinoUnidad.ASIGNADA);
                         unidad.setSolicitudId(solicitud.getId());
@@ -280,7 +281,11 @@ public class SolicitudService {
 
     private DatosSolicitud buscar(long solicitudId) {
         return conTraduccion(() -> solicitudDAO.buscar(solicitudId))
-                .orElseThrow(() -> new ConflictoException("La solicitud " + codigoSolicitud(solicitudId) + " ya no existe."));
+                .orElseThrow(() -> solicitudInexistente(solicitudId));
+    }
+
+    private static ConflictoException solicitudInexistente(long solicitudId) {
+        return new ConflictoException("La solicitud " + codigoSolicitud(solicitudId) + " ya no existe.");
     }
 
     private static <T> T conTraduccion(Supplier<T> operacion) {
