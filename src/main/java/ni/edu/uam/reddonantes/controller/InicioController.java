@@ -23,6 +23,7 @@ import ni.edu.uam.reddonantes.model.GrupoAbo;
 import ni.edu.uam.reddonantes.service.InicioService;
 import ni.edu.uam.reddonantes.service.ServicioException;
 import ni.edu.uam.reddonantes.service.SolicitudService;
+import ni.edu.uam.reddonantes.ui.Animaciones;
 import ni.edu.uam.reddonantes.ui.CeldaEtiqueta;
 import ni.edu.uam.reddonantes.ui.Etiqueta;
 import ni.edu.uam.reddonantes.ui.VarianteEtiqueta;
@@ -169,6 +170,8 @@ public class InicioController {
         tblProximasVencer.getItems().setAll(datos.unidades());
         mostrarConteo(lblConteoUrgentes, datos.urgentes().size(), datos.urgentesConSaldo());
         mostrarConteo(lblConteoVencimientos, datos.unidades().size(), datos.porVencer());
+        Animaciones.aparecer(lblDonantesActivos, lblUnidadesElegibles, lblPorVencer, lblSolicitudesUrgentes);
+        Animaciones.aparecer(etiquetasGrupos.values().toArray(Node[]::new));
         totalesLaterales.accept(datos);
     }
 

@@ -14,6 +14,7 @@ import ni.edu.uam.reddonantes.RedDonantesApplication;
 import ni.edu.uam.reddonantes.dao.InicioDAO.DatosInicio;
 import ni.edu.uam.reddonantes.service.InicioService;
 import ni.edu.uam.reddonantes.service.SolicitudService;
+import ni.edu.uam.reddonantes.ui.Animaciones;
 
 import java.time.Clock;
 
@@ -127,6 +128,7 @@ public class MainController {
             try {
                 Parent raiz = cargarContenido(archivo, vista);
                 panelContenido.getChildren().setAll(raiz);
+                Animaciones.entrarModulo(raiz);
             } catch (IOException | RuntimeException e) {
                 vistaConError = true;
                 REGISTRO.log(System.Logger.Level.ERROR, "No se pudo cargar " + archivo, e);
