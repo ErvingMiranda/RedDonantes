@@ -131,6 +131,9 @@ public class DonantesController implements ModificaDatosInicio {
     private final TareaSegundoPlano tareasBD = new TareaSegundoPlano(this::mostrarCarga);
     private final ConsultaSecuencial<FiltroDonantes, DatosIniciales> consultaFilas =
             new ConsultaSecuencial<>(tareasBD, this::consultarDatos, this::mostrarDatos, this::mostrarFallo);
+    // Un solo resumen en curso: al recorrer la tabla con las flechas no se acumulan consultas que ocupan conexiones.
+    private final ConsultaSecuencial<Long, FichaDonante> consultaResumen =
+            new ConsultaSecuencial<>(tareasBD, this::consultarResumen, this::mostrarResumen, this::mostrarFalloResumen);
     private volatile boolean departamentosCargados;
     private long revisionFicha;
     private boolean actualizandoTabla;
@@ -478,6 +481,8 @@ public class DonantesController implements ModificaDatosInicio {
 
     private void mostrarEnFicha(Donante donante) {
         revisionFicha++;
+        // El resumen que aún esté en curso es de la ficha anterior (o de antes de guardar): no se muestra.
+        consultaResumen.invalidar();
         if (fichaEnConflicto) {
             mostrarNodo(lblError, false);
         }
@@ -526,23 +531,18 @@ public class DonantesController implements ModificaDatosInicio {
         lblUltimaDonacion.setText("Última donación: cargando…");
         lblTotalDonaciones.setText("Donaciones: …");
         lblAptitud.setText("Aptitud: …");
-        long revision = revisionFicha;
-        Long id = donante.getId();
-        tareasBD.ejecutarConIndicador(() -> servicio.consultarFicha(id),
-                ficha -> {
-                    if (revision == revisionFicha) {
-                        mostrarResumen(ficha);
-                    }
-                },
-                error -> {
-                    if (revision != revisionFicha) {
-                        return;
-                    }
-                    lblUltimaDonacion.setText("Última donación: no disponible");
-                    lblTotalDonaciones.setText("Donaciones: no disponible");
-                    lblAptitud.setText("Aptitud: no disponible");
-                    mostrarFallo(error);
-                });
+        consultaResumen.solicitar(donante.getId());
+    }
+
+    private FichaDonante consultarResumen(Long id) {
+        return servicio.consultarFicha(id);
+    }
+
+    private void mostrarFalloResumen(Throwable error) {
+        lblUltimaDonacion.setText("Última donación: no disponible");
+        lblTotalDonaciones.setText("Donaciones: no disponible");
+        lblAptitud.setText("Aptitud: no disponible");
+        mostrarFallo(error);
     }
 
     private void mostrarResumen(FichaDonante ficha) {
